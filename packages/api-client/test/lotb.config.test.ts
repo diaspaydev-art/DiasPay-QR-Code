@@ -67,3 +67,12 @@ describe('lot B : réglages à ne pas écraser par `supabase config push`', () =
     expect(value('auth.mfa.totp', 'verify_enabled')).toBe('true');
   });
 });
+
+describe('lot B : service d’e-mail (Brevo)', () => {
+  it('relais SMTP activé, identifiants seulement par variables d’environnement', () => {
+    expect(value('auth.email.smtp', 'enabled')).toBe('true');
+    expect(value('auth.email.smtp', 'host')).toBe('smtp-relay.brevo.com');
+    for (const k of ['user', 'pass', 'admin_email']) expect(value('auth.email.smtp', k)).toMatch(/^env\(/);
+    expect(config).not.toMatch(/xsmtpsib-|xkeysib-/);
+  });
+});

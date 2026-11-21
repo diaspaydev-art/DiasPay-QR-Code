@@ -196,6 +196,7 @@ Variables lues par l’envoi (`.env.local` à la racine, ignoré par Git) : `SUP
 | Code e-mail | 6 chiffres, valable 3 600 s (défaut de Supabase, paramètre ouvert 11) | `otp_length`, `otp_expiry` |
 | Nouvel envoi | après 60 s | `max_frequency` |
 | Modèles (confirmation, réinitialisation, lien magique, changement d’adresse, réauthentification, invitation) | code seul, français puis anglais | `[auth.email.template.*]`, `supabase/templates/*.html` |
+| Service d’e-mail | relais SMTP Brevo, 30 envois par heure | `[auth.email.smtp]`, `[auth.rate_limit] email_sent` |
 | Second facteur du personnel (TOTP) | activé (décision D7) | `[auth.mfa.totp]` |
 
 **Ce que l’envoi écrase** : toute la section `[auth]`. Relire les différences avant d’accepter (liste de contrôle, point 55).
@@ -207,8 +208,12 @@ numéros du lot B (`33639980021` à `33639980025`, code `123456`) ont été ajou
 Sign In / Providers > Phone > Test phone numbers). Un numéro absent de la liste déclenche un vrai SMS : en développement,
 le fournisseur factice échoue (`SMS_UNAVAILABLE`).
 
-**Service d’e-mail** : celui de Supabase n’écrit qu’aux membres de l’équipe du projet, 2 messages par heure. L’inscription
-par e-mail d’une autre adresse échoue (`EMAIL_UNAVAILABLE`) sans service SMTP. Les tests automatiques utilisent des comptes
+**Service d’e-mail** : celui de Supabase n’écrit qu’aux membres de l’équipe du projet, 2 messages par heure. Le projet
+passe par le relais SMTP de **Brevo** (`[auth.email.smtp]`, 30 envois par heure) : dans `/.env.local`,
+`SUPABASE_AUTH_SMTP_USER` (identifiant SMTP, Brevo > SMTP et API > onglet SMTP), `SUPABASE_AUTH_SMTP_PASS` (clé **SMTP**
+`xsmtpsib-…`, pas la clé d’API `xkeysib-…`) et `SUPABASE_AUTH_SMTP_ADMIN_EMAIL` (adresse d’expédition, expéditeur vérifié
+dans Brevo ; pour la production, domaine authentifié SPF et DKIM), puis `supabase config push`. Sans ces variables,
+l’inscription par e-mail d’une adresse extérieure échoue (`EMAIL_UNAVAILABLE`). Les tests automatiques utilisent des comptes
 e-mail déjà confirmés, créés par `scripts/db.sh seed-staff` : `lotb.contrat@diaspay.test` (contrat),
 `lotb.e2e@diaspay.test` (bout en bout), `lotb.n1@diaspay.test` (numéro +33 6 39 98 00 23, dépôt N1 du contrat), remis
 à l’état initial à chaque exécution (mot de passe : `E2E_STAFF_PASSWORD`, jamais affiché).

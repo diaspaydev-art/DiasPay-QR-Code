@@ -17,6 +17,7 @@ Les valeurs ci-dessous ne sont pas fournies par le client, le partenaire de paie
 | 11 | Validité du code reçu par e-mail ; délai avant un nouvel envoi | `supabase/config.toml` : `otp_expiry` (3 600 s, valeur par défaut de Supabase, non choisie), `max_frequency` (60 s, aligné sur le minuteur de l’application) | — | — | client, sécurité |
 | 12 | Formats officiels du RCCM et du NIU | `_check_enrolment_data` (0040), `checkBusinessData` (`@diaspay/domain`) | forme prudente seulement : 3 à 40 caractères (lettres, chiffres, espace, « / », « . », « - ») | — | client, conseil juridique |
 | 13 | Types d’activité d’un dossier N2 | `businessType` : `COMMERCE`, `SERVICE_PROVIDER` (repris de la maquette W-03) | — | — | client |
+| 14 | Nombre d’e-mails d’authentification par heure, et service d’e-mail de production | `[auth.rate_limit] email_sent` (30, défaut de Supabase avec un SMTP personnalisé, développement) ; `[auth.email.smtp]` (Brevo) | — | 30 (développement) | client (volume attendu), exploitation |
 
 ## Décisions de configuration également en attente
 
