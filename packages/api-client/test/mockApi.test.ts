@@ -157,7 +157,7 @@ describe('MockApi', () => {
     expect(currentTrancheIndex(all.find((t) => t.id === 'tx-rent')!)).toBe(4);
     expect(currentTrancheIndex(all.find((t) => t.id === 'tx-land')!)).toBe(2); // fonds bloqués : demande non finale
     // Une demande d’informations met le dossier « en vérification ».
-    api.setUser({ id: 'u-marie', role: 'PAYER' });
+    api.setUser({ id: 'u-marie', role: 'PAYER', phone: '+33600000101' });
     await api.requestInfo((await api.getTransaction('tx-health')).tranches[0]!.id, 'Merci de préciser la date de l’opération');
     expect(filterTransactions(await api.listTransactions(), 'REVIEW').map((t) => t.id)).toEqual(['tx-health']);
   });

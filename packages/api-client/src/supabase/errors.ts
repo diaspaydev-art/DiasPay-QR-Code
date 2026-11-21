@@ -58,7 +58,8 @@ export function unwrapMaybe<R extends { data: unknown; error: unknown }>(res: R,
 }
 
 /** Étape d’authentification : précise la traduction d’une erreur de Supabase Auth. */
-export type AuthStep = 'request' | 'verify' | 'signup' | 'email_verify' | 'signin' | 'reset_request' | 'reset' | 'resend' | 'id_token';
+export type AuthStep = 'request' | 'verify' | 'signup' | 'email_verify' | 'signin' | 'reset_request' | 'reset' | 'resend' | 'id_token'
+  | 'phone_link' | 'phone_link_verify';
 
 /**
  * Erreurs de Supabase Auth → codes de l’application (décision D5 ; lot B pour l’e-mail).
@@ -99,6 +100,9 @@ export function toAuthError(error: unknown, ctx: { step: AuthStep; otpExpiresAt?
       if (ctx.step === 'request' && /phone/i.test(e.message ?? '')) return new AuthError('PHONE_INVALID', 'Numéro invalide');
       if (/email/i.test(e.message ?? '')) return new AuthError('EMAIL_INVALID', 'Adresse e-mail invalide');
       break;
+    // Lot B (T5) : numéro déjà vérifié sur un autre compte (sans rien révéler de ce compte).
+    case 'phone_exists':
+      return new AuthError('PHONE_UNAVAILABLE', 'Ce numéro ne peut pas être ajouté à ce compte');
     // Lot B (T4) : Google et Apple.
     case 'identity_already_exists':
     case 'email_exists':
@@ -115,6 +119,13 @@ export function toAuthError(error: unknown, ctx: { step: AuthStep; otpExpiresAt?
     default:
       break;
   }
+  // Numéro écrit autrement mais déjà porté par un autre profil : le déclencheur (0037) annule la mise à jour, Supabase
+  // répond une erreur de base de données sans détail.
+  if (ctx.step === 'phone_link_verify' && (e.status === 500 || e.code === 'unexpected_failure')) {
+    logger('auth.phone_link_verify', error);
+    return new AuthError('PHONE_UNAVAILABLE', 'Ce numéro ne peut pas être ajouté à ce compte');
+  }
+  if (ctx.step === 'phone_link' && /phone/i.test(e.message ?? '') && e.code === 'validation_failed') return new AuthError('PHONE_INVALID', 'Numéro invalide');
   if (ctx.step === 'id_token') {
     if (/not enabled|disabled|unsupported/i.test(e.message ?? '')) return new AuthError('PROVIDER_UNAVAILABLE', 'Fournisseur non configuré');
     if (e.status === 400 || e.code === 'bad_jwt' || /nonce|audience|id.?token|expired/i.test(e.message ?? '')) {

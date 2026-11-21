@@ -20,6 +20,13 @@ export interface AuthHarness {
   canReceiveEmail: boolean;
   /** Code reçu par e-mail (simulateur seulement). */
   emailCode?(auth: AuthApi, email: string, kind: 'signup' | 'recovery'): string | undefined;
+  /**
+   * Lot B (T5) : numéros de test (code fixe 123456) : `free` n’appartient à aucun compte au début de la suite (seed-staff
+   * remet le compte e-mail sans numéro) ; `taken` est déjà le numéro vérifié d’un autre compte.
+   */
+  phones: { free: string; taken: string };
+  /** Code SMS reçu (simulateur : code lu ; serveur : code fixe des numéros de test). */
+  smsCode(auth: AuthApi, phone: string, kind: 'link' | 'login'): string;
   timeout: number;
 }
 
@@ -38,7 +45,6 @@ export function authContractSuite(h: AuthHarness): void {
       const auth = await h.make();
       const s = await auth.signInWithPassword(h.account.email.toUpperCase(), h.account.password);
       expect(s.email).toBe(h.account.email);
-      expect(s.phone).toBe('');
       expect((await auth.getSession())?.userId).toBe(s.userId);
       await auth.signOut();
       expect(await auth.getSession()).toBeNull();
@@ -79,6 +85,31 @@ export function authContractSuite(h: AuthHarness): void {
       const auth = await h.make();
       expect(await code(auth.verifyEmailCode(unknownEmail(), '000000'))).toMatch(/^OTP_(WRONG|EXPIRED)$/);
       expect(await code(auth.resetPassword(unknownEmail(), '000000', 'nouveau mot de passe'))).toMatch(/^OTP_(WRONG|EXPIRED)$/);
+    }, t);
+
+    it('numéro exigé par défaut (require_phone) ; numéro d’un autre compte refusé sans rien en révéler [C-07]', async () => {
+      const auth = await h.make();
+      await auth.signInWithPassword(h.account.email, h.account.password);
+      expect(await auth.phoneRequired()).toBe(true);
+      const err = await auth.requestPhoneLink(h.phones.taken).then(() => null, (e: { code?: string; message?: string }) => e);
+      expect(err?.code).toBe('PHONE_UNAVAILABLE');
+      expect(JSON.stringify(err)).not.toMatch(/Test de contrat|payer|payeur/i);
+      expect(await code(auth.requestPhoneLink('0612'))).toBe('PHONE_INVALID');
+    }, t);
+
+    it('numéro ajouté après coup : code SMS, numéro du compte ; ensuite la connexion par ce numéro ouvre le même compte [C-05]', async () => {
+      const auth = await h.make();
+      const before = await auth.signInWithPassword(h.account.email, h.account.password);
+      await auth.requestPhoneLink(h.phones.free);
+      expect(await code(auth.verifyPhoneLink(h.phones.free, '12a'))).toBe('OTP_FORMAT');
+      const s = await auth.verifyPhoneLink(h.phones.free, h.smsCode(auth, h.phones.free, 'link'));
+      expect(s.userId).toBe(before.userId);
+      expect(s.phone).toBe(h.phones.free);
+      expect(s.email).toBe(h.account.email);
+      await auth.signOut();
+      await auth.requestOtp(h.phones.free);
+      expect((await auth.verifyOtp(h.phones.free, h.smsCode(auth, h.phones.free, 'login'))).userId).toBe(before.userId);
+      await auth.signOut();
     }, t);
 
     if (h.canReceiveEmail) {

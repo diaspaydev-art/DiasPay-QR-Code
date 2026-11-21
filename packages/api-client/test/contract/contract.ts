@@ -36,6 +36,11 @@ export interface Harness {
   phones: Record<Who, string>;
   /** Identifiant du compte (préfixe des chemins de pièces d’identité, X4 v2). */
   userId(who: Who): Promise<string>;
+  /**
+   * Lot B (T5) : compte connecté sans numéro vérifié (créé par e-mail), require_phone actif. Absent : cas ignoré
+   * (serveur sans E2E_STAFF_PASSWORD pour se connecter au compte e-mail de test).
+   */
+  withoutPhone?(): Promise<ContractApi>;
   timeout: number;
 }
 
@@ -69,6 +74,17 @@ export function contractSuite(h: Harness): void {
   const t = h.timeout;
 
   describe(`contrat TransactionApi : ${h.name}`, () => {
+    if (h.withoutPhone) {
+      it('lot B (T5) : sans numéro vérifié, consulter oui, agir comme partie non (PHONE_REQUIRED) [C-06]', async () => {
+        const api = await h.withoutPhone!();
+        expect(Array.isArray(await api.listTransactions())).toBe(true);
+        expect(Array.isArray(await api.listDrafts())).toBe(true);
+        expect((await api.getEnrolment()).level).toBe('N0');
+        expect(await code(api.saveDraft({ ...emptyDraft(newUuid(), new Date()), vertical: 'HEALTH' }))).toBe('PHONE_REQUIRED');
+        expect(await code(api.submitEnrolment({ level: 'N1', documents: [] }))).toBe('PHONE_REQUIRED');
+      }, t);
+    }
+
     it('recherche de prestataires sans accents ni casse, filtrée par verticale', async () => {
       const api = await h.as('PAYER');
       const found = await api.searchProviders(h.provider.query, h.provider.vertical);

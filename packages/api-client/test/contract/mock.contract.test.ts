@@ -22,5 +22,6 @@ contractSuite({
   partyIsolation: false,
   phones: PHONES,
   userId: async (who) => USERS[who].id,
+  withoutPhone: async () => { api.setUser({ id: 'u-contrat-email', role: 'PAYER' }); return api; },
   timeout: 5_000,
 });

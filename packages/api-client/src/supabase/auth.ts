@@ -133,6 +133,36 @@ export class SupabaseAuth implements AuthApi {
     return this.load(user);
   }
 
+  // ——— Lot B (T5) : numéro ajouté après coup (changement de téléphone de Supabase Auth) ———
+
+  /** app_config.require_phone (lisible par tout utilisateur connecté) ; absent : exigé (même défaut que le serveur). */
+  async phoneRequired(): Promise<boolean> {
+    const row = unwrapMaybe(await this.sb.from('app_config').select('value').eq('key', 'require_phone').maybeSingle(), 'auth.requirePhone');
+    return (row?.value ?? 'true') === 'true';
+  }
+
+  async requestPhoneLink(raw: string): Promise<CodeSent> {
+    const phone = normalizePhone(raw);
+    await this.requireUser();
+    const { error } = await this.sb.auth.updateUser({ phone });
+    if (error) throw toAuthError(error, { step: 'phone_link' });
+    return this.sent(`phone_change:${phone}`, OTP_TTL_MS);
+  }
+
+  async verifyPhoneLink(raw: string, code: string): Promise<Session> {
+    const phone = normalizePhone(raw);
+    checkCodeFormat(code);
+    const { data, error } = await this.sb.auth.verifyOtp({ phone, token: code, type: 'phone_change' });
+    if (error) {
+      throw toAuthError(error, { step: 'phone_link_verify', otpExpiresAt: this.expiries.get(`phone_change:${phone}`), now: this.clock() });
+    }
+    this.expiries.delete(`phone_change:${phone}`);
+    const { data: fresh } = await this.sb.auth.getUser();
+    const user = fresh.user ?? data.user;
+    if (!user) throw new AuthError('NOT_AUTHENTICATED', 'Aucune session');
+    return this.load(user);
+  }
+
   // ——— Session ———
 
   /** Profil serveur + préférences de l’appareil → Session de l’application. */

@@ -58,6 +58,14 @@ if (URL && KEY) {
     partyIsolation: true,
     phones: { PAYER: PHONES.PAYER.phone, REQUESTER: PHONES.REQUESTER.phone, OTHER: PHONES.OTHER.phone },
     userId: async (who) => (await signedIn(who) as unknown as { userId(): Promise<string> }).userId(),
+    // Lot B (T5) : compte e-mail sans numéro (seed-staff, utilisateur@diaspay.test), si E2E_STAFF_PASSWORD est fourni.
+    ...(process.env.E2E_STAFF_PASSWORD ? { withoutPhone: async () => {
+      const mem = new Map<string, string>();
+      const sb = createDiasPayClient({ url: URL!, anonKey: KEY!, storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, v); }, removeItem: (k) => { mem.delete(k); } } });
+      const { error } = await sb.auth.signInWithPassword({ email: 'utilisateur@diaspay.test', password: process.env.E2E_STAFF_PASSWORD! });
+      if (error) throw error;
+      return new SupabaseApi(sb, { anonKey: KEY! }) as unknown as ContractApi;
+    } } : {}),
     timeout: 30_000,
   });
 

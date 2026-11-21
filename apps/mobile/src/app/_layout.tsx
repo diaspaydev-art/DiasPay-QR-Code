@@ -22,7 +22,7 @@ import { queryClient, useOnline, useRealtime } from '@/state/queries';
 import { OfflineBanner } from '@/ui/states';
 import { API_MODE, MISSING_CONFIG } from '@/state/backend';
 import { bootstrap, useSession } from '@/state/auth';
-import { canSetup, canUseApp } from '@/lib/flow';
+import { canSetup, canSetupProfile, canUseApp } from '@/lib/flow';
 import { apiReleaseReason, apiReleaseViolation, demoReleaseViolation, deviceAuthReleaseViolation } from '@/lib/releaseGuard';
 import { useI18n } from '@/i18n';
 
@@ -110,7 +110,7 @@ function ConfigMissing({ missing }: { missing: readonly string[] }) {
 }
 
 export default function RootLayout() {
-  const { session } = useSession();
+  const { session, phoneRequired } = useSession();
   const [fontsLoaded, fontError] = useFonts([{
     fontFamily: 'Inter',
     fontDefinitions: [
@@ -159,10 +159,15 @@ export default function RootLayout() {
         <Stack.Screen name="(auth)/forgot" />
         <Stack.Screen name="(auth)/reset" />
         <Stack.Protected guard={canSetup(session)}>
+          <Stack.Screen name="(auth)/add-phone" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="(auth)/phone-code" />
+        </Stack.Protected>
+        <Stack.Protected guard={canSetupProfile(session, phoneRequired)}>
           <Stack.Screen name="(auth)/profile-setup" options={{ gestureEnabled: false }} />
           <Stack.Screen name="(auth)/biometrics" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="(auth)/ready" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack.Protected>
-        <Stack.Protected guard={canUseApp(session)}>
+        <Stack.Protected guard={canUseApp(session, phoneRequired)}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="tx/[id]" />
           <Stack.Screen name="pay/[trancheId]" />

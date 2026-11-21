@@ -26,6 +26,9 @@ if (URL && KEY && PASSWORD) {
     },
     account: { email: 'lotb.contrat@diaspay.test', password: PASSWORD },
     canReceiveEmail: false,
+    // Numéros de test à code fixe (supabase/config.toml) : 21 réservé au compte e-mail du contrat, 11 au payeur du contrat.
+    phones: { free: '+33639980021', taken: '+33639980011' },
+    smsCode: () => '123456',
     timeout: 30_000,
   });
 }

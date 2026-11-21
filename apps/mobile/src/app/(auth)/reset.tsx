@@ -4,8 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { OTP_LENGTH, PASSWORD_MIN_LENGTH } from '@diaspay/api-client';
 import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { requestPasswordReset, resetPassword } from '@/state/auth';
-import { startRoute } from '@/lib/flow';
+import { afterSignIn, requestPasswordReset, resetPassword } from '@/state/auth';
 import { formatCountdown } from '@/lib/format';
 import { Text } from '@/ui/text';
 import { CodeInput, EMPTY_CODE } from '@/ui/CodeInput';
@@ -42,7 +41,7 @@ export default function Reset() {
     setBusy(true); setError(null);
     try {
       const session = await resetPassword(email, code, password);
-      router.replace(startRoute({ session, onboardingSeen: true }));
+      router.replace(afterSignIn(session));
     } catch (e) {
       setError((e as { code?: string }).code === 'OTP_WRONG' ? t('emailCodeWrong') : errorText(e));
       setDigits(EMPTY_CODE); setAttempt((n) => n + 1);

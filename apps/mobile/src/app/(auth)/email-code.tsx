@@ -4,8 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { MOCK_OTP_CODE, OTP_LENGTH } from '@diaspay/api-client';
 import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { resendEmailCode, verifyEmailCode } from '@/state/auth';
-import { startRoute } from '@/lib/flow';
+import { afterSignIn, resendEmailCode, verifyEmailCode } from '@/state/auth';
 import { formatCountdown } from '@/lib/format';
 import { SHOW_DEMO } from '@/lib/env';
 import { API_MODE } from '@/state/backend';
@@ -40,7 +39,7 @@ export default function EmailCode() {
     setBusy(true); setError(null); setNotice(null);
     try {
       const session = await verifyEmailCode(email, code);
-      router.replace(startRoute({ session, onboardingSeen: true }));
+      router.replace(afterSignIn(session));
     } catch (e) {
       setError((e as { code?: string }).code === 'OTP_WRONG' ? t('emailCodeWrong') : errorText(e));
       setDigits(EMPTY_CODE); setAttempt((n) => n + 1);

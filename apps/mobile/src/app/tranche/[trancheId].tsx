@@ -18,7 +18,7 @@ export default function OpenTranche() {
   const { trancheId } = useLocalSearchParams<{ trancheId: string }>();
   const { t } = useI18n();
   const state = useSession();
-  const authed = canUseApp(state.session);
+  const authed = canUseApp(state.session, state.phoneRequired);
   const [problem, setProblem] = useState(false);
 
   useEffect(() => { void bootstrap(); }, []);

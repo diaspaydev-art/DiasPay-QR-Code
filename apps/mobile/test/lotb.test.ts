@@ -95,3 +95,28 @@ describe('lot B (T4) : jeton d’identité Google et Apple, modules simulés', (
     expect(await appleIdToken(later, crypto)).toEqual({ provider: 'apple', token: 'jwt', nonce: 'a1b2c3' });
   });
 });
+
+import { canSetupProfile, canUseApp, needsPhone, setupSteps, startRoute } from '../src/lib/flow';
+
+describe('lot B (T5) : étape du téléphone [C-05]', () => {
+  const profile = { fullName: 'Awa N', country: 'FR', primaryRole: 'PAYER' as const };
+  const mail = { userId: 'u', phone: '', email: 'awa@exemple.test', biometricEnabled: false };
+  it('compte e-mail, Google ou Apple sans numéro : le téléphone avant le profil', () => {
+    expect(startRoute({ session: mail, onboardingSeen: true })).toBe('/add-phone');
+    expect(startRoute({ session: { ...mail, profile }, onboardingSeen: true })).toBe('/add-phone');
+    expect(canSetupProfile(mail)).toBe(false);
+    expect(canUseApp({ ...mail, profile })).toBe(false);
+  });
+  it('numéro vérifié : profil puis accueil ; étapes 1 à 3', () => {
+    const withPhone = { ...mail, phone: '+33639980021' };
+    expect(startRoute({ session: withPhone, onboardingSeen: true })).toBe('/profile-setup');
+    expect(startRoute({ session: { ...withPhone, profile }, onboardingSeen: true })).toBe('/home');
+    expect(setupSteps(withPhone)).toEqual({ phone: 1, profile: 2, biometrics: 3, total: 3 });
+    expect(setupSteps({ ...withPhone, email: undefined })).toEqual({ phone: 0, profile: 1, biometrics: 2, total: 2 });
+  });
+  it('require_phone désactivé : l’étape disparaît, sans autre changement', () => {
+    expect(needsPhone(mail, false)).toBe(false);
+    expect(startRoute({ session: mail, onboardingSeen: true, phoneRequired: false })).toBe('/profile-setup');
+    expect(canUseApp({ ...mail, profile }, false)).toBe(true);
+  });
+});

@@ -612,6 +612,8 @@ export const frErrors: Record<ErrorCode, string> = {
   EMAIL_NOT_CONFIRMED: 'Adresse e-mail non confirmée.',
   EMAIL_UNAVAILABLE: 'Impossible d’envoyer un e-mail pour le moment.',
   ACCOUNT_CONFLICT: 'Identité déjà rattachée à un autre compte.',
+  PHONE_REQUIRED: 'Un numéro de téléphone vérifié est requis pour cette action.',
+  PHONE_UNAVAILABLE: 'Ce numéro ne peut pas être ajouté à ce compte.',
   PROVIDER_UNAVAILABLE: 'Ce mode de connexion n’est pas disponible.',
   ID_TOKEN_INVALID: 'La connexion n’a pas pu être vérifiée.',
   OFFLINE: 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.',

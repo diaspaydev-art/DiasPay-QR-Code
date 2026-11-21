@@ -7,6 +7,7 @@ import type { PrimaryRole } from '@diaspay/api-client';
 import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { saveProfile, signOut, useSession } from '@/state/auth';
+import { setupSteps } from '@/lib/flow';
 import { COUNTRIES, countryKey, initials } from '@/lib/format';
 import type { CountryCode } from '@/lib/format';
 import { Avatar, Banner, Button, Card, Field, Icon, Radio, Screen, Segmented, TopBar } from '@/ui';
@@ -48,7 +49,7 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
       <Screen footer={<Button label={mode === 'setup' ? t('continue') : t('save')} onPress={submit} disabled={!valid || busy} />}>
         {mode === 'setup'
           // Inscription : le retour abandonne l’inscription et revient à la connexion.
-          ? <TopBar title={t('yourProfile')} subtitle={t('stepOf', { n: 1, total: 2 })} onBack={async () => { await signOut(); router.replace('/login'); }} />
+          ? <TopBar title={t('yourProfile')} subtitle={t('stepOf', { n: setupSteps(session).profile, total: setupSteps(session).total })} onBack={async () => { await signOut(); router.replace('/login'); }} />
           : <TopBar title={t('personalInfo')} />}
         {/* Avatar d’initiales (la photo de profil n’est pas dans ce lot). */}
         <View style={st.avatarWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

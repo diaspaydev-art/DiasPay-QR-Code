@@ -77,6 +77,17 @@ export interface AuthApi {
    * (rattachement automatique de Supabase) ; un conflit répond ACCOUNT_CONFLICT, avec un message explicite.
    */
   signInWithIdToken(input: IdTokenSignIn): Promise<Session>;
+
+  // Lot B (T5) : numéro vérifié exigé quel que soit le mode de connexion (critères C-05, C-07, C-08).
+  /** Réglage require_phone du serveur (app_config) : l’étape du téléphone s’impose tant que la session n’a pas de numéro. */
+  phoneRequired(): Promise<boolean>;
+  /**
+   * Ajout d’un numéro au compte connecté (changement de téléphone de Supabase) : un code est envoyé par SMS.
+   * Numéro déjà vérifié sur un autre compte : PHONE_UNAVAILABLE, sans rien révéler de cet autre compte.
+   */
+  requestPhoneLink(phone: string): Promise<CodeSent>;
+  /** Vérifie le code : le numéro devient celui du compte (recopié dans le profil, invitations en attente rattachées). */
+  verifyPhoneLink(phone: string, code: string): Promise<Session>;
 }
 
 /** Code OTP accepté par la simulation. Passer `code: null` à MockAuth pour le désactiver (code aléatoire). */
@@ -95,7 +106,9 @@ export type AuthErrorCode =
   // Lot B (T3)
   | 'EMAIL_INVALID' | 'PASSWORD_TOO_SHORT' | 'PASSWORD_SAME' | 'INVALID_CREDENTIALS' | 'EMAIL_NOT_CONFIRMED' | 'EMAIL_UNAVAILABLE'
   // Lot B (T4)
-  | 'ACCOUNT_CONFLICT' | 'PROVIDER_UNAVAILABLE' | 'ID_TOKEN_INVALID';
+  | 'ACCOUNT_CONFLICT' | 'PROVIDER_UNAVAILABLE' | 'ID_TOKEN_INVALID'
+  // Lot B (T5)
+  | 'PHONE_UNAVAILABLE';
 
 /** Erreur d’authentification : une DomainError avec un code stable et des détails exploitables par l’écran. */
 export class AuthError extends DomainError {
@@ -153,6 +166,8 @@ interface Account {
 
 export interface MockAuthOptions {
   clock?: () => Date;
+  /** Lot B (T5) : réglage require_phone simulé (défaut vrai, comme app_config). */
+  requirePhone?: boolean;
   /** Code accepté. `null` : code aléatoire non communiqué (lisible par `peekCode` en test). */
   code?: string | null;
   /** Session à restaurer (lue depuis le stockage de l’appareil). */
@@ -170,9 +185,11 @@ export class MockAuth implements AuthApi {
   /** Annuaire simulé : un utilisateur qui se reconnecte retrouve son compte (par numéro ou par adresse). */
   protected readonly accounts = new Map<string, Account>();
   private seq = 0;
+  private readonly requirePhoneSetting: boolean;
 
   constructor(opts: MockAuthOptions = {}) {
     this.clock = opts.clock ?? (() => new Date());
+    this.requirePhoneSetting = opts.requirePhone ?? true;
     this.fixedCode = opts.code === undefined ? MOCK_OTP_CODE : opts.code;
     this.session = opts.session ?? null;
     if (this.session) {
@@ -323,6 +340,28 @@ export class MockAuth implements AuthApi {
     return this.open(a);
   }
 
+  // ——— Lot B (T5) : numéro ajouté après coup ———
+
+  async phoneRequired() { return this.requirePhoneSetting; }
+
+  async requestPhoneLink(raw: string) {
+    const a = this.requireAccount();
+    const phone = normalizePhone(raw);
+    const owner = this.byPhone(phone);
+    if (owner && owner.id !== a.id) throw new AuthError('PHONE_UNAVAILABLE', 'Ce numéro ne peut pas être ajouté à ce compte');
+    return this.issue(`phone_change:${a.id}:${phone}`, OTP_TTL_MS);
+  }
+
+  async verifyPhoneLink(raw: string, code: string) {
+    const a = this.requireAccount();
+    const phone = normalizePhone(raw);
+    this.consume(`phone_change:${a.id}:${phone}`, code, false);
+    const owner = this.byPhone(phone);
+    if (owner && owner.id !== a.id) throw new AuthError('PHONE_UNAVAILABLE', 'Ce numéro ne peut pas être ajouté à ce compte');
+    a.phone = phone;
+    return this.open(a);
+  }
+
   // ——— Profil et préférences ———
 
   protected requireAccount(): Account {
@@ -361,6 +400,11 @@ export class MockAuth implements AuthApi {
   /** Test uniquement : code SMS en attente pour un numéro. */
   peekCode(raw: string): string | undefined {
     return this.otps.get(`sms:${normalizePhone(raw)}`)?.code;
+  }
+
+  /** Test uniquement : code SMS d’ajout de numéro pour le compte connecté. */
+  peekPhoneLinkCode(raw: string): string | undefined {
+    return this.session ? this.otps.get(`phone_change:${this.session.userId}:${normalizePhone(raw)}`)?.code : undefined;
   }
 
   /** Test uniquement : code en attente pour une adresse (confirmation ou réinitialisation). */

@@ -4,8 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { PASSWORD_MIN_LENGTH } from '@diaspay/api-client';
 import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { resendEmailCode, signInWithPassword, signUpWithEmail } from '@/state/auth';
-import { startRoute } from '@/lib/flow';
+import { afterSignIn, resendEmailCode, signInWithPassword, signUpWithEmail } from '@/state/auth';
 import { Text } from '@/ui/text';
 import { Banner, Button, Field, Screen, Segmented, TopBar } from '@/ui';
 import { PasswordField } from '@/features/auth/PasswordField';
@@ -33,7 +32,7 @@ export default function EmailScreen() {
         toCode((await signUpWithEmail(email, password)).resendAt);
       } else {
         const session = await signInWithPassword(email, password);
-        router.replace(startRoute({ session, onboardingSeen: true }));
+        router.replace(afterSignIn(session));
       }
     } catch (e) {
       const code = (e as { code?: string }).code;

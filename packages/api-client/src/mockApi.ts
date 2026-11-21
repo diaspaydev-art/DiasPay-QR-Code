@@ -42,6 +42,8 @@ function hexDigest(input: string, hexLength: number): string {
 }
 export interface MockApiOptions {
   tokenValidityHours?: number;
+  /** Lot B (T5) : réglage require_phone (défaut vrai), comme app_config. */
+  requirePhone?: boolean;
   /** Persistance des brouillons (par défaut en mémoire). */
   drafts?: DraftStore;
   /** Durée simulée de chaque palier de progression d’un envoi (ms). */
@@ -108,7 +110,10 @@ export interface MockUser {
   id: string; role: 'PAYER' | 'REQUESTER' | 'PROVIDER'; name?: string;
   /** Lot X v2 (X4) : niveau d’enrôlement de départ (défaut N0, comme profiles.enrolment_level) ; relevé par submitEnrolment. */
   enrolmentLevel?: EnrolmentLevel;
-  /** Numéro du compte, pour refuser qu’un prestataire initiateur se désigne payeur. */
+  /**
+   * Numéro vérifié du compte : refuse qu’un prestataire initiateur se désigne payeur ; lot B (T5) : absent, l’utilisateur
+   * n’agit pas comme partie (PHONE_REQUIRED, si require_phone).
+   */
   phone?: string;
 }
 
@@ -238,7 +243,9 @@ export class MockApi implements TransactionApi {
   private submitted = new Map<string, NeedDraft>();
   user: MockUser | null = null;
 
+  private requirePhoneSetting: boolean;
   constructor(private readonly clock: () => Date = () => new Date(), seed?: Transaction[], options: MockApiOptions = {}) {
+    this.requirePhoneSetting = options.requirePhone ?? true;
     this.txs = seed ?? seedTransactions(clock());
     this.validityMs = (options.tokenValidityHours ?? TOKEN_VALIDITY_HOURS) * HOUR;
     this.drafts = options.drafts ?? new MemoryDraftStore();
@@ -559,6 +566,7 @@ export class MockApi implements TransactionApi {
    * vérifiés puis appliqués (apply_payment_event). Même clé : même tentative, aucun nouveau paiement.
    */
   async payTranche(trancheId: string, idempotencyKey?: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx } = this.find(trancheId);
     if (this.replayOf(trancheId, idempotencyKey)) return tx;
     this.checkKey(idempotencyKey);   // comme start_payment : clé invalide refusée avant le devis
@@ -594,6 +602,7 @@ export class MockApi implements TransactionApi {
 
   /** Devis (miroir de get_quote) : taux simulés marqués, frais du barème, durée de vie de développement. */
   async getQuote(trancheId: string, debitCurrency?: Currency, method?: PaymentMethod): Promise<PaymentQuote> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.payable(trancheId);
     if (this.payments.attemptsOf(trancheId).some((a) => a.status === 'INITIATED' || a.status === 'PENDING')) {
       throw new DomainError('PAYMENT_IN_PROGRESS', 'Un paiement est déjà en cours pour cette tranche');
@@ -610,6 +619,7 @@ export class MockApi implements TransactionApi {
 
   /** Accepter et payer (miroir de accept_and_pay) : devis valide, plafond du niveau, contribution et tentative INITIATED. */
   async acceptAndPay(trancheId: string, quoteId: string, idempotencyKey?: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     this.checkKey(idempotencyKey);
     const { tx } = this.find(trancheId);
     if (this.replayOf(trancheId, idempotencyKey)) return tx;
@@ -709,6 +719,7 @@ export class MockApi implements TransactionApi {
   }
   /** Miroir de confirm_by_reference(). */
   async confirmByReference(reference: string, deviceTime?: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     // Comme le serveur : l’échec n’est pas enregistré à la confirmation (l’erreur annule la transaction), la limite s’applique.
     const { tx, tr, token } = this.partyReference(reference, false);
     if (this.persona !== 'PROVIDER') throw new DomainError('PROVIDER_ONLY', 'Réservé au prestataire');
@@ -740,6 +751,7 @@ export class MockApi implements TransactionApi {
   }
   /** Payeur, mode PAYER_CONFIRM (CONDITIONAL) : confirme la prestation ; le délai de contestation démarre. */
   async confirmService(trancheId: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.find(trancheId);
     const now = this.clock();
     const ends = confirmServiceRule(this.conditionalState(tx, tr), { roles: this.rolesFor(tx), via: 'PAYER' }, now);
@@ -752,12 +764,14 @@ export class MockApi implements TransactionApi {
   }
   /** Payeur : libération anticipée (CONDITIONAL, après confirmation). */
   async approveRelease(trancheId: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.find(trancheId);
     checkApproveRelease(this.conditionalState(tx, tr), this.rolesFor(tx));
     this.setFunds(tx, tr, 'RELEASED', 'FUNDS_RELEASED');
     return tx;
   }
   async openDispute(trancheId: string, reason: string, description?: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.find(trancheId);
     const text = (description ?? reason).trim();
     if (text.length < 10) throw new DomainError('REASON_TOO_SHORT', 'Décrivez le problème (10 caractères minimum)');
@@ -864,6 +878,7 @@ export class MockApi implements TransactionApi {
    * l’opération est annulée si aucune n’est payée, close sinon.
    */
   async cancelOperation(txId: string, reason?: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const tx = this.txById(txId);
     if (tx.ownerId && tx.ownerId !== user.id) throw new ApiError('TX_NOT_FOUND', 'Transaction introuvable');
@@ -879,6 +894,16 @@ export class MockApi implements TransactionApi {
   // ——— Lot 3 : création d’un besoin ———
 
   private today(): string { return toIsoDate(this.clock()); }
+  /**
+   * Lot B (T5) : comme _require_phone (0037). Un utilisateur connecté sans numéro vérifié n’agit pas comme partie si le
+   * réglage require_phone est actif (option requirePhone, défaut vrai ; setRequirePhone simule le changement de réglage).
+   */
+  private requirePhone(): void {
+    if (this.requirePhoneSetting && this.user && !this.user.phone) {
+      throw new ApiError('PHONE_REQUIRED', 'Un numéro de téléphone vérifié est requis pour cette action');
+    }
+  }
+  setRequirePhone(on: boolean): void { this.requirePhoneSetting = on; }
   private requireUser(): MockUser {
     if (!this.user) throw new ApiError('NOT_AUTHENTICATED', 'Aucun utilisateur connecté');
     return this.user;
@@ -914,6 +939,7 @@ export class MockApi implements TransactionApi {
   async getDraft(id: string): Promise<NeedDraft> { return this.ownDraft(id); }
 
   async saveDraft(draft: NeedDraft): Promise<NeedDraft> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const existing = await this.drafts.get(draft.id);
     if ((existing?.ownerId && existing.ownerId !== user.id) || (draft.ownerId && draft.ownerId !== user.id)) {
@@ -945,6 +971,7 @@ export class MockApi implements TransactionApi {
   }
 
   async attachDocument(draftId: string, file: DraftDocumentInput, onProgress?: (p: number) => void): Promise<DraftDocument> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const mimeType = checkFile(file);
     const current = await this.ownDraft(draftId);
     // X6 (K13) : seul un type de pièce prévu par le module est accepté (la santé : le devis seul).
@@ -978,6 +1005,7 @@ export class MockApi implements TransactionApi {
 
   /** Valide tout le dossier avec les règles du domaine, puis DRAFT → SUBMITTED → IN_REVIEW. */
   async submitNeed(draftId: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const draft = await this.ownDraft(draftId);
     const issues = validateNeed(draft, { today: this.today(), creatorRole: user.role, modules: this.modules });
@@ -1061,6 +1089,7 @@ export class MockApi implements TransactionApi {
   }
 
   async submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string> }): Promise<EnrolmentCaseView> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const entry = (this.enrolments[user.id] ??= { cases: [] });
     checkEnrolmentSubmission({
@@ -1129,12 +1158,14 @@ export class MockApi implements TransactionApi {
     return true;
   }
   async revokeToken(trancheId: string, reason: string): Promise<void> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.manageToken(trancheId);
     if (messageError(reason) === 'REASON_REQUIRED') throw new DomainError('REASON_REQUIRED', 'Motif de révocation obligatoire');
     if (!this.withdrawToken(tx, tr, reason)) throw new DomainError('NO_TOKEN', 'Aucun jeton actif pour cette tranche');
     this.emit();
   }
   async reissueToken(trancheId: string, reason = 'Réémission du jeton'): Promise<void> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.manageToken(trancheId);
     if (tr.status === 'DRAFT') throw new DomainError('NO_TOKEN', 'Demande pas encore soumise : aucun jeton');
     // Lot A (T2, 0032) : demande terminée, aucune réémission.
@@ -1169,6 +1200,7 @@ export class MockApi implements TransactionApi {
     this.messages.push({ id: newId('msg'), txId: tx.id, trancheId: tr.id, kind, body: body.trim(), at: this.clock().toISOString(), authorId: this.user?.id ?? '' });
   }
   async markReceived(trancheId: string): Promise<void> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     this.requireUser();
     const { tx, tr } = this.find(trancheId);
     if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
@@ -1179,6 +1211,7 @@ export class MockApi implements TransactionApi {
     this.emit();
   }
   async requestInfo(trancheId: string, message: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr, who } = this.requestTranche(trancheId);
     tr.status = requestInfoDecision(tr.status, who, message);
     this.addMessage(tx, tr, 'INFO_REQUEST', message);
@@ -1188,6 +1221,7 @@ export class MockApi implements TransactionApi {
     return tx;
   }
   async answerInfo(trancheId: string, message: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr, who } = this.requestTranche(trancheId);
     tr.status = answerInfoDecision(tr.status, who, message);
     this.addMessage(tx, tr, 'INFO_ANSWER', message);
@@ -1197,6 +1231,7 @@ export class MockApi implements TransactionApi {
     return tx;
   }
   async rejectRequest(trancheId: string, reason: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr, who } = this.requestTranche(trancheId);
     const to = rejectRequestDecision(tr.status, who, reason);
     this.addMessage(tx, tr, 'NOTE', reason);
@@ -1219,6 +1254,7 @@ export class MockApi implements TransactionApi {
 
   /** Payeur : accepte le principe du plan, une fois (idempotent) ; n’autorise aucun paiement à l’avance (K6). */
   async acceptPlan(txId: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     this.requireUser();
     const tx = this.txById(txId);
     if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TX_NOT_FOUND', 'Transaction introuvable');

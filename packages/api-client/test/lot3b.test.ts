@@ -23,7 +23,7 @@ function make(opts: { state?: MemoryStateStore; seedNotifications?: boolean; mod
   const api = new MockApi(() => now, undefined, {
     drafts, state: opts.state, stateSaveDelayMs: 10_000, seedNotifications: opts.seedNotifications, modules: opts.modules,
   });
-  api.setUser({ id: 'u-marie', role: 'PAYER', name: 'Marie N.' });
+  api.setUser({ id: 'u-marie', role: 'PAYER', name: 'Marie N.', phone: '+33600000101' });
   return { api, drafts, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
 }
 async function code(p: Promise<unknown>): Promise<string> {
@@ -255,9 +255,9 @@ describe('annulation et suppression (D4, lot X v2)', () => {
   it('l’initiateur annule une opération active ; elle reste visible avec son journal', async () => {
     const { api } = make();
     const tx = await submitHealth(api);
-    api.setUser({ id: 'u-autre', role: 'PAYER' });
+    api.setUser({ id: 'u-autre', role: 'PAYER', phone: '+33600000102' });
     expect(await code(api.cancelOperation(tx.id))).toBe('TX_NOT_FOUND');
-    api.setUser({ id: 'u-marie', role: 'PAYER', name: 'Marie N.' });
+    api.setUser({ id: 'u-marie', role: 'PAYER', name: 'Marie N.', phone: '+33600000101' });
     const done = await api.cancelOperation(tx.id, 'Soins pris en charge par l’assurance');
     expect(done.status).toBe('CANCELLED');
     expect(done.tranches.map((t) => t.status)).toEqual(['CANCELLED']);

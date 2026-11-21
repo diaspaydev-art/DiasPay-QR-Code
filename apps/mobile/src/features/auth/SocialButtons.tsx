@@ -8,8 +8,7 @@ import { useI18n } from '@/i18n';
 import { SOCIAL_ENV, socialProviders } from '@/lib/socialAuth';
 import { appleIdToken, googleIdToken } from '@/lib/socialSignIn';
 import { AppleButton, AppleButtonStyle, AppleButtonType, GoogleSigninButton, apple, appleAvailable, crypto, google } from '@/lib/nativeProviders';
-import { signInWithIdToken } from '@/state/auth';
-import { startRoute } from '@/lib/flow';
+import { afterSignIn, signInWithIdToken } from '@/state/auth';
 import { Banner } from '@/ui';
 
 /**
@@ -38,7 +37,7 @@ export function SocialButtons(): ReactNode {
       const input = await get();
       if (!input) return;   // annulé par l’utilisateur
       const session = await signInWithIdToken(input);
-      router.replace(startRoute({ session, onboardingSeen: true }));
+      router.replace(afterSignIn(session));
     } catch (e) {
       setError(errorText(e));
     } finally {

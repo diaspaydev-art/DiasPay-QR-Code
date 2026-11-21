@@ -574,6 +574,15 @@ export const fr = {
   err_ACCOUNT_CONFLICT: 'Cette adresse est déjà utilisée par un compte qui n’est pas encore confirmé. Connectez-vous avec l’e-mail et le mot de passe de ce compte, ou confirmez-le avec le code reçu par e-mail.',
   err_PROVIDER_UNAVAILABLE: 'Cette connexion n’est pas disponible pour le moment. Continuez avec un e-mail ou votre numéro.',
   err_ID_TOKEN_INVALID: 'La connexion n’a pas pu être vérifiée. Réessayez.',
+  // Lot B (T5) : étape du téléphone (F1-09, F1-10) et compte prêt (F1-13).
+  addPhoneTitle: 'Votre téléphone', addPhoneHeading: 'Ajoutez votre numéro de téléphone',
+  addPhoneText: 'Vos proches vous adressent leurs demandes par votre numéro, et c’est lui qui permet de vous reconnaître de façon sûre.',
+  addPhoneNote: 'Un code vous sera envoyé par SMS. Une fois vérifié, ce numéro ne pourra être changé qu’avec une nouvelle vérification.',
+  smsCodeTitle: 'Code de vérification', smsCodeText: 'Saisissez le code envoyé par SMS au {phone}.',
+  readyTitle: 'Votre compte est prêt', readyText: 'Vous pouvez dès maintenant payer les demandes qui vous sont adressées. Pour envoyer les vôtres, vérifiez votre identité.',
+  discoverHome: 'Découvrir l’accueil', verifyIdentity: 'Vérifier mon identité',
+  err_PHONE_UNAVAILABLE: 'Ce numéro ne peut pas être ajouté à ce compte. S’il est à vous, connectez-vous avec ce numéro.',
+  err_PHONE_REQUIRED: 'Ajoutez et vérifiez votre numéro de téléphone pour faire cette action.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1149,6 +1158,14 @@ export const en: Record<Key, string> = {
   err_ACCOUNT_CONFLICT: 'This address is already used by an account that is not confirmed yet. Sign in with that account’s email and password, or confirm it with the code received by email.',
   err_PROVIDER_UNAVAILABLE: 'This sign-in option is not available right now. Continue with email or your number.',
   err_ID_TOKEN_INVALID: 'The sign-in could not be verified. Try again.',
+  addPhoneTitle: 'Your phone', addPhoneHeading: 'Add your phone number',
+  addPhoneText: 'Your family and friends send you their requests through your number, and it is what lets us recognise you securely.',
+  addPhoneNote: 'A code will be sent to you by text message. Once verified, this number can only be changed with a new verification.',
+  smsCodeTitle: 'Verification code', smsCodeText: 'Enter the code sent by text message to {phone}.',
+  readyTitle: 'Your account is ready', readyText: 'You can pay the requests sent to you right away. To send your own, verify your identity.',
+  discoverHome: 'Discover the home screen', verifyIdentity: 'Verify my identity',
+  err_PHONE_UNAVAILABLE: 'This number cannot be added to this account. If it is yours, sign in with this number.',
+  err_PHONE_REQUIRED: 'Add and verify your phone number to do this.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };
