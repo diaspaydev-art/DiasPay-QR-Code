@@ -209,6 +209,7 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `DOCUMENT_NOT_RESUBMITTABLE` | S | Lot B (T6) : reprise d’une pièce qui n’est pas à reprendre (`resubmit_enrolment_document`) ; une pièce acceptée est conservée |
 | `PHONE_REQUIRED` | S, C | Lot B (T5) : numéro de téléphone vérifié requis pour agir comme partie (`app_config.require_phone = 'true'`, `_require_phone`, migration 0037) ; consulter reste possible |
 | `PHONE_UNAVAILABLE` | S, C | Lot B (T5) : numéro déjà vérifié sur un autre compte (`phone_exists` de Supabase, ou déclencheur `handle_user_phone_change` pour une autre écriture du même numéro) ; le message ne nomme pas l’autre compte |
+| `SMS_UNAVAILABLE` | C | Lot B : envoi du SMS impossible (`sms_send_failed` : fournisseur en échec ; en développement, numéro absent des numéros de test du projet) |
 | `ACCOUNT_CONFLICT` | C | Lot B : connexion Google ou Apple en conflit (adresse inscrite mais jamais confirmée, identité déjà rattachée à un autre compte : `identity_already_exists`, `email_exists`) ; message explicite |
 | `PROVIDER_UNAVAILABLE` | C | Lot B : fournisseur non activé sur le projet, services Google absents, ou module natif indisponible |
 | `ID_TOKEN_INVALID` | C | Lot B : jeton d’identité refusé par Supabase (audience, nonce d’Apple, expiration) ; détail journalisé |

@@ -635,6 +635,7 @@ export const fr = {
   lockedA11y: '{label}, verrouillé', nameLockedNote: 'Votre nom a été vérifié avec votre pièce d’identité : il ne se modifie plus sans nouvelle vérification.',
   phoneLockedNote: 'Votre numéro a été vérifié par SMS : il ne se modifie qu’avec une nouvelle vérification.',
   usagePreference: 'C’est une simple préférence d’affichage : selon chaque demande, vous pouvez être payeur, demandeur ou prestataire.',
+  err_SMS_UNAVAILABLE: 'Le SMS n’a pas pu être envoyé pour le moment. Réessayez dans quelques minutes.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1267,6 +1268,7 @@ export const en: Record<Key, string> = {
   lockedA11y: '{label}, locked', nameLockedNote: 'Your name was verified against your identity document: it can no longer be changed without a new verification.',
   phoneLockedNote: 'Your number was verified by text message: it can only be changed with a new verification.',
   usagePreference: 'This is only a display preference: depending on each request, you can be the payer, the requester or the provider.',
+  err_SMS_UNAVAILABLE: 'The text message could not be sent right now. Try again in a few minutes.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

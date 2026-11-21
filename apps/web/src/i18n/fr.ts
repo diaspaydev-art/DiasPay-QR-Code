@@ -684,6 +684,7 @@ export const frErrors: Record<ErrorCode, string> = {
   CONSENT_REQUIRED: 'Consentement au traitement des pièces requis.',
   DOCUMENT_NOT_RESUBMITTABLE: 'Cette pièce n’est pas à reprendre.',
   PHONE_UNAVAILABLE: 'Ce numéro ne peut pas être ajouté à ce compte.',
+  SMS_UNAVAILABLE: 'Le SMS n’a pas pu être envoyé pour le moment.',
   PROVIDER_UNAVAILABLE: 'Ce mode de connexion n’est pas disponible.',
   ID_TOKEN_INVALID: 'La connexion n’a pas pu être vérifiée.',
   OFFLINE: 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.',

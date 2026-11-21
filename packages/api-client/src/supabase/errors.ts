@@ -101,6 +101,10 @@ export function toAuthError(error: unknown, ctx: { step: AuthStep; otpExpiresAt?
       if (/email/i.test(e.message ?? '')) return new AuthError('EMAIL_INVALID', 'Adresse e-mail invalide');
       break;
     // Lot B (T5) : numéro déjà vérifié sur un autre compte (sans rien révéler de ce compte).
+    case 'sms_send_failed':
+      // Fournisseur SMS en échec (ou numéro hors de la liste des numéros de test en développement).
+      logger(`auth.${ctx.step}`, error);
+      return new AuthError('SMS_UNAVAILABLE', 'Envoi du SMS impossible');
     case 'phone_exists':
       return new AuthError('PHONE_UNAVAILABLE', 'Ce numéro ne peut pas être ajouté à ce compte');
     // Lot B (T4) : Google et Apple.

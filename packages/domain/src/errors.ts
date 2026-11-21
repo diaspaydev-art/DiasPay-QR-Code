@@ -150,6 +150,7 @@ export const ERROR_CODES = {
   // Lot B (T5) : numéro vérifié exigé (require_phone)
   PHONE_REQUIRED: 'S, C — numéro de téléphone vérifié requis pour agir comme partie (require_phone)',
   PHONE_UNAVAILABLE: 'S, C — numéro déjà vérifié sur un autre compte (rien n’est révélé de ce compte)',
+  SMS_UNAVAILABLE: 'C — envoi du SMS impossible (fournisseur en échec ; en développement : numéro hors des numéros de test)',
   // Lot B (T4) : Google et Apple
   ACCOUNT_CONFLICT: 'C — identité du fournisseur en conflit avec un autre compte (adresse non confirmée, identité déjà rattachée)',
   PROVIDER_UNAVAILABLE: 'C — fournisseur non configuré sur le projet, ou module natif indisponible',

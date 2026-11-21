@@ -108,7 +108,7 @@ export type AuthErrorCode =
   // Lot B (T4)
   | 'ACCOUNT_CONFLICT' | 'PROVIDER_UNAVAILABLE' | 'ID_TOKEN_INVALID'
   // Lot B (T5)
-  | 'PHONE_UNAVAILABLE';
+  | 'PHONE_UNAVAILABLE' | 'SMS_UNAVAILABLE';
 
 /** Erreur d’authentification : une DomainError avec un code stable et des détails exploitables par l’écran. */
 export class AuthError extends DomainError {

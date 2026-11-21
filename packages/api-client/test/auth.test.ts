@@ -234,5 +234,6 @@ describe('erreurs de Supabase Auth pour Google et Apple (lot B, T4)', () => {
     expect(toAuthError({ code: 'weak_password' }, { step: 'signup' }).code).toBe('PASSWORD_TOO_SHORT');
     expect(toAuthError({ code: 'invalid_credentials' }, { step: 'signin' }).code).toBe('INVALID_CREDENTIALS');
     expect(toAuthError({ code: 'email_address_not_authorized' }, { step: 'signup' }).code).toBe('EMAIL_UNAVAILABLE');
+    expect(toAuthError({ code: 'sms_send_failed', status: 422 }, { step: 'phone_link' }).code).toBe('SMS_UNAVAILABLE');
   });
 });
