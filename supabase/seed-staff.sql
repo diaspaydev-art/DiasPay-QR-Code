@@ -4,7 +4,8 @@
 --   scripts/db.sh seed-staff
 -- En production, les comptes du personnel sont nominatifs, créés dans le tableau de bord Supabase
 -- (Authentication > Users > Add user), puis reçoivent leur rôle par SQL : voir docs/backoffice.md.
-select set_config('seed.staff_password', :'staff_password', false);
+-- Le résultat de set_config n’est jamais affiché (il contiendrait le mot de passe) : seulement « ok ».
+select set_config('seed.staff_password', :'staff_password', false) is not null as ok;
 begin;
 
 do $$
@@ -78,5 +79,5 @@ from staff_seed s
 where s.email like 'lotb.%' and s.phone is not null and not exists (select 1 from auth.identities i where i.user_id = s.id and i.provider = 'phone');
 
 commit;
-select set_config('seed.staff_password', '', false);
+select set_config('seed.staff_password', '', false) is not null as ok;
 select email, full_name, platform_role from auth.users u join profiles p on p.id = u.id where u.email like '%@diaspay.test' order by email;
