@@ -199,6 +199,12 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `OTP_EXPIRED` | C | Code expiré (ou erroné, côté Supabase : voir D5) |
 | `OTP_LOCKED` | C | Trop de tentatives (limite de débit Supabase) |
 | `OTP_RESEND_TOO_SOON` | C | Nouvelle demande de code trop tôt |
+| `EMAIL_INVALID` | C | Lot B : adresse e-mail mal formée (vérifiée avant tout envoi) |
+| `PASSWORD_TOO_SHORT` | C | Lot B : mot de passe de moins de 10 caractères (`weak_password` de Supabase ; `password_min_length`) |
+| `PASSWORD_SAME` | C | Lot B : nouveau mot de passe identique à l’ancien (`same_password`) ; le code de réinitialisation est consommé |
+| `INVALID_CREDENTIALS` | C | Lot B : adresse inconnue ou mot de passe erroné, même réponse (critère C-03) |
+| `EMAIL_NOT_CONFIRMED` | C | Lot B : bon mot de passe mais adresse jamais confirmée ; l’application renvoie un code et ouvre sa saisie |
+| `EMAIL_UNAVAILABLE` | C | Lot B : envoi d’e-mail impossible (service de développement de Supabase réservé à l’équipe, ou fournisseur désactivé) |
 
 ## Transport
 

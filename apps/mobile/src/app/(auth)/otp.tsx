@@ -86,7 +86,7 @@ export default function Otp() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen footer={<Button label={t('validate')} onPress={submit} disabled={!complete || busy} />}>
-        <TopBar title={t('otpTitle')} onBack={() => router.replace('/login')} />
+        <TopBar title={t('otpTitle')} onBack={() => router.replace('/phone')} />
         <Text style={st.text}>{t('otpText', { phone: formatPhoneDisplay(phone) })}</Text>
 
         <View style={st.boxes} accessibilityLabel={t('otpCode')}>
@@ -116,7 +116,7 @@ export default function Otp() {
         {waitMs > 0
           ? <Text style={st.wait} accessibilityLiveRegion="polite">{t('resendIn', { time: formatCountdown(waitMs) })}</Text>
           : <Button tone="text" label={t('resend')} onPress={resend} />}
-        <Pressable accessibilityRole="link" onPress={() => router.replace('/login')} style={st.link}>
+        <Pressable accessibilityRole="link" onPress={() => router.replace('/phone')} style={st.link}>
           <Text style={st.linkText}>{t('changeNumber')}</Text>
         </Pressable>
         {SHOW_DEMO && API_MODE === 'mock' ? <Text style={st.demo}>{t('simCode', { code: MOCK_OTP_CODE })}</Text> : null}

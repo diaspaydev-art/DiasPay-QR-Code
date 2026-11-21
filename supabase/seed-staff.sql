@@ -25,7 +25,11 @@ insert into staff_seed values
  -- Validateur qui est aussi payeur dans un dossier de test (invité par ce numéro, réservé aux tests automatisés).
  ('d5000000-0000-4000-8000-000000000004', 'validateur.partie@diaspay.test', '33639980014', 'Validateur partie (test)',     'VALIDATOR'),
  -- Utilisateur ordinaire avec un mot de passe : la connexion au bureau de contrôle doit lui être refusée.
- ('d5000000-0000-4000-8000-000000000005', 'utilisateur@diaspay.test',       null,          'Utilisateur ordinaire (test)', 'USER');
+ ('d5000000-0000-4000-8000-000000000005', 'utilisateur@diaspay.test',       null,          'Utilisateur ordinaire (test)', 'USER'),
+ -- Lot B : comptes créés par e-mail, sans numéro (tests de contrat et de bout en bout de la connexion par e-mail et de
+ -- l’étape du téléphone). Remis sans numéro, au niveau N0 et sans profil à chaque exécution (voir plus bas).
+ ('d5000000-0000-4000-8000-000000000011', 'lotb.contrat@diaspay.test',      null,          '',                             'USER'),
+ ('d5000000-0000-4000-8000-000000000012', 'lotb.e2e@diaspay.test',          null,          '',                             'USER');
 
 -- Création comme le fait Supabase Auth pour un compte e-mail confirmé (colonnes de jetons à '' et non NULL).
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, phone, phone_confirmed_at,
@@ -50,7 +54,18 @@ where not exists (select 1 from auth.identities i where i.user_id = s.id and i.p
 
 -- Rôle de plateforme (le déclencheur guard_profile ne bloque que les rôles anon et authenticated).
 update profiles p set full_name = s.full_name, platform_role = s.role::platform_role, country = 'CM', locale = 'fr'
-from staff_seed s where p.id = s.id;
+from staff_seed s where p.id = s.id and s.email not like 'lotb.%';
+
+-- Lot B : comptes e-mail remis à l’état « tout juste créés » (aucun numéro, aucun profil, niveau N0) : ils ne sont plus
+-- parties d’aucune demande (l’invitation par téléphone reste, sans titulaire), et un dossier d’enrôlement ouvert est clos
+-- (le journal d’enrôlement est immuable : rien n’est supprimé).
+update transaction_parties set user_id = null where user_id in (select id from staff_seed where email like 'lotb.%');
+update enrolment_cases set status = 'REJECTED', rejection_reason = 'Remise à zéro du compte de test', reviewed_at = now()
+ where profile_id in (select id from staff_seed where email like 'lotb.%') and status not in ('APPROVED','REJECTED');
+update auth.users u set phone = null, phone_confirmed_at = null, phone_change = '', phone_change_token = '', updated_at = now()
+from staff_seed s where u.id = s.id and s.email like 'lotb.%';
+update profiles p set full_name = '', country = null, primary_role = null, enrolment_level = 'N0', phone = null, platform_role = 'USER'
+from staff_seed s where p.id = s.id and s.email like 'lotb.%';
 
 commit;
 select set_config('seed.staff_password', '', false);

@@ -146,3 +146,45 @@ describe('MockAuth', () => {
     expect((await restored.getSession())?.biometricEnabled).toBe(true);
   });
 });
+
+describe('MockAuth : e-mail et mot de passe (lot B, T3)', () => {
+  const EMAIL = 'awa@exemple.test';
+  async function confirmed(auth: MockAuth, password = 'mot de passe 1') {
+    await auth.signUpWithEmail(EMAIL, password);
+    return auth.verifyEmailCode(EMAIL, auth.peekEmailCode(EMAIL)!);
+  }
+
+  it('adresse déjà confirmée : aucune nouvelle confirmation envoyée, même réponse [C-03]', async () => {
+    const { auth, advance } = make({ code: null });
+    await confirmed(auth);
+    advance(MIN);
+    const r = await auth.signUpWithEmail(EMAIL, 'autre mot de passe');
+    expect(Object.keys(r).sort()).toEqual(['expiresAt', 'resendAt']);
+    expect(auth.peekEmailCode(EMAIL)).toBeUndefined();
+  });
+
+  it('réinitialisation : le même mot de passe est refusé (PASSWORD_SAME), le code est consommé', async () => {
+    const { auth, advance } = make({ code: null });
+    await confirmed(auth);
+    await auth.requestPasswordReset(EMAIL);
+    const c = auth.peekEmailCode(EMAIL, 'recovery')!;
+    expect((await codeOf(auth.resetPassword(EMAIL, c, 'mot de passe 1'))).code).toBe('PASSWORD_SAME');
+    expect((await codeOf(auth.resetPassword(EMAIL, c, 'mot de passe 2'))).code).toBe('OTP_WRONG');
+    advance(MIN);
+    await auth.requestPasswordReset(EMAIL);
+    expect((await auth.resetPassword(EMAIL, auth.peekEmailCode(EMAIL, 'recovery')!, 'mot de passe 2')).email).toBe(EMAIL);
+  });
+
+  it('code de confirmation expiré après une heure (otp_expiry de Supabase)', async () => {
+    const { auth, advance } = make();
+    await auth.signUpWithEmail(EMAIL, 'mot de passe 1');
+    advance(60 * MIN);
+    expect((await codeOf(auth.verifyEmailCode(EMAIL, MOCK_OTP_CODE))).code).toBe('OTP_EXPIRED');
+  });
+
+  it('adresse inconnue pour la réinitialisation : même réponse, aucun code', async () => {
+    const { auth } = make({ code: null });
+    await auth.requestPasswordReset('personne@exemple.test');
+    expect(auth.peekEmailCode('personne@exemple.test', 'recovery')).toBeUndefined();
+  });
+});

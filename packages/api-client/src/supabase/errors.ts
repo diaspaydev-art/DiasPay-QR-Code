@@ -57,26 +57,47 @@ export function unwrapMaybe<R extends { data: unknown; error: unknown }>(res: R,
   return (res.data ?? null) as NonNullable<R['data']> | null;
 }
 
+/** Étape d’authentification : précise la traduction d’une erreur de Supabase Auth. */
+export type AuthStep = 'request' | 'verify' | 'signup' | 'email_verify' | 'signin' | 'reset_request' | 'reset' | 'resend';
+
 /**
- * Erreurs de Supabase Auth → codes OTP de l’application (décision D5).
+ * Erreurs de Supabase Auth → codes de l’application (décision D5 ; lot B pour l’e-mail).
  * Supabase ne distingue pas un code erroné d’un code expiré (`otp_expired` dans les deux cas) et ne
  * compte pas les essais : l’application tranche avec l’heure d’expiration locale, sans nombre d’essais restants.
+ * Lot B (C-03) : aucune traduction ne révèle qu’une adresse a un compte (user_already_exists est absorbé par l’appelant).
  */
-export function toAuthError(error: unknown, ctx: { step: 'request' | 'verify'; otpExpiresAt?: number; now?: number }): DomainError {
+export function toAuthError(error: unknown, ctx: { step: AuthStep; otpExpiresAt?: number; now?: number }): DomainError {
   const e = (error ?? {}) as RawError;
   const now = ctx.now ?? Date.now();
   switch (e.code) {
     case 'otp_expired':
-    case 'invalid_credentials':
       if (ctx.otpExpiresAt !== undefined && now >= ctx.otpExpiresAt) return new AuthError('OTP_EXPIRED', 'Le code a expiré');
       return new AuthError('OTP_WRONG', 'Code incorrect');
+    case 'invalid_credentials':
+      if (ctx.step === 'signin') return new AuthError('INVALID_CREDENTIALS', 'Adresse ou mot de passe incorrect');
+      if (ctx.otpExpiresAt !== undefined && now >= ctx.otpExpiresAt) return new AuthError('OTP_EXPIRED', 'Le code a expiré');
+      return new AuthError('OTP_WRONG', 'Code incorrect');
+    case 'email_not_confirmed':
+      return new AuthError('EMAIL_NOT_CONFIRMED', 'Adresse e-mail non confirmée');
+    case 'weak_password':
+      return new AuthError('PASSWORD_TOO_SHORT', 'Mot de passe trop court');
+    case 'same_password':
+      return new AuthError('PASSWORD_SAME', 'Choisissez un mot de passe différent de l’ancien');
+    case 'email_address_invalid':
+      return new AuthError('EMAIL_INVALID', 'Adresse e-mail invalide');
+    case 'email_address_not_authorized':
+    case 'email_provider_disabled':
+      // Service d’e-mail de développement (réservé aux membres de l’équipe) ou fournisseur désactivé.
+      return new AuthError('EMAIL_UNAVAILABLE', 'Envoi d’e-mail indisponible');
     case 'over_sms_send_rate_limit':
+    case 'over_email_send_rate_limit':
       return new AuthError('OTP_RESEND_TOO_SOON', 'Patientez avant de renvoyer un code');
     case 'over_request_rate_limit':
       return new AuthError('OTP_LOCKED', 'Trop de tentatives');
     case 'validation_failed':
     case 'phone_provider_disabled':
       if (ctx.step === 'request' && /phone/i.test(e.message ?? '')) return new AuthError('PHONE_INVALID', 'Numéro invalide');
+      if (/email/i.test(e.message ?? '')) return new AuthError('EMAIL_INVALID', 'Adresse e-mail invalide');
       break;
     case 'session_not_found':
     case 'refresh_token_not_found':

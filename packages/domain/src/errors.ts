@@ -137,6 +137,13 @@ export const ERROR_CODES = {
   OTP_EXPIRED: 'C — code expiré (ou erroné, côté Supabase : voir D5)',
   OTP_LOCKED: 'C — trop de tentatives (limite de débit Supabase)',
   OTP_RESEND_TOO_SOON: 'C — nouvelle demande de code trop tôt',
+  // Lot B (T3) : e-mail et mot de passe ; aucun code ne révèle qu’une adresse a un compte (C-03)
+  EMAIL_INVALID: 'C — adresse e-mail mal formée',
+  PASSWORD_TOO_SHORT: 'C — mot de passe de moins de 10 caractères (weak_password côté Supabase)',
+  PASSWORD_SAME: 'C — nouveau mot de passe identique à l’ancien',
+  INVALID_CREDENTIALS: 'C — adresse inconnue ou mot de passe erroné (même réponse)',
+  EMAIL_NOT_CONFIRMED: 'C — bon mot de passe, adresse jamais confirmée : saisie du code',
+  EMAIL_UNAVAILABLE: 'C — envoi d’e-mail impossible (service de développement ou fournisseur désactivé)',
   // Transport
   OFFLINE: 'C — hors connexion : action impossible',
   UNEXPECTED: 'C — erreur sans code (journalisée, message générique)',

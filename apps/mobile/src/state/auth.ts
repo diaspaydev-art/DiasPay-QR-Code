@@ -75,6 +75,13 @@ export function useSession(): AuthState {
 
 export const requestOtp = (phone: string) => authApi.requestOtp(phone);
 export const verifyOtp = async (phone: string, code: string) => commit(await authApi.verifyOtp(phone, code));
+// Lot B (T3) : e-mail et mot de passe, codes reçus par e-mail (jamais de lien).
+export const signUpWithEmail = (email: string, password: string) => authApi.signUpWithEmail(email, password);
+export const verifyEmailCode = async (email: string, code: string) => commit(await authApi.verifyEmailCode(email, code));
+export const resendEmailCode = (email: string) => authApi.resendEmailCode(email);
+export const signInWithPassword = async (email: string, password: string) => commit(await authApi.signInWithPassword(email, password));
+export const requestPasswordReset = (email: string) => authApi.requestPasswordReset(email);
+export const resetPassword = async (email: string, code: string, password: string) => commit(await authApi.resetPassword(email, code, password));
 export const saveProfile = async (p: Profile) => commit(await authApi.saveProfile(p));
 export const setBiometric = async (enabled: boolean) => commit(await authApi.setBiometric(enabled));
 export const setPreferences = async (p: { biometricEnabled?: boolean; pushEnabled?: boolean }) => commit(await authApi.setPreferences(p));

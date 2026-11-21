@@ -153,6 +153,11 @@ export default function RootLayout() {
         <Stack.Screen name="(onboarding)/slides" options={{ animation: 'fade' }} />
         <Stack.Screen name="(auth)/login" options={{ animation: 'fade' }} />
         <Stack.Screen name="(auth)/otp" />
+        <Stack.Screen name="(auth)/phone" />
+        <Stack.Screen name="(auth)/email" />
+        <Stack.Screen name="(auth)/email-code" />
+        <Stack.Screen name="(auth)/forgot" />
+        <Stack.Screen name="(auth)/reset" />
         <Stack.Protected guard={canSetup(session)}>
           <Stack.Screen name="(auth)/profile-setup" options={{ gestureEnabled: false }} />
           <Stack.Screen name="(auth)/biometrics" options={{ gestureEnabled: false }} />

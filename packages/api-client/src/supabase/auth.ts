@@ -1,6 +1,9 @@
 import { normalizePhone } from '@diaspay/domain';
-import { AuthError, OTP_LENGTH, OTP_RESEND_MS, OTP_TTL_MS } from '../auth';
-import type { AuthApi, PrimaryRole, Profile, Session } from '../auth';
+import type { User } from '@supabase/supabase-js';
+import {
+  AuthError, EMAIL_OTP_TTL_MS, OTP_RESEND_MS, OTP_TTL_MS, checkCodeFormat, checkPassword, normalizeEmail,
+} from '../auth';
+import type { AuthApi, CodeSent, PrimaryRole, Profile, Session } from '../auth';
 import type { DiasPayClient } from './api';
 import { toAuthError, unwrapMaybe } from './errors';
 
@@ -17,42 +20,113 @@ const PRIMARY_ROLES: readonly string[] = ['PAYER', 'REQUESTER', 'PROVIDER'];
  * AuthApi sur Supabase Auth : connexion par SMS (code à 6 chiffres, valable 300 s : réglage `sms_otp_exp`).
  * Décision D5 : Supabase ne verrouille pas un numéro après 3 codes erronés ; on s’appuie sur sa limite de débit
  * (OTP_LOCKED sur 429) et on ne peut pas afficher le nombre d’essais restants.
+ * Lot B : adresse e-mail et mot de passe, confirmation et réinitialisation par code (modèles sans lien, supabase/templates).
  */
 export class SupabaseAuth implements AuthApi {
-  /** Expiration locale du dernier code demandé, par numéro : distingue OTP_EXPIRED d’OTP_WRONG (Supabase ne le fait pas). */
+  /** Expiration locale du dernier code demandé, par canal : distingue OTP_EXPIRED d’OTP_WRONG (Supabase ne le fait pas). */
   private readonly expiries = new Map<string, number>();
 
   constructor(private readonly sb: DiasPayClient, private readonly prefs: DevicePrefs, private readonly clock: () => number = Date.now) {}
 
-  async requestOtp(raw: string): Promise<{ expiresAt: string; resendAt: string }> {
+  /** Réponse commune après l’envoi d’un code (ou son absence silencieuse, C-03). */
+  private sent(key: string, ttlMs: number): CodeSent {
+    const now = this.clock();
+    this.expiries.set(key, now + ttlMs);
+    return { expiresAt: new Date(now + ttlMs).toISOString(), resendAt: new Date(now + OTP_RESEND_MS).toISOString() };
+  }
+
+  async requestOtp(raw: string): Promise<CodeSent> {
     const phone = normalizePhone(raw); // PHONE_INVALID avant tout appel réseau
     const { error } = await this.sb.auth.signInWithOtp({ phone });
     if (error) throw toAuthError(error, { step: 'request' });
-    const now = this.clock();
-    this.expiries.set(phone, now + OTP_TTL_MS);
-    return { expiresAt: new Date(now + OTP_TTL_MS).toISOString(), resendAt: new Date(now + OTP_RESEND_MS).toISOString() };
+    return this.sent(`sms:${phone}`, OTP_TTL_MS);
   }
 
   async verifyOtp(raw: string, code: string): Promise<Session> {
     const phone = normalizePhone(raw);
-    if (!new RegExp(`^\\d{${OTP_LENGTH}}$`).test(code)) throw new AuthError('OTP_FORMAT', `Le code comporte ${OTP_LENGTH} chiffres`);
+    checkCodeFormat(code);
     const { data, error } = await this.sb.auth.verifyOtp({ phone, token: code, type: 'sms' });
     if (error || !data.session) {
-      throw toAuthError(error ?? { code: 'otp_expired' }, { step: 'verify', otpExpiresAt: this.expiries.get(phone), now: this.clock() });
+      throw toAuthError(error ?? { code: 'otp_expired' }, { step: 'verify', otpExpiresAt: this.expiries.get(`sms:${phone}`), now: this.clock() });
     }
-    this.expiries.delete(phone);
-    return this.load(data.session.user.id, data.session.user.phone);
+    this.expiries.delete(`sms:${phone}`);
+    return this.load(data.session.user);
   }
 
+  // ——— Lot B (T3) : e-mail et mot de passe ———
+
+  async signUpWithEmail(rawEmail: string, password: string): Promise<CodeSent> {
+    const email = normalizeEmail(rawEmail);
+    checkPassword(password);
+    const { error } = await this.sb.auth.signUp({ email, password });
+    // Adresse déjà inscrite et confirmée : Supabase répond sans erreur et n’envoie rien (confirmation activée) ;
+    // user_already_exists (confirmation désactivée) est absorbé de la même façon : rien ne révèle le compte (C-03).
+    if (error && error.code !== 'user_already_exists') throw toAuthError(error, { step: 'signup' });
+    return this.sent(`signup:${email}`, EMAIL_OTP_TTL_MS);
+  }
+
+  async verifyEmailCode(rawEmail: string, code: string): Promise<Session> {
+    const email = normalizeEmail(rawEmail);
+    checkCodeFormat(code);
+    const { data, error } = await this.sb.auth.verifyOtp({ email, token: code, type: 'email' });
+    if (error || !data.session) {
+      throw toAuthError(error ?? { code: 'otp_expired' }, { step: 'email_verify', otpExpiresAt: this.expiries.get(`signup:${email}`), now: this.clock() });
+    }
+    this.expiries.delete(`signup:${email}`);
+    return this.load(data.session.user);
+  }
+
+  async resendEmailCode(rawEmail: string): Promise<CodeSent> {
+    const email = normalizeEmail(rawEmail);
+    const { error } = await this.sb.auth.resend({ type: 'signup', email });
+    if (error) throw toAuthError(error, { step: 'resend' });
+    return this.sent(`signup:${email}`, EMAIL_OTP_TTL_MS);
+  }
+
+  async signInWithPassword(rawEmail: string, password: string): Promise<Session> {
+    const email = normalizeEmail(rawEmail);
+    const { data, error } = await this.sb.auth.signInWithPassword({ email, password });
+    if (error || !data.session) throw toAuthError(error ?? { code: 'invalid_credentials' }, { step: 'signin' });
+    return this.load(data.session.user);
+  }
+
+  async requestPasswordReset(rawEmail: string): Promise<CodeSent> {
+    const email = normalizeEmail(rawEmail);
+    // Aucune adresse de redirection : le modèle « recovery » ne contient que le code (supabase/templates/recovery.html).
+    const { error } = await this.sb.auth.resetPasswordForEmail(email);
+    if (error) throw toAuthError(error, { step: 'reset_request' });
+    return this.sent(`recovery:${email}`, EMAIL_OTP_TTL_MS);
+  }
+
+  async resetPassword(rawEmail: string, code: string, newPassword: string): Promise<Session> {
+    const email = normalizeEmail(rawEmail);
+    checkPassword(newPassword);
+    checkCodeFormat(code);
+    const { data, error } = await this.sb.auth.verifyOtp({ email, token: code, type: 'recovery' });
+    if (error || !data.session) {
+      throw toAuthError(error ?? { code: 'otp_expired' }, { step: 'reset', otpExpiresAt: this.expiries.get(`recovery:${email}`), now: this.clock() });
+    }
+    this.expiries.delete(`recovery:${email}`);
+    const upd = await this.sb.auth.updateUser({ password: newPassword });
+    if (upd.error) throw toAuthError(upd.error, { step: 'reset' });
+    return this.load(upd.data.user ?? data.session.user);
+  }
+
+  // ——— Session ———
+
   /** Profil serveur + préférences de l’appareil → Session de l’application. */
-  private async load(userId: string, rawPhone: string | undefined): Promise<Session> {
-    const row = unwrapMaybe(await this.sb.from('profiles').select('full_name, country, primary_role, push_enabled').eq('id', userId).maybeSingle(), 'auth.profile');
+  private async load(user: User): Promise<Session> {
+    const row = unwrapMaybe(await this.sb.from('profiles').select('full_name, country, primary_role, push_enabled').eq('id', user.id).maybeSingle(), 'auth.profile');
     const biometric = (await this.prefs.get(BIOMETRIC_KEY)) === '1';
     const fullName = row?.full_name?.trim() ?? '';
     const role = row?.primary_role && PRIMARY_ROLES.includes(row.primary_role) ? (row.primary_role as PrimaryRole) : undefined;
+    // Numéro et adresse seulement une fois vérifiés (un changement en attente n’est pas encore le numéro du compte).
+    const phone = user.phone && user.phone_confirmed_at ? `+${user.phone.replace(/\D/g, '')}` : '';
+    const email = user.email && user.email_confirmed_at ? user.email : undefined;
     return {
-      userId,
-      phone: rawPhone ? `+${rawPhone.replace(/\D/g, '')}` : '',
+      userId: user.id,
+      phone,
+      ...(email ? { email } : {}),
       // Profil complet seulement si le nom, le pays et le rôle ont été saisis (sinon : écran de profil).
       profile: fullName && row?.country && role ? { fullName, country: row.country, primaryRole: role } : undefined,
       biometricEnabled: biometric,
@@ -60,11 +134,11 @@ export class SupabaseAuth implements AuthApi {
     };
   }
 
-  private async requireUser(): Promise<{ id: string; phone?: string }> {
+  private async requireUser(): Promise<User> {
     const { data } = await this.sb.auth.getSession();
     const u = data.session?.user;
     if (!u) throw new AuthError('NOT_AUTHENTICATED', 'Aucune session');
-    return { id: u.id, phone: u.phone };
+    return u;
   }
 
   async saveProfile(profile: Profile): Promise<Session> {
@@ -72,7 +146,7 @@ export class SupabaseAuth implements AuthApi {
     const fullName = profile.fullName.trim().replace(/\s+/g, ' ');
     if (fullName.length < 2 || !profile.country.trim()) throw new AuthError('PROFILE_INVALID', 'Profil incomplet');
     unwrapMaybe(await this.sb.from('profiles').update({ full_name: fullName, country: profile.country.trim(), primary_role: profile.primaryRole }).eq('id', u.id), 'auth.saveProfile');
-    return this.load(u.id, u.phone);
+    return this.load(u);
   }
 
   async setBiometric(enabled: boolean): Promise<Session> {
@@ -83,7 +157,7 @@ export class SupabaseAuth implements AuthApi {
     const u = await this.requireUser();
     if (p.biometricEnabled !== undefined) await this.prefs.set(BIOMETRIC_KEY, p.biometricEnabled ? '1' : null);
     if (p.pushEnabled !== undefined) unwrapMaybe(await this.sb.from('profiles').update({ push_enabled: p.pushEnabled }).eq('id', u.id), 'auth.preferences');
-    return this.load(u.id, u.phone);
+    return this.load(u);
   }
 
   /** Session restaurée depuis le stockage chiffré ; hors connexion, null n’est jamais renvoyé à tort (voir l’appelant). */
@@ -91,7 +165,7 @@ export class SupabaseAuth implements AuthApi {
     const { data } = await this.sb.auth.getSession();
     const u = data.session?.user;
     if (!u) return null;
-    return this.load(u.id, u.phone);
+    return this.load(u);
   }
 
   async signOut(): Promise<void> {

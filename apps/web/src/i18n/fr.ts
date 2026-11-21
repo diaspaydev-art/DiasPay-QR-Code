@@ -605,6 +605,12 @@ export const frErrors: Record<ErrorCode, string> = {
   OTP_EXPIRED: 'Code expiré.',
   OTP_LOCKED: 'Trop de tentatives. Patientez avant de réessayer.',
   OTP_RESEND_TOO_SOON: 'Patientez avant de demander un nouveau code.',
+  EMAIL_INVALID: 'Adresse e-mail invalide.',
+  PASSWORD_TOO_SHORT: 'Le mot de passe doit comporter au moins 10 caractères.',
+  PASSWORD_SAME: 'Choisissez un mot de passe différent de l’ancien.',
+  INVALID_CREDENTIALS: 'Adresse ou mot de passe incorrect.',
+  EMAIL_NOT_CONFIRMED: 'Adresse e-mail non confirmée.',
+  EMAIL_UNAVAILABLE: 'Impossible d’envoyer un e-mail pour le moment.',
   OFFLINE: 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.',
   UNEXPECTED: 'Une erreur est survenue. Réessayez.',
 };

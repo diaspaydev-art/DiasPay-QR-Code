@@ -17,7 +17,7 @@ const LINK_VARIABLES = ['.ConfirmationURL', '.SiteURL', '.RedirectTo', '.TokenHa
 function value(section: string, key: string): string | undefined {
   const start = config.indexOf(`[${section}]\n`);
   if (start < 0) return undefined;
-  const body = config.slice(start + section.length + 3).split(/\n\[/)[0];
+  const body = config.slice(start + section.length + 3).split(/\n\[/)[0] ?? '';
   const line = body.split('\n').find((l) => l.trim().startsWith(`${key} =`));
   return line?.split('=').slice(1).join('=').trim().replace(/^"|"$/g, '');
 }
