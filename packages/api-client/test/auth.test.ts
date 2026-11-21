@@ -188,3 +188,51 @@ describe('MockAuth : e-mail et mot de passe (lot B, T3)', () => {
     expect(auth.peekEmailCode('personne@exemple.test', 'recovery')).toBeUndefined();
   });
 });
+
+describe('MockAuth : Google et Apple par jeton d’identité (lot B, T4)', () => {
+  const EMAIL = 'kofi@exemple.test';
+  it('nouvelle identité : compte créé, adresse confirmée, nom proposé pour le profil', async () => {
+    const { auth } = make();
+    const s = await auth.signInWithIdToken({ provider: 'apple', token: `mock-id:apple:${EMAIL}`, nonce: 'brut', fullName: ' Kofi  Mensah ' });
+    expect(s.email).toBe(EMAIL);
+    expect(s.phone).toBe('');
+    expect(s.profile).toBeUndefined();
+    expect(s.suggestedName).toBe('Kofi Mensah');
+  });
+
+  it('même adresse confirmée par mot de passe puis par Google : même compte', async () => {
+    const { auth } = make({ code: null });
+    await auth.signUpWithEmail(EMAIL, 'mot de passe 1');
+    const first = await auth.verifyEmailCode(EMAIL, auth.peekEmailCode(EMAIL)!);
+    await auth.signOut();
+    expect((await auth.signInWithIdToken({ provider: 'google', token: `mock-id:google:${EMAIL}` })).userId).toBe(first.userId);
+  });
+
+  it('adresse inscrite mais jamais confirmée : conflit explicite (ACCOUNT_CONFLICT)', async () => {
+    const { auth } = make();
+    await auth.signUpWithEmail(EMAIL, 'mot de passe 1');
+    expect((await codeOf(auth.signInWithIdToken({ provider: 'google', token: `mock-id:google:${EMAIL}` }))).code).toBe('ACCOUNT_CONFLICT');
+  });
+
+  it('jeton d’un autre fournisseur, jeton inconnu, Apple sans nonce : ID_TOKEN_INVALID', async () => {
+    const { auth } = make();
+    expect((await codeOf(auth.signInWithIdToken({ provider: 'google', token: `mock-id:apple:${EMAIL}` }))).code).toBe('ID_TOKEN_INVALID');
+    expect((await codeOf(auth.signInWithIdToken({ provider: 'google', token: 'eyJ.faux.jeton' }))).code).toBe('ID_TOKEN_INVALID');
+    expect((await codeOf(auth.signInWithIdToken({ provider: 'apple', token: `mock-id:apple:${EMAIL}` }))).code).toBe('ID_TOKEN_INVALID');
+  });
+});
+
+describe('erreurs de Supabase Auth pour Google et Apple (lot B, T4)', () => {
+  it('conflit, fournisseur désactivé, jeton refusé', async () => {
+    const { toAuthError, setErrorLogger } = await import('../src');
+    setErrorLogger(() => undefined);
+    expect(toAuthError({ code: 'identity_already_exists' }, { step: 'id_token' }).code).toBe('ACCOUNT_CONFLICT');
+    expect(toAuthError({ code: 'email_exists' }, { step: 'id_token' }).code).toBe('ACCOUNT_CONFLICT');
+    expect(toAuthError({ code: 'provider_disabled' }, { step: 'id_token' }).code).toBe('PROVIDER_UNAVAILABLE');
+    expect(toAuthError({ status: 400, message: 'Provider (issuer "https://accounts.google.com") is not enabled' }, { step: 'id_token' }).code).toBe('PROVIDER_UNAVAILABLE');
+    expect(toAuthError({ status: 400, message: 'Passed nonce and nonce in id_token should either both exist or not.' }, { step: 'id_token' }).code).toBe('ID_TOKEN_INVALID');
+    expect(toAuthError({ code: 'weak_password' }, { step: 'signup' }).code).toBe('PASSWORD_TOO_SHORT');
+    expect(toAuthError({ code: 'invalid_credentials' }, { step: 'signin' }).code).toBe('INVALID_CREDENTIALS');
+    expect(toAuthError({ code: 'email_address_not_authorized' }, { step: 'signup' }).code).toBe('EMAIL_UNAVAILABLE');
+  });
+});

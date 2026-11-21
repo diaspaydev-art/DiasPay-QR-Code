@@ -18,9 +18,23 @@ export interface Session {
   /** Lot B : adresse e-mail confirmée du compte, s’il en a une. */
   email?: string;
   profile?: Profile;
+  /** Lot B : nom déjà connu (Apple, Google) tant que le profil n’est pas complet : pré-remplit l’écran de profil. */
+  suggestedName?: string;
   biometricEnabled: boolean;
   /** Préférence « Notifications push » (les vraies notifications viennent plus tard). */
   pushEnabled?: boolean;
+}
+
+/** Lot B (T4) : fournisseurs d’identité, connexion native par jeton (aucune redirection vers l’application). */
+export type IdProvider = 'google' | 'apple';
+export interface IdTokenSignIn {
+  provider: IdProvider;
+  /** Jeton d’identité (OIDC) remis par le module natif du fournisseur. */
+  token: string;
+  /** Apple : nonce brut ; son empreinte SHA-256 a été transmise à Apple. Google : absent (décision B-2). */
+  nonce?: string;
+  /** Apple ne donne le nom qu’à la première connexion : il pré-remplit le profil s’il est encore vide. */
+  fullName?: string;
 }
 
 /** Réponse identique qu’un compte existe ou non (critère C-03) : seule l’heure du prochain renvoi possible. */
@@ -56,6 +70,13 @@ export interface AuthApi {
   requestPasswordReset(email: string): Promise<CodeSent>;
   /** Code de réinitialisation et nouveau mot de passe : la session est ouverte avec le nouveau mot de passe. */
   resetPassword(email: string, code: string, newPassword: string): Promise<Session>;
+
+  // Lot B (T4) : Google et Apple.
+  /**
+   * Connexion par jeton d’identité. Une adresse déjà confirmée sur un autre mode de connexion mène au même compte
+   * (rattachement automatique de Supabase) ; un conflit répond ACCOUNT_CONFLICT, avec un message explicite.
+   */
+  signInWithIdToken(input: IdTokenSignIn): Promise<Session>;
 }
 
 /** Code OTP accepté par la simulation. Passer `code: null` à MockAuth pour le désactiver (code aléatoire). */
@@ -72,7 +93,9 @@ export type AuthErrorCode =
   | 'PHONE_INVALID' | 'OTP_FORMAT' | 'OTP_NOT_REQUESTED' | 'OTP_WRONG' | 'OTP_EXPIRED' | 'OTP_LOCKED'
   | 'OTP_RESEND_TOO_SOON' | 'NOT_AUTHENTICATED' | 'PROFILE_INVALID'
   // Lot B (T3)
-  | 'EMAIL_INVALID' | 'PASSWORD_TOO_SHORT' | 'PASSWORD_SAME' | 'INVALID_CREDENTIALS' | 'EMAIL_NOT_CONFIRMED' | 'EMAIL_UNAVAILABLE';
+  | 'EMAIL_INVALID' | 'PASSWORD_TOO_SHORT' | 'PASSWORD_SAME' | 'INVALID_CREDENTIALS' | 'EMAIL_NOT_CONFIRMED' | 'EMAIL_UNAVAILABLE'
+  // Lot B (T4)
+  | 'ACCOUNT_CONFLICT' | 'PROVIDER_UNAVAILABLE' | 'ID_TOKEN_INVALID';
 
 /** Erreur d’authentification : une DomainError avec un code stable et des détails exploitables par l’écran. */
 export class AuthError extends DomainError {
@@ -122,6 +145,8 @@ interface Account {
   emailConfirmed: boolean;
   password?: string;
   profile?: Profile;
+  /** Nom connu avant le profil complet (donné par Apple ou Google). */
+  name?: string;
   biometricEnabled: boolean;
   pushEnabled: boolean;
 }
@@ -202,7 +227,8 @@ export class MockAuth implements AuthApi {
   protected open(a: Account): Session {
     this.session = {
       userId: a.id, phone: a.phone ?? '', ...(a.email && a.emailConfirmed ? { email: a.email } : {}),
-      profile: a.profile, biometricEnabled: a.biometricEnabled, pushEnabled: a.pushEnabled,
+      profile: a.profile, ...(!a.profile && a.name ? { suggestedName: a.name } : {}),
+      biometricEnabled: a.biometricEnabled, pushEnabled: a.pushEnabled,
     };
     return { ...this.session };
   }
@@ -274,6 +300,26 @@ export class MockAuth implements AuthApi {
     if (!a) throw new AuthError('OTP_WRONG', 'Code incorrect');
     if (a.password === newPassword) throw new AuthError('PASSWORD_SAME', 'Choisissez un mot de passe différent de l’ancien');
     a.password = newPassword;
+    return this.open(a);
+  }
+
+  // ——— Lot B (T4) : Google et Apple ———
+
+  /**
+   * Jeton simulé : « mock-id:<fournisseur>:<adresse> » (adresse vérifiée par le fournisseur). Même rattachement que
+   * Supabase : une adresse confirmée ouvre le compte existant ; une adresse inscrite mais jamais confirmée est un conflit
+   * (le compte par mot de passe n’est pas pris par le fournisseur sans preuve).
+   */
+  async signInWithIdToken(input: IdTokenSignIn) {
+    const m = /^mock-id:(google|apple):(.+)$/.exec(input.token);
+    if (!m || m[1] !== input.provider) throw new AuthError('ID_TOKEN_INVALID', 'Jeton d’identité refusé');
+    if (input.provider === 'apple' && !input.nonce) throw new AuthError('ID_TOKEN_INVALID', 'Nonce manquant');
+    const email = normalizeEmail(m[2]!);
+    const known = this.byEmail(email);
+    if (known && !known.emailConfirmed) throw new AuthError('ACCOUNT_CONFLICT', 'Adresse en attente de confirmation sur un autre compte');
+    const a = known ?? this.newAccount({ email, emailConfirmed: true });
+    const name = input.fullName?.trim().replace(/\s+/g, ' ');
+    if (name && !a.profile && !a.name) a.name = name;
     return this.open(a);
   }
 

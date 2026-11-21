@@ -571,6 +571,9 @@ export const fr = {
   err_PASSWORD_SAME: 'Choisissez un mot de passe différent de l’ancien.', err_INVALID_CREDENTIALS: 'Adresse ou mot de passe incorrect.',
   err_EMAIL_NOT_CONFIRMED: 'Confirmez d’abord votre adresse avec le code reçu par e-mail.',
   err_EMAIL_UNAVAILABLE: 'Impossible d’envoyer un e-mail pour le moment. Réessayez plus tard, ou continuez avec votre numéro.',
+  err_ACCOUNT_CONFLICT: 'Cette adresse est déjà utilisée par un compte qui n’est pas encore confirmé. Connectez-vous avec l’e-mail et le mot de passe de ce compte, ou confirmez-le avec le code reçu par e-mail.',
+  err_PROVIDER_UNAVAILABLE: 'Cette connexion n’est pas disponible pour le moment. Continuez avec un e-mail ou votre numéro.',
+  err_ID_TOKEN_INVALID: 'La connexion n’a pas pu être vérifiée. Réessayez.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1143,6 +1146,9 @@ export const en: Record<Key, string> = {
   err_PASSWORD_SAME: 'Choose a password different from the previous one.', err_INVALID_CREDENTIALS: 'Wrong address or password.',
   err_EMAIL_NOT_CONFIRMED: 'First confirm your address with the code received by email.',
   err_EMAIL_UNAVAILABLE: 'Unable to send an email right now. Try again later, or continue with your number.',
+  err_ACCOUNT_CONFLICT: 'This address is already used by an account that is not confirmed yet. Sign in with that account’s email and password, or confirm it with the code received by email.',
+  err_PROVIDER_UNAVAILABLE: 'This sign-in option is not available right now. Continue with email or your number.',
+  err_ID_TOKEN_INVALID: 'The sign-in could not be verified. Try again.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

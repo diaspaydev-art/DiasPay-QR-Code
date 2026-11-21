@@ -58,7 +58,7 @@ export function unwrapMaybe<R extends { data: unknown; error: unknown }>(res: R,
 }
 
 /** Étape d’authentification : précise la traduction d’une erreur de Supabase Auth. */
-export type AuthStep = 'request' | 'verify' | 'signup' | 'email_verify' | 'signin' | 'reset_request' | 'reset' | 'resend';
+export type AuthStep = 'request' | 'verify' | 'signup' | 'email_verify' | 'signin' | 'reset_request' | 'reset' | 'resend' | 'id_token';
 
 /**
  * Erreurs de Supabase Auth → codes de l’application (décision D5 ; lot B pour l’e-mail).
@@ -99,12 +99,28 @@ export function toAuthError(error: unknown, ctx: { step: AuthStep; otpExpiresAt?
       if (ctx.step === 'request' && /phone/i.test(e.message ?? '')) return new AuthError('PHONE_INVALID', 'Numéro invalide');
       if (/email/i.test(e.message ?? '')) return new AuthError('EMAIL_INVALID', 'Adresse e-mail invalide');
       break;
+    // Lot B (T4) : Google et Apple.
+    case 'identity_already_exists':
+    case 'email_exists':
+    case 'user_already_exists':
+      if (ctx.step === 'id_token') return new AuthError('ACCOUNT_CONFLICT', 'Identité déjà rattachée à un autre compte');
+      break;
+    case 'provider_disabled':
+    case 'oauth_provider_not_supported':
+      return new AuthError('PROVIDER_UNAVAILABLE', 'Fournisseur non configuré');
     case 'session_not_found':
     case 'refresh_token_not_found':
     case 'bad_jwt':
       return new AuthError('NOT_AUTHENTICATED', 'Session expirée');
     default:
       break;
+  }
+  if (ctx.step === 'id_token') {
+    if (/not enabled|disabled|unsupported/i.test(e.message ?? '')) return new AuthError('PROVIDER_UNAVAILABLE', 'Fournisseur non configuré');
+    if (e.status === 400 || e.code === 'bad_jwt' || /nonce|audience|id.?token|expired/i.test(e.message ?? '')) {
+      logger('auth.id_token', error);
+      return new AuthError('ID_TOKEN_INVALID', 'Jeton d’identité refusé');
+    }
   }
   if (e.status === 429) return new AuthError('OTP_LOCKED', 'Trop de tentatives');
   if (isNetworkError(e)) return new ApiError('OFFLINE', 'Hors connexion');

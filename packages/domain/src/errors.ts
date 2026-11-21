@@ -144,6 +144,10 @@ export const ERROR_CODES = {
   INVALID_CREDENTIALS: 'C — adresse inconnue ou mot de passe erroné (même réponse)',
   EMAIL_NOT_CONFIRMED: 'C — bon mot de passe, adresse jamais confirmée : saisie du code',
   EMAIL_UNAVAILABLE: 'C — envoi d’e-mail impossible (service de développement ou fournisseur désactivé)',
+  // Lot B (T4) : Google et Apple
+  ACCOUNT_CONFLICT: 'C — identité du fournisseur en conflit avec un autre compte (adresse non confirmée, identité déjà rattachée)',
+  PROVIDER_UNAVAILABLE: 'C — fournisseur non configuré sur le projet, ou module natif indisponible',
+  ID_TOKEN_INVALID: 'C — jeton d’identité refusé (audience, nonce, expiration)',
   // Transport
   OFFLINE: 'C — hors connexion : action impossible',
   UNEXPECTED: 'C — erreur sans code (journalisée, message générique)',

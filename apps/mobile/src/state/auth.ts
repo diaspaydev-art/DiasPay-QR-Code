@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { DomainError } from '@diaspay/domain';
 import { API_MODE, CONFIGURED, createAuthApi } from './backend';
-import type { AuthApi, Persona, PrimaryRole, Profile, Session } from '@diaspay/api-client';
+import type { AuthApi, IdTokenSignIn, Persona, PrimaryRole, Profile, Session } from '@diaspay/api-client';
 import { applyLocale } from '../i18n';
 import { getCurrentUser, mockApi, setCurrentUser, setPersona } from './api';
 import { loadLocale, loadOnboardingSeen, loadSession, saveOnboardingSeen, saveSession } from './storage';
@@ -82,6 +82,8 @@ export const resendEmailCode = (email: string) => authApi.resendEmailCode(email)
 export const signInWithPassword = async (email: string, password: string) => commit(await authApi.signInWithPassword(email, password));
 export const requestPasswordReset = (email: string) => authApi.requestPasswordReset(email);
 export const resetPassword = async (email: string, code: string, password: string) => commit(await authApi.resetPassword(email, code, password));
+// Lot B (T4) : Google et Apple, jeton d’identité obtenu par le module natif.
+export const signInWithIdToken = async (input: IdTokenSignIn) => commit(await authApi.signInWithIdToken(input));
 export const saveProfile = async (p: Profile) => commit(await authApi.saveProfile(p));
 export const setBiometric = async (enabled: boolean) => commit(await authApi.setBiometric(enabled));
 export const setPreferences = async (p: { biometricEnabled?: boolean; pushEnabled?: boolean }) => commit(await authApi.setPreferences(p));

@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import {
   AuthError, EMAIL_OTP_TTL_MS, OTP_RESEND_MS, OTP_TTL_MS, checkCodeFormat, checkPassword, normalizeEmail,
 } from '../auth';
-import type { AuthApi, CodeSent, PrimaryRole, Profile, Session } from '../auth';
+import type { AuthApi, CodeSent, IdTokenSignIn, PrimaryRole, Profile, Session } from '../auth';
 import type { DiasPayClient } from './api';
 import { toAuthError, unwrapMaybe } from './errors';
 
@@ -112,6 +112,27 @@ export class SupabaseAuth implements AuthApi {
     return this.load(upd.data.user ?? data.session.user);
   }
 
+  // ——— Lot B (T4) : Google et Apple, connexion native par jeton d’identité ———
+
+  /**
+   * signInWithIdToken : aucune redirection, aucune adresse de retour. Apple : nonce brut (son empreinte SHA-256 a été
+   * transmise à Apple). Google : sans nonce (« Skip nonce check », décision B-2). Rattachement : Supabase relie à un
+   * compte existant une identité dont l’adresse est vérifiée et identique (docs/supabase-setup.md, §13).
+   */
+  async signInWithIdToken(input: IdTokenSignIn): Promise<Session> {
+    const { data, error } = await this.sb.auth.signInWithIdToken({
+      provider: input.provider, token: input.token, ...(input.nonce ? { nonce: input.nonce } : {}),
+    });
+    if (error || !data.session) throw toAuthError(error ?? { code: 'bad_jwt' }, { step: 'id_token' });
+    const user = data.session.user;
+    const name = input.fullName?.trim().replace(/\s+/g, ' ');
+    if (name) {
+      // Nom donné par Apple à la première connexion : il ne remplit qu’un profil encore sans nom (niveau N0, guard_profile).
+      await this.sb.from('profiles').update({ full_name: name }).eq('id', user.id).eq('full_name', '');
+    }
+    return this.load(user);
+  }
+
   // ——— Session ———
 
   /** Profil serveur + préférences de l’appareil → Session de l’application. */
@@ -129,6 +150,7 @@ export class SupabaseAuth implements AuthApi {
       ...(email ? { email } : {}),
       // Profil complet seulement si le nom, le pays et le rôle ont été saisis (sinon : écran de profil).
       profile: fullName && row?.country && role ? { fullName, country: row.country, primaryRole: role } : undefined,
+      ...(fullName && !(row?.country && role) ? { suggestedName: fullName } : {}),
       biometricEnabled: biometric,
       pushEnabled: row?.push_enabled ?? true,
     };

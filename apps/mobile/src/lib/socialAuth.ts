@@ -24,15 +24,6 @@ export function socialProviders(os: string, env: SocialEnv): SocialProviders {
   };
 }
 
-/**
- * Schéma d’adresse iOS exigé par le module Google (plugin de configuration) : l’identifiant client iOS inversé.
- * « 123-abc.apps.googleusercontent.com » → « com.googleusercontent.apps.123-abc ». Vide ou mal formé : null.
- */
-export function googleIosUrlScheme(iosClientId: string | undefined): string | null {
-  const m = /^([\w-]+)\.apps\.googleusercontent\.com$/.exec(iosClientId?.trim() ?? '');
-  return m ? `com.googleusercontent.apps.${m[1]}` : null;
-}
-
 /** Valeurs lues au build (accès statique exigé par Expo pour les variables EXPO_PUBLIC_*). */
 export const SOCIAL_ENV: SocialEnv = {
   googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,

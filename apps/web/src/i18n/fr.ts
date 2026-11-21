@@ -611,6 +611,9 @@ export const frErrors: Record<ErrorCode, string> = {
   INVALID_CREDENTIALS: 'Adresse ou mot de passe incorrect.',
   EMAIL_NOT_CONFIRMED: 'Adresse e-mail non confirmée.',
   EMAIL_UNAVAILABLE: 'Impossible d’envoyer un e-mail pour le moment.',
+  ACCOUNT_CONFLICT: 'Identité déjà rattachée à un autre compte.',
+  PROVIDER_UNAVAILABLE: 'Ce mode de connexion n’est pas disponible.',
+  ID_TOKEN_INVALID: 'La connexion n’a pas pu être vérifiée.',
   OFFLINE: 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.',
   UNEXPECTED: 'Une erreur est survenue. Réessayez.',
 };

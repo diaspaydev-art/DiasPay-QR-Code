@@ -18,7 +18,7 @@ import { showToast } from '@/ui/Toast';
 export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
   const { t, errorText } = useI18n();
   const { session } = useSession();
-  const [fullName, setFullName] = useState(session?.profile?.fullName ?? '');
+  const [fullName, setFullName] = useState(session?.profile?.fullName ?? session?.suggestedName ?? '');
   const [country, setCountry] = useState<CountryCode | null>((session?.profile?.country as CountryCode | undefined) ?? null);
   const [role, setRole] = useState<PrimaryRole>(session?.profile?.primaryRole ?? 'PAYER');
   const [picker, setPicker] = useState(false);

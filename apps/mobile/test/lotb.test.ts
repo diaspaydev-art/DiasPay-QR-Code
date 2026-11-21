@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { googleIosUrlScheme, socialProviders } from '../src/lib/socialAuth';
+import { socialProviders } from '../src/lib/socialAuth';
+import { googleIosUrlScheme, withSocialProviders } from '../app.config';
 
 const ID_WEB = '123-web.apps.googleusercontent.com';
 const ID_IOS = '123-ios.apps.googleusercontent.com';
@@ -28,5 +29,69 @@ describe('lot B (T2) : boutons des fournisseurs [C-04]', () => {
     expect(googleIosUrlScheme(ID_IOS)).toBe('com.googleusercontent.apps.123-ios');
     expect(googleIosUrlScheme(undefined)).toBeNull();
     expect(googleIosUrlScheme('n’importe quoi')).toBeNull();
+  });
+});
+
+describe('lot B (T4) : configuration native selon les identifiants [C-04]', () => {
+  const base = { name: 'DiasPayQR', slug: 'diaspayqr', scheme: 'diaspay', plugins: ['expo-router'], ios: { bundleIdentifier: 'com.diaspay.app' } };
+  it('sans identifiant : aucun plugin ni droit ajouté, schéma diaspay inchangé', () => {
+    const c = withSocialProviders(base, {});
+    expect(c.plugins).toEqual(['expo-router']);
+    expect(c.ios?.usesAppleSignIn).toBeUndefined();
+    expect(c.scheme).toBe('diaspay');
+  });
+  it('Google : plugin avec le schéma iOS seulement si les deux identifiants existent', () => {
+    expect(withSocialProviders(base, { EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ID_WEB }).plugins).toEqual(['expo-router']);
+    expect(withSocialProviders(base, { EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ID_WEB, EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ID_IOS }).plugins)
+      .toEqual(['expo-router', ['@react-native-google-signin/google-signin', { iosUrlScheme: 'com.googleusercontent.apps.123-ios' }]]);
+  });
+  it('Apple : plugin et droit « Sign in with Apple » seulement avec EXPO_PUBLIC_APPLE_SIGN_IN=1', () => {
+    const c = withSocialProviders(base, { EXPO_PUBLIC_APPLE_SIGN_IN: '1' });
+    expect(c.plugins).toContain('expo-apple-authentication');
+    expect(c.ios?.usesAppleSignIn).toBe(true);
+    expect(c.ios?.bundleIdentifier).toBe('com.diaspay.app');
+  });
+});
+
+import { appleIdToken, googleIdToken } from '../src/lib/socialSignIn';
+import type { AppleModule, GoogleModule } from '../src/lib/socialSignIn';
+
+describe('lot B (T4) : jeton d’identité Google et Apple, modules simulés', () => {
+  const crypto = { randomHex: () => 'a1b2c3', sha256: async (s: string) => `sha256(${s})` };
+  function fakeGoogle(signIn: GoogleModule['signIn']) {
+    const calls: unknown[] = [];
+    const g: GoogleModule = { configure: (o) => { calls.push(o); }, hasPlayServices: async () => true, signIn, signOut: async () => null };
+    return { g, calls };
+  }
+
+  it('Google : identifiants passés à configure, jeton remis sans nonce (décision B-2)', async () => {
+    const { g, calls } = fakeGoogle(async () => ({ type: 'success', data: { idToken: 'jwt-google', user: { name: 'Awa Ndongo' } } }));
+    expect(await googleIdToken(g, { webClientId: ID_WEB, iosClientId: ID_IOS })).toEqual({ provider: 'google', token: 'jwt-google', fullName: 'Awa Ndongo' });
+    expect(calls).toEqual([{ webClientId: ID_WEB, iosClientId: ID_IOS }]);
+  });
+
+  it('Google : annulation → null, sans erreur ; jeton absent → ID_TOKEN_INVALID ; services absents → PROVIDER_UNAVAILABLE', async () => {
+    expect(await googleIdToken(fakeGoogle(async () => ({ type: 'cancelled', data: null })).g, { webClientId: ID_WEB })).toBeNull();
+    const noToken = fakeGoogle(async () => ({ type: 'success', data: { idToken: null, user: { name: null } } })).g;
+    await expect(googleIdToken(noToken, { webClientId: ID_WEB })).rejects.toMatchObject({ code: 'ID_TOKEN_INVALID' });
+    const noPlay: GoogleModule = { ...noToken, hasPlayServices: async () => { throw Object.assign(new Error('x'), { code: 'PLAY_SERVICES_NOT_AVAILABLE' }); } };
+    await expect(googleIdToken(noPlay, { webClientId: ID_WEB })).rejects.toMatchObject({ code: 'PROVIDER_UNAVAILABLE' });
+  });
+
+  it('Apple : empreinte SHA-256 du nonce à Apple, nonce brut à Supabase, nom de la première connexion', async () => {
+    let sent: { nonce?: string; requestedScopes: number[] } | undefined;
+    const a: AppleModule = {
+      scopes: { FULL_NAME: 0, EMAIL: 1 },
+      signInAsync: async (o) => { sent = o; return { identityToken: 'jwt-apple', fullName: { givenName: 'Kofi', middleName: null, familyName: 'Mensah' } }; },
+    };
+    expect(await appleIdToken(a, crypto)).toEqual({ provider: 'apple', token: 'jwt-apple', nonce: 'a1b2c3', fullName: 'Kofi Mensah' });
+    expect(sent).toEqual({ requestedScopes: [0, 1], nonce: 'sha256(a1b2c3)' });
+  });
+
+  it('Apple : annulation → null ; connexions suivantes sans nom → pas de fullName', async () => {
+    const cancel: AppleModule = { scopes: { FULL_NAME: 0, EMAIL: 1 }, signInAsync: async () => { throw Object.assign(new Error('x'), { code: 'ERR_REQUEST_CANCELED' }); } };
+    expect(await appleIdToken(cancel, crypto)).toBeNull();
+    const later: AppleModule = { scopes: { FULL_NAME: 0, EMAIL: 1 }, signInAsync: async () => ({ identityToken: 'jwt', fullName: null }) };
+    expect(await appleIdToken(later, crypto)).toEqual({ provider: 'apple', token: 'jwt', nonce: 'a1b2c3' });
   });
 });

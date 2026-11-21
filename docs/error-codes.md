@@ -205,6 +205,9 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `INVALID_CREDENTIALS` | C | Lot B : adresse inconnue ou mot de passe erroné, même réponse (critère C-03) |
 | `EMAIL_NOT_CONFIRMED` | C | Lot B : bon mot de passe mais adresse jamais confirmée ; l’application renvoie un code et ouvre sa saisie |
 | `EMAIL_UNAVAILABLE` | C | Lot B : envoi d’e-mail impossible (service de développement de Supabase réservé à l’équipe, ou fournisseur désactivé) |
+| `ACCOUNT_CONFLICT` | C | Lot B : connexion Google ou Apple en conflit (adresse inscrite mais jamais confirmée, identité déjà rattachée à un autre compte : `identity_already_exists`, `email_exists`) ; message explicite |
+| `PROVIDER_UNAVAILABLE` | C | Lot B : fournisseur non activé sur le projet, services Google absents, ou module natif indisponible |
+| `ID_TOKEN_INVALID` | C | Lot B : jeton d’identité refusé par Supabase (audience, nonce d’Apple, expiration) ; détail journalisé |
 
 ## Transport
 
