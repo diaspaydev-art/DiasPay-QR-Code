@@ -449,3 +449,31 @@ silence, un `UPDATE` interdit est vérifié par le nombre de lignes touchées (`
 - Retirés sans remplaçant (aucune vérification) : les lignes `update app_config … 'auto_issue_token'` de 00, 01 et 04,
   sans effet depuis 0014.
 - Simulateur : deux tests `mockApi` (échéance du jeton avant et après paiement) suivent la même règle.
+
+## Lot B : `06_lotx2_p2.sql`, partie X4, adaptée (0038, 0040)
+
+Aucun contrôle supprimé ; le nombre de vérifications de la partie X4 est inchangé. Les nouveaux contrôles du lot B sont
+dans `09_lotb.sql` (93 vérifications).
+
+### Cadre (sans vérification)
+- `t.docs` produit la carte d’identité en deux pièces, recto (`FRONT`) et verso (`BACK`), avec `documentType = ID_CARD`
+  et une empreinte par face → 0038 exige le type et la face des pièces d’identité du N1 (critère V-02).
+- Ajout de `t.consent()` (consentement `IDENTITY_VERIFICATION`, version `identite-2026-11-21`) → 0038 refuse tout dépôt
+  sans consentement à la version publiée (`CONSENT_REQUIRED`).
+
+### Vérifications modifiées
+- Chaque appel `submit_enrolment(niveau, pièces)` devient `submit_enrolment(niveau, pièces, données, t.consent())` →
+  nouvelle signature de 0038 ; le libellé et le code attendu restent les mêmes (`ENROLMENT_REQUIRED`, `DOCUMENT_REQUIRED`,
+  `VALIDATION`, `ALREADY_ENROLLED`, `ENROLMENT_PENDING`).
+- « type de pièce inconnu refusé » (`PASSEPORT_VOLE`) : chaque pièce porte une empreinte → l’empreinte est désormais
+  obligatoire ; sans elle, le refus viendrait de l’empreinte absente et non du type inconnu, que ce contrôle vise.
+- « adaptateur KYC réel : rôle service » : signature `apply_kyc_result(uuid, text, text, text, text, uuid)` → 0038 ajoute
+  `p_document` (pièce à reprendre, RESUBMIT_BACK).
+- Journal d’enrôlement du N1 approuvé : `CONSENT_RECORDED` en tête de `CASE_SUBMITTED, KYC_RESULT, LEVEL_CHANGED,
+  CASE_APPROVED` → le consentement est journalisé à la soumission (critère V-03).
+- Pièce consultée par le personnel : la carte d’identité est choisie par sa face (`side = 'FRONT'`) → deux pièces
+  `ID_DOCUMENT` existent désormais pour un même dossier.
+- « commerçant : N1 puis N2 par l’adaptateur KYC » devient « N1 puis N2 accordé en revue interne » → décision B-4 (0040) :
+  le N2 exige l’extrait RCCM, l’attestation NIU, le justificatif d’activité et les informations de l’activité, et passe en
+  voie `MANUAL` ; le test prend le dossier en charge et l’accorde avec un validateur non partie (`claim_enrolment_case`,
+  `decide_enrolment`). Le contrôle « N2 sans justificatif d’activité refusé » garde son code.
