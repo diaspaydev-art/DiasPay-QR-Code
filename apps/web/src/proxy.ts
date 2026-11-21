@@ -7,6 +7,7 @@ import { decideAccess } from '@/lib/access';
 import type { Aal, PlatformRole } from '@/lib/access';
 import { publicEnv } from '@/lib/env';
 import { buildCsp, newNonce } from '@/lib/security';
+import { verifiedNextAal } from '@/lib/supabase/assurance';
 
 /**
  * Proxy (Next.js 16, ex-« middleware ») : à chaque navigation,
@@ -38,7 +39,8 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // getClaims vérifie le jeton (signature ou serveur d’authentification) : jamais getSession côté serveur.
+  // getClaims vérifie le jeton (signature ou serveur d’authentification) ; le niveau atteignable vient de getUser()
+  // (verifiedNextAal) : jamais getSession côté serveur, ni directement ni par getAuthenticatorAssuranceLevel().
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   let user: Parameters<typeof decideAccess>[0]['user'] = null;
@@ -47,13 +49,13 @@ export async function proxy(request: NextRequest) {
     const [profile, config, aal] = await Promise.all([
       supabase.from('profiles').select('platform_role').eq('id', claims.sub).maybeSingle(),
       supabase.from('app_config').select('value').eq('key', 'require_staff_mfa').maybeSingle(),
-      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      verifiedNextAal(supabase),
     ]);
     requireMfa = config.data?.value === 'true';
     user = {
       role: (profile.data?.platform_role ?? 'USER') as PlatformRole,
       aal: (claims.aal === 'aal2' ? 'aal2' : 'aal1') as Aal,
-      nextAal: (aal.data?.nextLevel === 'aal2' ? 'aal2' : 'aal1') as Aal,
+      nextAal: aal,
     };
   }
 
