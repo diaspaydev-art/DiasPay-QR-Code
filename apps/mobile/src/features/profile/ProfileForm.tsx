@@ -8,6 +8,7 @@ import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens
 import { useI18n } from '@/i18n';
 import { saveProfile, signOut, useSession } from '@/state/auth';
 import { setupSteps } from '@/lib/flow';
+import { useEnrolmentQuery } from '@/state/queries';
 import { COUNTRIES, countryKey, initials } from '@/lib/format';
 import type { CountryCode } from '@/lib/format';
 import { Avatar, Banner, Button, Card, Field, Icon, Radio, Screen, Segmented, TopBar } from '@/ui';
@@ -27,6 +28,9 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
   const [busy, setBusy] = useState(false);
   const valid = fullName.trim().length >= 2 && !!country;
   const ini = initials(fullName);
+  // Lot B (T8) : nom figé à partir de N1 (guard_profile, PROFILE_PROTECTED) : champ en lecture seule, avec l’explication.
+  const enrolLevel = useEnrolmentQuery().data?.level ?? 'N0';
+  const nameLocked = mode === 'edit' && enrolLevel !== 'N0';
 
   async function submit() {
     if (!valid || !country) return;
@@ -56,7 +60,8 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
           <View style={st.avatar}><Text style={st.avatarText}>{ini}</Text></View>
         </View>
         <Field label={t('fullName')} value={fullName} onChangeText={setFullName} placeholder={t('fullNamePlaceholder')}
-          autoComplete="name" textContentType="name" autoCapitalize="words" returnKeyType="next" />
+          autoComplete="name" textContentType="name" autoCapitalize="words" returnKeyType="next" editable={!nameLocked} />
+        {nameLocked ? <Text style={st.help}>{t('nameLockedNote')}</Text> : null}
         <View style={{ gap: 6 }}>
           <Text style={st.label}>{t('countryOfResidence')}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={`${t('countryOfResidence')}, ${country ? t(countryKey(country)) : t('chooseCountry')}`}
@@ -68,6 +73,7 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
           <Text style={st.label}>{t('mainRole')}</Text>
           <Segmented options={roles} value={role} onChange={setRole} accessibilityLabel={t('mainRole')} />
           <Text style={st.help}>{t(`roleHelp_${role}`)}</Text>
+          <Text style={st.help}>{t('usagePreference')}</Text>
         </View>
         {error ? <Banner tone="error" text={error} /> : null}
       </Screen>

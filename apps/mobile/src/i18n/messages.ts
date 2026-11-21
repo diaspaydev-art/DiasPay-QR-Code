@@ -629,6 +629,12 @@ export const fr = {
   kind_BUSINESS_REGISTRATION: 'Extrait RCCM', kind_NIU_CERTIFICATE: 'Attestation NIU', kind_ACTIVITY_PROOF: 'Justificatif d’activité',
   addFile: 'Ajouter', fileAdded: 'Ajouté', sendN2: 'Envoyer la demande', reviewByTeam: 'Par l’équipe DiasPay',
   verifiedN2Title: 'Niveau N2 accordé', verifiedN2Text: 'Vous pouvez maintenant recevoir des paiements pour votre activité.',
+  // Lot B (T8) : profil (F3-05).
+  profileName: 'Nom', usageMain: 'Usage principal', usage_PAYER: 'Je paie surtout', usage_REQUESTER: 'Je demande surtout',
+  usage_PROVIDER: 'Je propose surtout mes services', verificationLevel: 'Niveau de vérification', identityVerified: 'Identité vérifiée',
+  lockedA11y: '{label}, verrouillé', nameLockedNote: 'Votre nom a été vérifié avec votre pièce d’identité : il ne se modifie plus sans nouvelle vérification.',
+  phoneLockedNote: 'Votre numéro a été vérifié par SMS : il ne se modifie qu’avec une nouvelle vérification.',
+  usagePreference: 'C’est une simple préférence d’affichage : selon chaque demande, vous pouvez être payeur, demandeur ou prestataire.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1256,6 +1262,11 @@ export const en: Record<Key, string> = {
   kind_BUSINESS_REGISTRATION: 'RCCM extract', kind_NIU_CERTIFICATE: 'NIU certificate', kind_ACTIVITY_PROOF: 'Proof of activity',
   addFile: 'Add', fileAdded: 'Added', sendN2: 'Send the request', reviewByTeam: 'By the DiasPay team',
   verifiedN2Title: 'Level N2 granted', verifiedN2Text: 'You can now receive payments for your business.',
+  profileName: 'Name', usageMain: 'Main use', usage_PAYER: 'I mostly pay', usage_REQUESTER: 'I mostly request',
+  usage_PROVIDER: 'I mostly provide services', verificationLevel: 'Verification level', identityVerified: 'Identity verified',
+  lockedA11y: '{label}, locked', nameLockedNote: 'Your name was verified against your identity document: it can no longer be changed without a new verification.',
+  phoneLockedNote: 'Your number was verified by text message: it can only be changed with a new verification.',
+  usagePreference: 'This is only a display preference: depending on each request, you can be the payer, the requester or the provider.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

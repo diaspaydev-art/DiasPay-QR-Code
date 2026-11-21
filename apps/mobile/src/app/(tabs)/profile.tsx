@@ -6,14 +6,14 @@ import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import type { Persona } from '@diaspay/api-client';
 import { setLocale, useI18n } from '@/i18n';
 import type { Locale } from '@/i18n';
-import { useDemo } from '@/state/queries';
+import { useDemo, useEnrolmentQuery } from '@/state/queries';
 import { api, setPersona, usePersona } from '@/state/api';
 import { signOut, useSession } from '@/state/auth';
-import { formatPhoneDisplay, initials } from '@/lib/format';
+import { countryKey, formatPhoneDisplay, initials } from '@/lib/format';
 import { HELP_URL, TERMS_URL } from '@/lib/env';
 import { SectionTitle, SettingsRow } from '@/features/profile/rows';
 import { useBioKind } from '@/features/profile/useBioKind';
-import { Avatar, Button, Card, H2, Radio, Screen, Segmented } from '@/ui';
+import { Avatar, Button, Card, H2, Icon, Radio, Screen, Segmented } from '@/ui';
 import { Dialog } from '@/ui/Dialog';
 import { showToast } from '@/ui/Toast';
 import { Text } from '@/ui/text';
@@ -28,6 +28,10 @@ export default function Profile() {
   const [langOpen, setLangOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const profile = session?.profile;
+  // Lot B (T8, F3-05) : niveau de vérification ; nom figé à partir de N1, numéro toujours verrouillé (vérifié par SMS).
+  const level = useEnrolmentQuery().data?.level ?? 'N0';
+  const verified = level !== 'N0';
+  const [note, setNote] = useState<string | null>(null);
   const method = t(`bio_${kind}`);
   const capital = method.charAt(0).toLocaleUpperCase('fr-FR') + method.slice(1);
   const version = Constants.expoConfig?.version ?? '';
@@ -43,10 +47,24 @@ export default function Profile() {
         <Avatar initials={initials(profile?.fullName ?? '')} size={64} />
         <View style={{ flexShrink: 1 }}>
           <Text style={st.name} accessibilityRole="header">{profile?.fullName ?? ''}</Text>
-          <Text style={st.sub}>
-            {t('identityLine', { phone: session ? formatPhoneDisplay(session.phone) : '', role: profile ? t(`role_${profile.primaryRole}`) : '' })}
-          </Text>
+          <Text style={st.sub}>{profile ? t(countryKey(profile.country)) : ''}</Text>
+          {verified ? (
+            <View style={st.badge}><Icon name="shield" size={16} color={palette.green} /><Text style={st.badgeText}>{t('identityVerified')}</Text></View>
+          ) : null}
         </View>
+      </View>
+
+      <View>
+        <SettingsRow label={t('profileName')} value={profile?.fullName ?? ''}
+          accessory={verified ? <Icon name="lock" size={18} color={palette.muted} accessibilityLabel={t('lockedA11y', { label: t('profileName') })} /> : undefined}
+          onPress={verified ? () => setNote(t('nameLockedNote')) : () => router.push('/profile/edit')} />
+        <SettingsRow label={t('phone')} value={session?.phone ? formatPhoneDisplay(session.phone) : ''}
+          accessory={<Icon name="lock" size={18} color={palette.muted} accessibilityLabel={t('lockedA11y', { label: t('phone') })} />}
+          onPress={() => setNote(t('phoneLockedNote'))} />
+        <SettingsRow label={t('usageMain')} value={profile ? t(`usage_${profile.primaryRole}`) : ''} sub={t('usagePreference')}
+          onPress={() => router.push('/profile/edit')} />
+        {note ? <Text style={st.lockNote} accessibilityLiveRegion="polite">{note}</Text> : null}
+        <SettingsRow label={t('verificationLevel')} value={level} onPress={() => router.push('/levels')} />
       </View>
 
       <View>
@@ -96,6 +114,9 @@ const st = StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingTop: spacing.sm },
   name: { fontSize: fontSize.headline, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.body, color: palette.muted, marginTop: 2 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  badgeText: { fontSize: fontSize.body, fontWeight: '700', color: palette.green },
+  lockNote: { fontSize: fontSize.small + 1, lineHeight: 19, color: palette.muted, paddingVertical: spacing.sm },
   demo: { gap: spacing.md, marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.line },
   note: { fontSize: fontSize.caption, color: palette.muted },
   choice: { fontSize: fontSize.body, color: palette.ink },

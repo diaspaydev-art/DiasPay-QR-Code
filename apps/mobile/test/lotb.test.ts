@@ -120,3 +120,21 @@ describe('lot B (T5) : étape du téléphone [C-05]', () => {
     expect(canUseApp({ ...mail, profile }, false)).toBe(true);
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { en, fr } from '../src/i18n/messages';
+
+describe('lot B (T8) : niveaux, profil, nouveau besoin [V-01]', () => {
+  it('textes des niveaux : aucun plafond chiffré (communiqué avant l’ouverture)', () => {
+    for (const dict of [fr, en]) {
+      for (const [k, v] of Object.entries(dict)) {
+        if (k.startsWith('level') || k === 'limitsNote') expect(v.replace(/N[0-3]/g, ''), k).not.toMatch(/\d/);
+      }
+    }
+  });
+  it('accueil : « Nouveau besoin » mène à B1 pour un utilisateur N0', () => {
+    const home = readFileSync(join(__dirname, '..', 'src', 'app', '(tabs)', 'home.tsx'), 'utf8');
+    expect(home).toMatch(/if \(level === 'N0'\) \{ router\.push\('\/need-locked'\)/);
+  });
+});
