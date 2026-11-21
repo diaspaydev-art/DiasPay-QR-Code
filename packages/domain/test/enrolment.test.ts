@@ -15,7 +15,7 @@ const doc = (kind: string, uid = 'u1') => ({ kind, path: `${uid}/${kind.toLowerC
 // Lot B : carte d’identité recto et verso, selfie, consentement.
 const front = { ...doc('ID_DOCUMENT'), path: 'u1/recto.jpg', documentType: 'ID_CARD' as const, side: 'FRONT' as const };
 const back = { ...front, path: 'u1/verso.jpg', side: 'BACK' as const };
-const consents = [{ purpose: 'IDENTITY_VERIFICATION' as const, version: IDENTITY_CONSENT.version, locale: 'fr' as const }];
+const consents: Array<{ purpose: 'IDENTITY_VERIFICATION'; version: string; locale: 'fr' | 'en' }> = [{ purpose: 'IDENTITY_VERIFICATION', version: IDENTITY_CONSENT.version, locale: 'fr' }];
 const lotb = readFileSync(join(__dirname, '..', '..', '..', 'supabase', 'migrations', '0038_lotb_t6.sql'), 'utf8');
 
 describe('X4 : niveaux et initiation', () => {
