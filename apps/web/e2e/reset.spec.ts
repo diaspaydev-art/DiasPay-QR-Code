@@ -12,8 +12,8 @@ test('mot de passe oublié : code à 6 chiffres, même message pour une adresse 
   await page.getByLabel('Nouveau mot de passe').fill('un mot de passe assez long');
   await page.getByLabel('Confirmez le mot de passe').fill('un mot de passe assez long');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Le code comporte 6 chiffres.');
+  await expect(page.locator('p.banner.err')).toHaveText('Le code comporte 6 chiffres.');
   await page.getByLabel('Code reçu par e-mail').fill('000000');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Code incorrect ou expiré. Demandez un nouveau code.');
+  await expect(page.locator('p.banner.err')).toHaveText('Code incorrect ou expiré. Demandez un nouveau code.');
 });
