@@ -183,6 +183,67 @@ select t.check(not has_function_privilege('anon', 'payer_request_view(uuid)', 'e
            and not has_function_privilege('authenticated', '_timeline_actor(uuid, uuid)', 'execute'),
   'T2 : droits : rien pour anon ; fonctions internes non exécutables');
 
+-- ===================== T4 : décisions sans paiement (0042) =====================
+select t.submit_health('fdc10000-0000-4000-8000-000000000003', 'd1');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+-- Demander des informations : texte obligatoire [P-09].
+select t.hint($$select request_info(t.tr('d1'), '  ')$$, 'REASON_REQUIRED', 'T4 : question vide refusée [P-09]');
+select t.check((select status from request_info(t.tr('d1'), 'Pouvez-vous joindre le devis signé ?')) = 'INFO_REQUESTED',
+  'T4 : question envoyée : « Informations demandées » [P-09]');
+select t.login('fdc00000-0000-4000-8000-000000000006');
+select t.check((select body from request_messages where tranche_id = t.tr('d1') and kind = 'INFO_REQUEST') = 'Pouvez-vous joindre le devis signé ?',
+  'T4 : le demandeur lit la question [P-09]');
+select answer_info(t.tr('d1'), 'Devis signé ajouté.');
+select t.hint($$select reject_request(t.tr('d1'), 'OTHER', null)$$, 'PAYER_ONLY', 'T4 : le demandeur ne refuse pas sa propre demande');
+-- Refuser : motif stable obligatoire, précision facultative [P-09].
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.hint($$select reject_request(t.tr('d1'), '', null)$$, 'REASON_REQUIRED', 'T4 : refus sans motif refusé [P-09]');
+select t.hint($$select reject_request(t.tr('d1'), 'JE_VEUX_PAS', null)$$, 'VALIDATION', 'T4 : motif inconnu refusé');
+select t.hint($$select reject_request(t.tr('d1'), 'OTHER', 'ab')$$, 'REASON_REQUIRED', 'T4 : précision trop courte refusée');
+select t.check((select status from reject_request(t.tr('d1'), 'amount_mismatch', '')) = 'REJECTED', 'T4 : refus avec motif, sans précision : REJECTED (définitif)');
+select t.check(not exists (select 1 from tranche_tokens where tranche_id = t.tr('d1') and revoked_at is null), 'T4 : refus : référence révoquée');
+select t.hint($$select reject_request(t.tr('d1'), 'OTHER', null)$$, 'TX_NOT_ACTIVE', 'T4 : refus définitif : aucune seconde décision');
+select t.login('fdc00000-0000-4000-8000-000000000006');
+select t.check((select reason_code || '|' || body from request_messages where tranche_id = t.tr('d1') and kind = 'NOTE') = 'AMOUNT_MISMATCH|AMOUNT_MISMATCH',
+  'T4 : le demandeur lit le motif du refus (code stable) [P-09]');
+select t.admin();
+select t.check((select payload->>'reason_code' from audit_log where tranche_id = t.tr('d1') and event = 'REQUEST_REJECTED') = 'AMOUNT_MISMATCH',
+  'T4 : motif journalisé');
+-- Refus avec précision.
+select t.submit_health('fdc10000-0000-4000-8000-000000000004', 'd2');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select reject_request(t.tr('d2'), 'NOT_RECOGNISED', 'Je ne connais pas cette clinique.');
+select t.check((select reason_code || '|' || body from request_messages where tranche_id = t.tr('d2') and kind = 'NOTE') = 'NOT_RECOGNISED|Je ne connais pas cette clinique.',
+  'T4 : refus avec précision : code et texte conservés');
+select t.check(exists (select 1 from jsonb_array_elements(request_timeline('fdc10000-0000-4000-8000-000000000004')) e where e->>'event' = 'REQUEST_REJECTED' and e->>'actor' = 'YOU'),
+  'T4 : historique : « demande refusée par vous »');
+select t.admin();
+
+-- Principe d’un échéancier : accepté une fois, n’autorise aucun paiement à l’avance [P-10].
+create function t.plan_request(p_id uuid) returns jsonb language sql as $$
+  select t.health_request(p_id, 300000) || jsonb_build_object('planType', 'INSTALLMENTS', 'tranches', jsonb_build_array(
+    jsonb_build_object('label', 'Échéance 1', 'amountMinor', '100000', 'dueDate', to_char(current_date + 3, 'YYYY-MM-DD')),
+    jsonb_build_object('label', 'Échéance 2', 'amountMinor', '100000', 'dueDate', to_char(current_date + 60, 'YYYY-MM-DD')),
+    jsonb_build_object('label', 'Échéance 3', 'amountMinor', '100000', 'dueDate', to_char(current_date + 120, 'YYYY-MM-DD'))))
+$$;
+grant execute on function t.plan_request(uuid) to authenticated;
+select t.login('fdc00000-0000-4000-8000-000000000006');
+select save_draft(t.plan_request('fdc10000-0000-4000-8000-000000000005'));
+select add_document('fdc10000-0000-4000-8000-000000000005', 'QUOTE', 'fdc10000-0000-4000-8000-000000000005/QUOTE/q.pdf', 'devis.pdf', 'application/pdf', 1000, repeat('d', 64));
+select submit_operation('fdc10000-0000-4000-8000-000000000005');
+select t.admin();
+insert into t.ids select 'p' || seq, id from tranches where tx_id = 'fdc10000-0000-4000-8000-000000000005';
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check((t.view('p1')->'plan' ? 'acceptedAt') = false and jsonb_array_length(t.view('p1')->'plan'->'tranches') = 3,
+  'T4 : échéancier de 3 échéances, principe pas encore accepté');
+select accept_plan('fdc10000-0000-4000-8000-000000000005');
+select t.check(t.view('p1')->'plan' ? 'acceptedAt', 'T4 : principe accepté [P-10]');
+select t.check((select array_agg(status::text order by seq) from tranches where tx_id = 'fdc10000-0000-4000-8000-000000000005') = array['SUBMITTED','DRAFT','DRAFT']
+           and not exists (select 1 from payment_attempts where tx_id = 'fdc10000-0000-4000-8000-000000000005'),
+  'T4 : aucun paiement autorisé à l’avance : échéances 2 et 3 non soumises, aucune tentative [P-10]');
+select t.hint($$select get_quote(t.tr('p2'))$$, 'NOT_PAYABLE', 'T4 : échéance future non payable malgré le principe accepté [P-10]');
+select t.admin();
+
 -- ===================== Fin =====================
 select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                             where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),

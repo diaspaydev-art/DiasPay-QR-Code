@@ -664,6 +664,23 @@ export const fr = {
   tl_DISPUTE_OPENED: 'Litige ouvert par {who}', tl_DISPUTE_RESOLVED: 'Litige résolu', tl_OPERATION_SUSPENDED: 'Opération suspendue',
   tl_OPERATION_RESUMED: 'Opération reprise', tl_TX_VALIDATED: 'Dossier validé par le bureau de contrôle', tl_TX_CLOSED: 'Dossier clôturé',
   err_OPERATION_SUSPENDED: 'Cette opération est suspendue : aucun paiement n’est possible pour l’instant.',
+  // Lot C (T4) : décisions sans paiement (F5-04, F5-05, F5-06) et messages du payeur vus par l’initiateur.
+  infoTitle: 'Demander des informations', infoIntro: '{name} recevra votre question dans l’application. La demande reste en attente jusqu’à sa réponse.',
+  infoLabel: 'Votre question', infoPlaceholder: 'Par exemple : pouvez-vous joindre le reçu de l’an dernier ?', infoSend: 'Envoyer la question',
+  infoSent: 'Question envoyée.',
+  rejectTitle: 'Refuser la demande', rejectIntro: 'Le refus est définitif pour cette demande. {name} en verra le motif.',
+  rejectReasonLabel: 'Motif du refus', rejectReason_NOT_RECOGNISED: 'Je ne reconnais pas cette demande',
+  rejectReason_AMOUNT_MISMATCH: 'Le montant ne correspond pas', rejectReason_INSUFFICIENT_DOCUMENTS: 'Les pièces sont insuffisantes',
+  rejectReason_OTHER: 'Autre motif', rejectNoteLabel: 'Précision (facultative)', rejectNotePlaceholder: 'Expliquez votre décision',
+  rejectNoteShort: 'Trois caractères au moins, ou laissez vide.', rejectAction: 'Refuser la demande',
+  rejectConfirmTitle: 'Refuser définitivement ?', rejectConfirmText: 'La demande sera close et sa référence annulée. Cette décision ne peut pas être annulée.',
+  rejectDone: 'Demande refusée.',
+  planProposedTitle: 'Échéancier proposé', planQuestion: 'Acceptez-vous le principe de cet échéancier ?', planHeading: 'Échéancier de la demande',
+  planNow: 'Maintenant', planItem: 'Échéance {n} : {amount}',
+  planNoAdvance: 'Accepter le principe n’autorise aucun paiement à l’avance : chaque échéance vous sera présentée et attendra votre accord.',
+  planAcceptAction: 'Accepter le principe', planAccepted: 'Principe de l’échéancier accepté.', planAcceptedOn: 'Principe accepté le {date}.',
+  later: 'Plus tard',
+  payerQuestionLabel: 'Question du payeur', payerRejectedLabel: 'Motif du refus du payeur', answerLabel: 'Votre réponse', answerSend: 'Répondre',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1325,6 +1342,23 @@ export const en: Record<Key, string> = {
   tl_DISPUTE_OPENED: 'Dispute opened by {who}', tl_DISPUTE_RESOLVED: 'Dispute resolved', tl_OPERATION_SUSPENDED: 'Operation suspended',
   tl_OPERATION_RESUMED: 'Operation resumed', tl_TX_VALIDATED: 'File approved by the control office', tl_TX_CLOSED: 'File closed',
   err_OPERATION_SUSPENDED: 'This operation is suspended: no payment is possible for now.',
+  // Lot C (T4): decisions without payment (F5-04, F5-05, F5-06) and the payer’s messages seen by the initiator.
+  infoTitle: 'Ask for information', infoIntro: '{name} will receive your question in the app. The request stays on hold until they answer.',
+  infoLabel: 'Your question', infoPlaceholder: 'For example: can you attach last year’s receipt?', infoSend: 'Send the question',
+  infoSent: 'Question sent.',
+  rejectTitle: 'Decline the request', rejectIntro: 'Declining is final for this request. {name} will see the reason.',
+  rejectReasonLabel: 'Reason for declining', rejectReason_NOT_RECOGNISED: 'I do not recognise this request',
+  rejectReason_AMOUNT_MISMATCH: 'The amount does not match', rejectReason_INSUFFICIENT_DOCUMENTS: 'The documents are not sufficient',
+  rejectReason_OTHER: 'Other reason', rejectNoteLabel: 'Details (optional)', rejectNotePlaceholder: 'Explain your decision',
+  rejectNoteShort: 'At least three characters, or leave it empty.', rejectAction: 'Decline the request',
+  rejectConfirmTitle: 'Decline for good?', rejectConfirmText: 'The request will be closed and its reference cancelled. This cannot be undone.',
+  rejectDone: 'Request declined.',
+  planProposedTitle: 'Proposed plan', planQuestion: 'Do you accept the principle of this plan?', planHeading: 'Request plan',
+  planNow: 'Now', planItem: 'Instalment {n}: {amount}',
+  planNoAdvance: 'Accepting the principle authorises no payment in advance: each instalment will be shown to you and will wait for your approval.',
+  planAcceptAction: 'Accept the principle', planAccepted: 'Plan principle accepted.', planAcceptedOn: 'Principle accepted on {date}.',
+  later: 'Later',
+  payerQuestionLabel: 'Question from the payer', payerRejectedLabel: 'Why the payer declined', answerLabel: 'Your answer', answerSend: 'Answer',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

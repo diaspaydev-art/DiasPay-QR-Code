@@ -269,14 +269,21 @@ export function contractSuite(h: Harness): void {
       expect(msgs.map((m) => m.kind)).toEqual(['INFO_REQUEST', 'INFO_ANSWER']);
       expect(msgs.map((m) => m.mine)).toEqual([true, false]);
       expect((await p2.listNotifications()).some((n) => n.event.type === 'INFO_ANSWERED' && n.event.txId === tx(done))).toBe(true);
-      expect(await code(p2.rejectRequest(tr.id, ''))).toBe('REASON_REQUIRED');
-      const closed = await p2.rejectRequest(tr.id, 'Je ne reconnais pas cette demande.');
+      // Lot C (T4) : motif stable obligatoire, précision facultative (3 caractères au moins si présente) [P-09].
+      expect(await code(p2.rejectRequest(tr.id, '' as never))).toBe('REASON_REQUIRED');
+      expect(await code(p2.rejectRequest(tr.id, 'PAS_UN_MOTIF' as never))).toBe('VALIDATION');
+      expect(await code(p2.rejectRequest(tr.id, 'OTHER', 'ab'))).toBe('REASON_REQUIRED');
+      expect(await code((await h.as('REQUESTER')).rejectRequest(tr.id, 'OTHER'))).toBe('PAYER_ONLY');
+      const closed = await (await h.as('PAYER')).rejectRequest(tr.id, 'NOT_RECOGNISED', 'Je ne reconnais pas cette demande.');
       expect(closed.tranches[0]!.status).toBe('REJECTED');
       expect(closed.status).toBe('CLOSED');
       expect(await code(p2.requestInfo(tr.id, 'Encore ?'))).toBe('TX_NOT_ACTIVE');
       expect(await code(p2.payTranche(tr.id, newUuid()))).toBe('TX_NOT_ACTIVE');
       expect(await code(p2.getToken(tr.id))).toBe('NO_TOKEN');   // règlement direct : jamais de jeton
       expect((await p2.listMessages(tr.id)).map((m) => m.kind)).toEqual(['INFO_REQUEST', 'INFO_ANSWER', 'NOTE']);
+      // Le demandeur voit le motif (code) et la précision du refus [P-09].
+      const seen = (await (await h.as('REQUESTER')).listMessages(tr.id)).at(-1)!;
+      expect(seen).toMatchObject({ kind: 'NOTE', reasonCode: 'NOT_RECOGNISED', body: 'Je ne reconnais pas cette demande.', mine: false });
       expect((await (await h.as('REQUESTER')).listNotifications()).some((n) => n.event.type === 'REQUEST_REJECTED' && n.event.txId === tx(done))).toBe(true);
     }, t * 3);
 

@@ -17,6 +17,7 @@ import { Banner, Button, Divider, Field, Icon, Row, Screen, StatusLabel, TopBar,
 import { Dialog } from '@/ui/Dialog';
 import { receiptAvailable } from '@/features/receipt/receipt';
 import { showToast } from '@/ui/Toast';
+import { PayerMessage } from '@/features/request/PayerMessage';
 
 /**
  * Lot X version 2 : opération en revue (bandeau, simulation du bureau de contrôle en démonstration), suspendue (litige
@@ -124,6 +125,8 @@ function TrancheItem({ tx, tr, last }: { tx: Transaction; tr: Tranche; last: boo
         <Text style={st.itemTitle}>{t('trancheTitle', { n: tr.seq, amount })}</Text>
         <View style={{ marginTop: 2 }}><StatusLabel kind={trackingKind(tracking)} label={trackingText} /></View>
         <Text style={st.itemInfo}>{info}</Text>
+        {/* Lot C (T4) : l’initiateur voit la question ou le motif du payeur, et répond à la question (P-09). */}
+        {place.initiator && !place.payer ? <PayerMessage tr={tr} /> : null}
         {canPay || canDispute ? (
           <View style={st.actions}>
             {canPay ? <Button small tone="accent" label={t('reqExamine')} onPress={() => router.push(`/request/${tr.id}`)} /> : null}

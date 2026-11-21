@@ -36,7 +36,8 @@ export function decisionsOf(v: RequestView): Decisions {
   const open = v.txStatus === 'ACTIVE' && !v.onHold && !v.disputeOpen;
   return {
     pay: open && v.status === 'SUBMITTED',
-    info: open && v.status === 'SUBMITTED',
+    // request_info refuse l’initiateur : le payeur qui a créé la demande lui-même ne se pose pas de question.
+    info: open && v.status === 'SUBMITTED' && v.requester.role !== 'YOU',
     reject: open && TO_DECIDE.includes(v.status),
     contest: !v.disputeOpen && (v.txStatus === 'ACTIVE' || v.txStatus === 'SUSPENDED') && TO_DECIDE.includes(v.status),
     acceptPlan: v.trancheCount > 1 && !v.plan.acceptedAt && (v.txStatus === 'ACTIVE' || v.txStatus === 'SUSPENDED'),

@@ -2,7 +2,7 @@ import type {
   CreatorRole, Currency, TxRole, DisputeOutcome, DisputeStatus, DraftDocument, DraftDocumentInput, FundsState, ModuleCode, Money, NeedDraft, PlanType, ReleaseMode,
   RequestMessageKind, RequestModule, SettlementMode, TrancheStatus, TxStatus,
   EnrolmentCaseStatus, EnrolmentDocumentInput, ConsentInput, DocumentSide, EnrolmentDocumentStatus, IdDocumentType, EnrolmentLevel, KycResult, FxQuote, PaymentMethod,
-  TimelineActor, TimelineEvent,
+  TimelineActor, TimelineEvent, RejectionReason,
 } from '@diaspay/domain';
 import type { ProviderSummary } from './need';
 
@@ -205,6 +205,8 @@ export interface RequestMessage {
   at: string;
   /** Écrit par l’utilisateur connecté. */
   mine: boolean;
+  /** Lot C (T4) : motif d’un refus du payeur (code stable) ; body porte alors la précision, ou le code s’il n’y en a pas. */
+  reasonCode?: RejectionReason;
 }
 
 /** Consultation d’une pièce (lot X, X4) : journalisée par le serveur avant que l’URL ne soit délivrée. */
@@ -299,7 +301,8 @@ export interface TransactionApi {
   markReceived(trancheId: string): Promise<void>;
   requestInfo(trancheId: string, message: string): Promise<Transaction>;   // payeur : SUBMITTED → INFO_REQUESTED
   answerInfo(trancheId: string, message: string): Promise<Transaction>;    // initiateur : INFO_REQUESTED → SUBMITTED
-  rejectRequest(trancheId: string, reason: string): Promise<Transaction>;  // payeur : → REJECTED (final), jeton révoqué
+  /** Payeur : → REJECTED (final), jeton révoqué. Lot C (T4) : motif stable obligatoire, précision facultative (P-09). */
+  rejectRequest(trancheId: string, reasonCode: RejectionReason, note?: string): Promise<Transaction>;
   /** Payeur : accepte le principe du plan (une fois) ; n’autorise aucun paiement à l’avance (K6). */
   acceptPlan(txId: string): Promise<Transaction>;
   listMessages(trancheId: string): Promise<RequestMessage[]>;

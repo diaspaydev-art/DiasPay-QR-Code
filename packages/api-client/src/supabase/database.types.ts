@@ -1010,14 +1010,14 @@ isOneToOne: false
                   ]
                 },"request_messages": {
                   Row: {
-                    "author_id": string,"body": string,"created_at": string,"id": string,"kind": string,"tranche_id": string | null,"tx_id": string
+                    "author_id": string,"body": string,"created_at": string,"id": string,"kind": string,"reason_code": string | null,"tranche_id": string | null,"tx_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"body": string,"created_at"?: string,"id"?: string,"kind": string,"tranche_id"?: string | null,"tx_id": string
+                    "author_id": string,"body": string,"created_at"?: string,"id"?: string,"kind": string,"reason_code"?: string | null,"tranche_id"?: string | null,"tx_id": string
                   }
                   Update: {
-                    "author_id"?: string,"body"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"tranche_id"?: string | null,"tx_id"?: string
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"reason_code"?: string | null,"tranche_id"?: string | null,"tx_id"?: string
                   }
                   Relationships: [
                     {
@@ -2946,6 +2946,38 @@ isOneToOne: false
                            },
 "reject_request":
 { Args: { "p_reason": string,"p_tranche": string }; Returns: {
+              "amount_minor": number,
+"confirmed_at": string | null,
+"contest_ends_at": string | null,
+"contest_hours": number,
+"created_at": string,
+"currency": Database["public"]['Enums']["currency"] | null,
+"due_date": string | null,
+"evidence_submitted_at": string | null,
+"expires_at": string | null,
+"first_viewed_at": string | null,
+"funds_state": string,
+"id": string,
+"label": string,
+"on_hold": boolean,
+"paid_at": string | null,
+"refunded_minor": number,
+"release_mode": Database["public"]['Enums']["release_mode"],
+"released_at": string | null,
+"scheduled_for": string | null,
+"seq": number,
+"status": Database["public"]['Enums']["tranche_status"],
+"target_amount_minor": number | null,
+"tx_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "tranches"
+        isOneToOne: true
+        isSetofReturn: false
+      } } |
+{ Args: { "p_note": string,"p_reason_code": string,"p_tranche": string }; Returns: {
               "amount_minor": number,
 "confirmed_at": string | null,
 "contest_ends_at": string | null,

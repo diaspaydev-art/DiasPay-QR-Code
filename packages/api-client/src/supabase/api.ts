@@ -1,7 +1,7 @@
 import { IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, emptyDraft, normalizeReference } from '@diaspay/domain';
 import type {
   ConsentInput, CreatorRole, Currency, DisputeOutcome, DraftDocument, DraftDocumentInput, EnrolmentDocumentInput, EnrolmentLevel, ModuleCode, NeedDraft, PaymentMethod,
-  RequestModule,
+  RequestModule, RejectionReason,
 } from '@diaspay/domain';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
@@ -389,8 +389,9 @@ export class SupabaseApi implements TransactionApi {
     return this.getTransaction(tr.tx_id);
   }
 
-  async rejectRequest(trancheId: string, reason: string): Promise<Transaction> {
-    const tr = unwrap(await this.sb.rpc('reject_request', { p_tranche: trancheId, p_reason: reason }), 'rejectRequest');
+  async rejectRequest(trancheId: string, reasonCode: RejectionReason, note?: string): Promise<Transaction> {
+    // Lot C (T4) : signature à motif stable (0042) ; l’ancienne, à texte libre, n’est plus appelée.
+    const tr = unwrap(await this.sb.rpc('reject_request', { p_tranche: trancheId, p_reason_code: reasonCode, p_note: note ?? '' }), 'rejectRequest');
     return this.getTransaction(tr.tx_id);
   }
 

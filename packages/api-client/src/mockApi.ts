@@ -2,7 +2,7 @@ import {
   DEFAULT_MODULES, DomainError, PaymentEngine, RELEASE_RULES, SimulatedPaymentAdapter, answerInfoDecision, findModule, maxFilesFor, platformReviewDecision,
   requiredValidationsFor, sortModules, appendEntry, checkApproveRelease, checkContentHash, checkFile, checkFileCount, confirmService as confirmServiceRule,
   disputeOpening, effectiveCreatorRole, emptyDraft,
-  otherDossiersWithHash, isTimelineEvent,
+  otherDossiersWithHash, isTimelineEvent, rejectWithReasonDecision,
   formatReference, isAutoReleasable, messageError, normalizeReference, paymentOutcome, rejectRequestDecision, requestInfoDecision,
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
@@ -11,7 +11,7 @@ import {
 import type {
   Actor, ChainedAuditEntry, CreatorRole, DisputeOutcome, DraftDocument, FundsState, DraftDocumentInput, IncomingWebhook, LedgerState, ModuleCode, NeedDraft,
   RequestModule, RequestMessageKind, TrancheStatus, TxRole,
-  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor,
+  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor, RejectionReason,
 } from '@diaspay/domain';
 import type {
   AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
@@ -78,7 +78,7 @@ export interface MockApiOptions {
 /** Jeton révoqué (lot X) : conservé pour refuser explicitement sa référence (TOKEN_REVOKED). */
 interface RevokedToken extends TrancheToken { revokedAt: string; reason: string }
 /** Message d’une demande, tel que conservé par le simulateur. */
-interface StoredMessage { id: string; txId: string; trancheId: string; kind: RequestMessageKind; body: string; at: string; authorId: string }
+interface StoredMessage { id: string; txId: string; trancheId: string; kind: RequestMessageKind; body: string; at: string; authorId: string; reasonCode?: RejectionReason }
 
 /** Version de l’instantané : un instantané d’une autre version est ignoré (on repart du jeu de démonstration). */
 export const STATE_VERSION = 1;
@@ -1362,8 +1362,8 @@ export class MockApi implements TransactionApi {
     if (tx.status !== 'ACTIVE') throw new DomainError('TX_NOT_ACTIVE', 'L’opération n’est pas active');
     return { tx, tr, who: { isPayer: this.rolesFor(tx).includes('PAYER'), isCreator: this.isCreatorOf(tx), onHold: tr.onHold } };
   }
-  private addMessage(tx: Transaction, tr: Tranche, kind: RequestMessageKind, body: string): void {
-    this.messages.push({ id: newId('msg'), txId: tx.id, trancheId: tr.id, kind, body: body.trim(), at: this.clock().toISOString(), authorId: this.user?.id ?? '' });
+  private addMessage(tx: Transaction, tr: Tranche, kind: RequestMessageKind, body: string, reasonCode?: RejectionReason): void {
+    this.messages.push({ id: newId('msg'), txId: tx.id, trancheId: tr.id, kind, body: body.trim(), at: this.clock().toISOString(), authorId: this.user?.id ?? '', ...(reasonCode ? { reasonCode } : {}) });
   }
   async markReceived(trancheId: string): Promise<void> {
     this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
@@ -1396,14 +1396,16 @@ export class MockApi implements TransactionApi {
     this.emit();
     return tx;
   }
-  async rejectRequest(trancheId: string, reason: string): Promise<Transaction> {
+  async rejectRequest(trancheId: string, reasonCode: RejectionReason, note?: string): Promise<Transaction> {
     this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr, who } = this.requestTranche(trancheId);
-    const to = rejectRequestDecision(tr.status, who, reason);
-    this.addMessage(tx, tr, 'NOTE', reason);
+    // Lot C (T4) : motif stable obligatoire, précision facultative (miroir de reject_request, 0042).
+    const d = rejectWithReasonDecision(tr.status, who, reasonCode, note);
+    const code = reasonCode.trim().toUpperCase() as RejectionReason;
+    this.addMessage(tx, tr, 'NOTE', d.note ?? code, code);
     this.withdrawToken(tx, tr, 'Demande rejetée par le payeur');
-    tr.status = to;
-    this.record(tx.id, 'REQUEST_REJECTED', tr.id, reason.trim(), 'payer');
+    tr.status = d.to;
+    this.record(tx.id, 'REQUEST_REJECTED', tr.id, d.note ?? code, 'payer');
     this.notify({ type: 'REQUEST_REJECTED', txId: tx.id, trancheId: tr.id });
     this.closeIfDone(tx);
     this.emit();
@@ -1413,7 +1415,7 @@ export class MockApi implements TransactionApi {
     const { tx } = this.find(trancheId);
     if (!this.isParty(tx) && !this.isCreatorOf(tx)) return [];
     return this.messages.filter((m) => m.trancheId === trancheId)
-      .map((m) => ({ id: m.id, txId: m.txId, trancheId: m.trancheId, kind: m.kind, body: m.body, at: m.at, mine: m.authorId === this.user?.id }));
+      .map((m) => ({ id: m.id, txId: m.txId, trancheId: m.trancheId, kind: m.kind, body: m.body, at: m.at, mine: m.authorId === this.user?.id, ...(m.reasonCode ? { reasonCode: m.reasonCode } : {}) }));
   }
 
   // ——— Lot X (X3) ———

@@ -42,6 +42,9 @@ describe('lot C (T3, T4) : décisions offertes selon l’état [P-09, P-10]', ()
     expect(decisionsOf(view({ plan: { acceptedAt: '2026-11-20T10:00:00.000Z', tranches: [] } })).acceptPlan).toBe(false);
     expect(decisionsOf(view({ trancheCount: 1 })).acceptPlan).toBe(false);
   });
+  it('payeur qui a créé la demande lui-même : pas de question (request_info refuse l’initiateur)', () => {
+    expect(decisionsOf(view({ requester: { role: 'YOU' } }))).toMatchObject({ pay: true, info: false, reject: true });
+  });
   it('informations demandées : ni paiement ni nouvelle question, refus et contestation possibles', () => {
     expect(decisionsOf(view({ status: 'INFO_REQUESTED' }))).toMatchObject({ pay: false, info: false, reject: true, contest: true });
   });

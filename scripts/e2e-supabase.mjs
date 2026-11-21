@@ -48,11 +48,11 @@ if (!STAFF_PASSWORD) { console.error('E2E_STAFF_PASSWORD absent de l’environne
 const { createClient } = createRequire(path.join(ROOT, 'packages/api-client/package.json'))('@supabase/supabase-js');
 
 /** Session du compte de test, côté test (lecture du serveur et nettoyage). */
-async function testSession() {
+async function testSession(phone = PHONE) {
   const sb = createClient(URL, KEY, { auth: { persistSession: false } });
-  const { error: e1 } = await sb.auth.signInWithOtp({ phone: PHONE });
+  const { error: e1 } = await sb.auth.signInWithOtp({ phone });
   if (e1) throw new Error(`connexion du compte de test : ${e1.message}`);
-  const { data, error: e2 } = await sb.auth.verifyOtp({ phone: PHONE, token: '123456', type: 'sms' });
+  const { data, error: e2 } = await sb.auth.verifyOtp({ phone, token: '123456', type: 'sms' });
   if (e2 || !data.session) throw new Error(`code du compte de test : ${e2?.message}`);
   return { sb, uid: data.session.user.id };
 }
@@ -67,8 +67,8 @@ async function documentHashes() {
 }
 
 /** Efface les dossiers du compte de test (fichiers du bucket, puis demo_reset), comme resetDemoData. */
-async function resetAccount() {
-  const { sb, uid } = await testSession();
+async function resetAccount(phone = PHONE) {
+  const { sb, uid } = await testSession(phone);
   const { data: txs } = await sb.from('transactions').select('id').eq('created_by', uid);
   for (const t of txs ?? []) {
     const { data: docs } = await sb.from('documents').select('storage_path').eq('tx_id', t.id);
@@ -77,6 +77,33 @@ async function resetAccount() {
   const { error: e3 } = await sb.rpc('demo_reset');
   if (e3) throw new Error(`demo_reset : ${e3.message}`);
   await sb.auth.signOut();
+}
+
+/** Lot C (T4) : compte demandeur des tests automatisés (+33 6 39 98 00 12), qui adresse une demande au compte de test. */
+const REQUESTER_PHONE = '+33639980012';
+async function requestFromOther(purpose) {
+  const { sb } = await testSession(REQUESTER_PHONE);
+  const id = crypto.randomUUID();
+  const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: PHONE, amountMinor: '95000', currency: 'XAF', purpose,
+    beneficiaryReference: 'RM-34', desiredDate: due, planType: 'SINGLE', provider: { name: 'Cabinet E2E (test)', invitedPhone: '+237699000002' },
+    tranches: [{ label: 'Soins', amountMinor: '95000', dueDate: due }] };
+  for (const [fn, args] of [['save_draft', { p_draft: draft }],
+    ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000 }],
+    ['submit_operation', { p_tx: id }]]) {
+    const { error } = await sb.rpc(fn, args);
+    if (error) throw new Error(`demande du demandeur (${fn}) : ${error.message}`);
+  }
+  const { data: tr } = await sb.from('tranches').select('id').eq('tx_id', id).single();
+  await sb.auth.signOut();
+  return { txId: id, trancheId: tr.id };
+}
+/** Dernier message d’une demande, lu par le demandeur (motif du refus). */
+async function requesterLastMessage(trancheId) {
+  const { sb } = await testSession(REQUESTER_PHONE);
+  const { data } = await sb.from('request_messages').select('kind, reason_code, body').eq('tranche_id', trancheId).order('created_at', { ascending: false }).limit(1);
+  await sb.auth.signOut();
+  return data?.[0];
 }
 
 function exportWeb(outDir, env) {
@@ -170,7 +197,8 @@ const empty = await serve(DIST_EMPTY);
 const emptyInternal = await serve(DIST_EMPTY_INTERNAL);
 try {
   await resetAccount();
-  step('compte de test remis à zéro (demo_reset)');
+  await resetAccount(REQUESTER_PHONE);
+  step('comptes de test remis à zéro (demo_reset)');
 
   // Connexion par téléphone et code (Supabase Auth, numéro de test).
   await page.goto(main.base, { waitUntil: 'networkidle' });
@@ -283,6 +311,28 @@ try {
   await tap('Tout marquer comme lu');
   step('alertes du serveur, tout marquer comme lu');
 
+  // Lot C (T4) : demande reçue d’un autre compte : question, puis refus avec un motif stable [P-09].
+  const other = await requestFromOther(`Consultation E2E ${Date.now()}`);
+  await tap('Nouvelle demande de paiement', false);
+  await see('Demande de paiement', 20_000);
+  await see('Demandeur', 20_000, false);
+  await tap('Informations');
+  if (!(await topmost(page.getByText('Envoyer la question', { exact: true })))) throw new Error('bouton « Envoyer la question » absent');
+  await fill('Votre question', 'Pouvez-vous joindre le devis signé ?');
+  await tap('Envoyer la question');
+  await see('Informations complémentaires demandées', 20_000, false);
+  step('demande reçue : question au demandeur, « Informations complémentaires demandées »');
+  await tap('Refuser');
+  await tap('Le montant ne correspond pas');
+  await tap('Refuser la demande');
+  await see('Refuser définitivement ?', 10_000);
+  await tap('Refuser la demande');
+  await see('Rejetée', 20_000, false);
+  const motif = await requesterLastMessage(other.trancheId);
+  if (motif?.reason_code !== 'AMOUNT_MISMATCH') throw new Error(`motif du refus côté demandeur : ${JSON.stringify(motif)}`);
+  step('refus avec motif stable, vu par le demandeur (AMOUNT_MISMATCH)');
+  for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
+
   // Profil, langue, sécurité.
   await tap('Profil');
   await see('+33 6 39 98 00 11', 20_000, false);
@@ -387,6 +437,7 @@ try {
   console.error('Capture :', shot, '— URL :', page.url());
 } finally {
   await resetAccount().catch((e) => console.error('Nettoyage :', e.message));
+  await resetAccount(REQUESTER_PHONE).catch((e) => console.error('Nettoyage :', e.message));
   await browser.close();
   main.server.close(); empty.server.close(); emptyInternal.server.close();
 }

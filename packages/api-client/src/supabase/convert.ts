@@ -2,7 +2,7 @@
  * Conversion entre les lignes du serveur (snake_case, bigint, NULL) et les types du domaine.
  * Aucune valeur inattendue ne traverse : un statut ou un montant hors domaine lève UNEXPECTED.
  */
-import { TIMELINE_ACTORS, isTimelineEvent, BENEFICIARY_MODES, DISPUTE_OUTCOMES, DISPUTE_STATUSES, ENROLMENT_CASE_STATUSES, ENROLMENT_DOCUMENT_STATUSES, ENROLMENT_LEVELS, KYC_RESULTS, PAYMENT_METHODS, MODULE_CODE_RE, PLATFORM_REVIEWS, TRANCHE_STATUSES, TX_STATUSES } from '@diaspay/domain';
+import { TIMELINE_ACTORS, isRejectionReason, isTimelineEvent, BENEFICIARY_MODES, DISPUTE_OUTCOMES, DISPUTE_STATUSES, ENROLMENT_CASE_STATUSES, ENROLMENT_DOCUMENT_STATUSES, ENROLMENT_LEVELS, KYC_RESULTS, PAYMENT_METHODS, MODULE_CODE_RE, PLATFORM_REVIEWS, TRANCHE_STATUSES, TX_STATUSES } from '@diaspay/domain';
 import type {
   Currency, DisputeOutcome, DisputeStatus, DocumentKind, DraftDocument, FundsState, ModuleCode, ModuleDocument, SettlementMode, NeedDraft, PlanType, PlatformReview, ReleaseMode, RequestMessageKind, RequestModule, TrancheStatus,
   TxRole, TxStatus, EnrolmentCaseStatus, EnrolmentLevel, KycResult, PaymentMethod, BeneficiaryMode,
@@ -199,6 +199,7 @@ export function toMessage(row: MessageRow, me: string | undefined): RequestMessa
   return {
     id: row.id, txId: row.tx_id, trancheId: opt(row.tranche_id), kind: oneOf<RequestMessageKind>(row.kind, MESSAGE_KINDS, 'type de message'),
     body: row.body, at: toIso(row.created_at), mine: me !== undefined && row.author_id === me,
+    ...(row.reason_code && isRejectionReason(row.reason_code) ? { reasonCode: row.reason_code } : {}),
   };
 }
 
