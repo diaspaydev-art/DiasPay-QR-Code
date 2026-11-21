@@ -176,3 +176,66 @@ ni réglage du simulateur (`scripts/prod-readiness.sql`, point 44 de `docs/relea
 Tests du lot A sur le projet de développement (20 novembre 2026) : `scripts/db.sh test` (08_lota : 80 vérifications),
 `pnpm test:supabase` (45 tests), `pnpm test:e2e:supabase` (16 étapes : application mobile exportée pour le web, contre
 le serveur ; la biométrie, la caméra et le stockage sécurisé restent à tester sur téléphone).
+
+## 12. Authentification complète (lot B)
+
+**DiasPay n’envoie jamais de lien.** Tous les e-mails d’authentification ne contiennent qu’un code à 6 chiffres.
+
+Les réglages sont versionnés dans `supabase/config.toml` et appliqués au projet hébergé par Jean-Baptiste :
+```sh
+( set -a; . ./.env.local; set +a; supabase config push )
+```
+Variables lues par l’envoi (`.env.local` à la racine, ignoré par Git) : `SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN`,
+`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID`,
+`SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` (les trois dernières peuvent être vides).
+
+| Réglage | Valeur | Où |
+|---|---|---|
+| Longueur minimale du mot de passe | 10 (égale à `app_config.password_min_length`) | `[auth] minimum_password_length` |
+| Confirmation de l’adresse e-mail | activée, par code | `[auth.email] enable_confirmations` |
+| Code e-mail | 6 chiffres, valable 3 600 s (défaut de Supabase, paramètre ouvert 11) | `otp_length`, `otp_expiry` |
+| Nouvel envoi | après 60 s | `max_frequency` |
+| Modèles (confirmation, réinitialisation, lien magique, changement d’adresse, réauthentification, invitation) | code seul, français puis anglais | `[auth.email.template.*]`, `supabase/templates/*.html` |
+| Second facteur du personnel (TOTP) | activé (décision D7) | `[auth.mfa.totp]` |
+
+**Ce que l’envoi écrase** : toute la section `[auth]`. Relire les différences avant d’accepter (liste de contrôle, point 55).
+Le 21 novembre 2026, l’envoi a désactivé le second facteur du personnel et Google sur le projet de développement : le
+fichier a été corrigé pour le second facteur ; Google reste désactivé jusqu’aux identifiants iOS et Android.
+
+**Numéros de test** : l’API de gestion ne renvoie pas la liste `sms_test_otp`, et l’envoi ne l’a pas mise à jour. Les
+numéros du lot B (`33639980021` à `33639980025`, code `123456`) ont été ajoutés dans le tableau de bord (Authentication >
+Sign In / Providers > Phone > Test phone numbers). Un numéro absent de la liste déclenche un vrai SMS : en développement,
+le fournisseur factice échoue (`SMS_UNAVAILABLE`).
+
+**Service d’e-mail** : celui de Supabase n’écrit qu’aux membres de l’équipe du projet, 2 messages par heure. L’inscription
+par e-mail d’une autre adresse échoue (`EMAIL_UNAVAILABLE`) sans service SMTP. Les tests automatiques utilisent des comptes
+e-mail déjà confirmés, créés par `scripts/db.sh seed-staff` : `lotb.contrat@diaspay.test` (contrat),
+`lotb.e2e@diaspay.test` (bout en bout), `lotb.n1@diaspay.test` (numéro +33 6 39 98 00 23, dépôt N1 du contrat), remis
+à l’état initial à chaque exécution (mot de passe : `E2E_STAFF_PASSWORD`, jamais affiché).
+
+**Numéro obligatoire** : `app_config.require_phone` (défaut `true`, décision B-1). Sans numéro vérifié, un compte entré par
+e-mail, Google ou Apple doit ajouter son numéro avant le profil ; le serveur refuse `PHONE_REQUIRED` aux actions de partie.
+
+**KYC simulé** (mock_mode seulement, `dev_only`) : `update app_config set value = '<issue>' where key = 'kyc_simulated_result'`
+avec `APPROVED`, `REJECTED`, `REVIEW` (revue par un validateur) ou `RESUBMIT_BACK` (verso, ou page avec photo, à reprendre ;
+accepté après la reprise). N2 passe toujours par la revue interne (décision B-4) ; `scripts/db.sh seed-enrolment "<nom>"`
+dépose une demande N2 pour essayer le bureau de contrôle.
+
+## 13. Google et Apple (lot B)
+
+Connexion **native** par jeton d’identité (`signInWithIdToken`) : aucune redirection vers l’application, aucune adresse de
+retour ; le schéma `diaspay://` reste limité à `tranche/<id>`.
+
+| | Google | Apple |
+|---|---|---|
+| Projet hébergé | `[auth.external.google]` : `client_id` = identifiant « Web » **en premier**, puis iOS et Android, séparés par des virgules ; « Skip nonce check » (décision B-2) ; `enabled = true` quand les identifiants existent | `[auth.external.apple]` : `client_id` = `com.diaspay.app` (et `host.exp.Exponent` pour Expo Go) ; nonce vérifié ; aucun secret pour le natif seul |
+| Application (`apps/mobile/.env.local`) | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` ; sur iPhone aussi `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | `EXPO_PUBLIC_APPLE_SIGN_IN=1` |
+| Build | plugin ajouté par `app.config.ts` si l’identifiant iOS existe (schéma `com.googleusercontent.apps.…`) ; build de développement obligatoire (pas d’Expo Go) | plugin et droit « Sign in with Apple » ajoutés par `app.config.ts` ; compte Apple Developer requis pour signer |
+
+Sans ces variables, les boutons ne s’affichent pas (critère C-04) ; Apple seulement sur iPhone ; jamais sur le web.
+Rattachement : une adresse vérifiée identique mène au même compte (décision B-8) ; à vérifier avec les identifiants réels.
+
+Tests du lot B sur le projet de développement (21 novembre 2026) : `scripts/db.sh test` (09_lotb : 93 vérifications),
+`pnpm test:supabase` (67 tests, avec `E2E_STAFF_PASSWORD`), Playwright (29 tests, dont les enrôlements et la
+réinitialisation par code), `pnpm test:e2e:supabase` (19 étapes, dont la connexion par e-mail, l’étape du téléphone et la
+vérification N1 jusqu’à « Identité vérifiée »).

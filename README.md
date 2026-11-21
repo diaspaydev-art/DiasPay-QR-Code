@@ -39,6 +39,23 @@ explicitement, pour les tests et la démonstration.
 verrouillage ne peut pas payer (message qui explique comment l’activer). Dans un navigateur, payer et confirmer une
 prestation sont refusés, sauf en développement (`expo start`) et dans l’export web des tests de bout en bout.
 
+## Connexion complète et vérification d’identité (lot B)
+
+- **Modes de connexion** : numéro et code SMS (comptes de démonstration ci-dessus), adresse e-mail et mot de passe (10
+  caractères au moins, adresse confirmée par un code à 6 chiffres, jamais par un lien), Google et Apple (natifs).
+- **Numéro obligatoire** (`require_phone`, décision B-1) : un compte entré par e-mail, Google ou Apple ajoute et vérifie
+  son numéro avant le profil.
+- **Google et Apple en développement** : les boutons n’apparaissent que si `apps/mobile/.env.local` contient
+  `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (et `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` sur iPhone) ou `EXPO_PUBLIC_APPLE_SIGN_IN=1`, et
+  que le fournisseur est activé sur le projet (`docs/supabase-setup.md` §13). Build de développement obligatoire
+  (`npx expo run:ios`, `npx expo run:android`) : ces modules natifs ne fonctionnent pas dans Expo Go.
+- **Configuration d’authentification** : versionnée dans `supabase/config.toml`, appliquée par `supabase config push`
+  (§12) ; relire les différences avant d’accepter.
+- **Vérification d’identité** : niveaux (Profil > Niveau de vérification), N1 par pièce et selfie (KYC simulé en
+  développement, `kyc_simulated_result`), N2 en revue interne dans le bureau de contrôle (page « Enrôlements »).
+- **Tests** : `scripts/db.sh seed-staff` avant `pnpm test:supabase` et `pnpm test:e2e:supabase`, avec la variable
+  `E2E_STAFF_PASSWORD` fournie par celui qui lance la suite (`( set -a; . ./.env.local; set +a; pnpm test:supabase )`).
+
 ## Parcours de démarrage (lot 1)
 | Situation | Parcours |
 |---|---|
