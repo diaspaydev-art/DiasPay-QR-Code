@@ -380,7 +380,7 @@ max_frequency = "5s"
 # vers l’application, aucune adresse de retour. Passer `enabled` à true quand les identifiants du client existent
 # (projet Google Cloud, compte Apple Developer), puis `supabase config push`. Voir docs/supabase-setup.md, §13.
 [auth.external.google]
-enabled = false
+enabled = true
 # Identifiants client séparés par des virgules : celui de type « Web » en premier, puis iOS et Android.
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 # Inutile pour la connexion native par jeton ; variable vide acceptée.

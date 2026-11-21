@@ -66,6 +66,10 @@ describe('lot B : réglages à ne pas écraser par `supabase config push`', () =
     expect(value('auth.mfa.totp', 'enroll_enabled')).toBe('true');
     expect(value('auth.mfa.totp', 'verify_enabled')).toBe('true');
   });
+
+  it('Google activé (identifiants Web, iOS et Android créés le 21 novembre 2026)', () => {
+    expect(value('auth.external.google', 'enabled')).toBe('true');
+  });
 });
 
 describe('lot B : service d’e-mail (Brevo)', () => {

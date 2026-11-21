@@ -201,7 +201,7 @@ Variables lues par l’envoi (`.env.local` à la racine, ignoré par Git) : `SUP
 
 **Ce que l’envoi écrase** : toute la section `[auth]`. Relire les différences avant d’accepter (liste de contrôle, point 55).
 Le 21 novembre 2026, l’envoi a désactivé le second facteur du personnel et Google sur le projet de développement : le
-fichier a été corrigé pour le second facteur ; Google reste désactivé jusqu’aux identifiants iOS et Android.
+fichier a été corrigé pour le second facteur ; Google est réactivé dans le fichier depuis la création des identifiants iOS et Android (21 novembre 2026).
 
 **Numéros de test** : l’API de gestion ne renvoie pas la liste `sms_test_otp`, et l’envoi ne l’a pas mise à jour. Les
 numéros du lot B (`33639980021` à `33639980025`, code `123456`) ont été ajoutés dans le tableau de bord (Authentication >
