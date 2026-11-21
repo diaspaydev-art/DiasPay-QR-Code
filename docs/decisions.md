@@ -462,3 +462,50 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Date** : 20 novembre 2026 (T9)
 - **Constat** : `@diaspay/api-client` exporte depuis le même point d’entrée `SupabaseApi`, `MockApi`, `MockAuth` et le jeu de démonstration. Un build relié à Supabase ne les exécute pas (A-3), mais leur code part dans le bundle.
 - **Choisi** : accepté pour le lot A, condition de publication (point 47 de `docs/release-checklist.md`). La restructuration de l’export de `@diaspay/api-client` (point d’entrée séparé pour le simulateur) est prévue au lot 6.
+
+## B-1 — Numéro vérifié exigé quel que soit le mode de connexion (`require_phone`)
+
+- **Date** : 21 novembre 2026 (lot B, T2 et T5)
+- **Contexte** : la règle K3 du cahier dit « téléphone ou e-mail ». Le lot B ouvre la connexion par e-mail, Google et Apple, mais le numéro reste ce qui identifie une partie (invitations, prise en charge d’un payeur invité). Le resserrement attend la réponse du Dr.
+- **Choisi** : réglage `app_config.require_phone` (défaut `'true'`, migration 0036). Activé, (1) l’application impose l’étape du téléphone (F1-09, F1-10) avant le profil, et (2) le serveur refuse `PHONE_REQUIRED` à un utilisateur sans numéro vérifié dans les **28 fonctions où il agit comme partie** (migration 0037) : `save_draft`, `add_document`, `submit_operation`, `create_tranches`, `generate_recurring_tranches`, `transition_tx` (chemin de l’initiateur), `transition_tranche`, `answer_info`, `revoke_token` et `reissue_token` (initiateur ; personnel exempté), `issue_presentation_token`, `revoke_presentation_tokens`, `claim_presentation_token`, `accept_plan`, `request_info`, `reject_request`, `mark_received`, `get_quote`, `accept_and_pay`, `start_payment`, `approve_release`, `confirm_service`, `confirm_by_reference`, `submit_evidence`, `open_dispute`, `respond_dispute`, `add_dispute_message`, `submit_enrolment` (et `resubmit_enrolment_document`, 0038). Consulter, retirer ses propres brouillons (`delete_draft`, `remove_document`), les fonctions du personnel (connecté par e-mail, sans numéro) et la démonstration ne sont pas gardés. `request_info`, `revoke_token` et `reissue_token` manquaient au relevé T1 : ajoutés.
+- **Désactivation** : `update app_config set value = 'false' where key = 'require_phone'` retire l’étape et la garde sans toucher au code (décision écrite, `docs/release-checklist.md` point 50).
+- **Numéro ajouté après coup** : `handle_user_phone_change` recopie le numéro vérifié et rattache désormais les invitations et les fiches de prestataire en attente (avant : seulement à l’inscription). Un numéro déjà porté par un autre compte est refusé (`PHONE_UNAVAILABLE`, sans rien révéler de ce compte).
+
+## B-2 — Google sans nonce pour le pilote (risque connu)
+
+- **Date** : 21 novembre 2026 (réponse de Jean-Baptiste à T1)
+- **Constat** : la version gratuite de `@react-native-google-signin/google-signin` (API « Original ») ne transmet pas de nonce à Google ; Supabase vérifie le nonce par défaut.
+- **Choisi** : « Skip nonce check » pour Google (`supabase/config.toml`, `[auth.external.google]`). La protection repose sur la vérification de l’audience (identifiants client du projet) et la courte durée du jeton. Apple garde le nonce (empreinte SHA-256 transmise à Apple, nonce brut à Supabase).
+- **À réexaminer avant l’ouverture au public** (`docs/release-checklist.md` point 52) : version « Universal » (payante), nonce transmis, vérification réactivée.
+
+## B-3 — Un code, jamais un lien, pour toute l’authentification
+
+- **Date** : 21 novembre 2026 (lot B, T2, T3, T7)
+- **Choisi** : confirmation de l’adresse, réinitialisation, changement d’adresse, invitation : code à 6 chiffres (`{{ .Token }}`), modèles bilingues versionnés dans `supabase/templates/` avec « DiasPay n’envoie jamais de lien », contrôlés par `packages/api-client/test/lotb.config.test.ts`. Même réponse que l’adresse ait un compte ou non (inscription, connexion ratée, mot de passe oublié). La réinitialisation du mot de passe **du personnel** (bureau de contrôle) passait par un lien (`/auth/confirm`) : elle se fait désormais par code sur `/mot-de-passe-oublie` ; les routes `/auth/confirm` et `/nouveau-mot-de-passe` sont retirées.
+- **Configuration** : versionnée dans `supabase/config.toml` et appliquée par `supabase config push` (Jean-Baptiste) ; jamais à la main. Voir `docs/supabase-setup.md` §12 pour ce que l’envoi écrase.
+
+## B-4 — Niveau N2 en revue interne
+
+- **Date** : 21 novembre 2026 (lot B, T7)
+- **Constat** : depuis le lot X v2, N2 passait par la vérification automatique (KYC). La consigne du lot B veut qu’un validateur non partie accorde N2, demande une pièce ou refuse, depuis le bureau de contrôle (W-03).
+- **Choisi** : N2 suit la voie `MANUAL` (comme N3) ; N1 reste en vérification automatique. Pièces N2 : extrait RCCM, attestation NIU (nouveau type `NIU_CERTIFICATE`), justificatif d’activité ; informations : raison sociale, type (`COMMERCE`, `SERVICE_PROVIDER`), RCCM, NIU (forme prudente, aucun format officiel fourni : paramètre ouvert 12). Prérequis inchangé : N1 du représentant.
+
+## B-5 — Consentement versionné, un seul objet
+
+- **Date** : 21 novembre 2026 (lot B, T6 ; exigence 5.3 du cahier, critère V-03)
+- **Choisi** : `consent_texts` publie le texte exact par objet, version et langue (immuable) ; `consents` enregistre l’objet, la version, la langue, la date et le dossier. La maquette F2-04 n’a qu’une case, qui couvre DiasPay **et** son partenaire de vérification : un seul objet, `IDENTITY_VERIFICATION`, version `identite-2026-11-21`. Il est exigé pour N1 et N2 (`CONSENT_REQUIRED`). Une nouvelle rédaction est une nouvelle version ; le texte doit être validé par le conseil juridique (paramètre ouvert 10).
+
+## B-6 — Pièce à reprendre, pièces acceptées conservées
+
+- **Date** : 21 novembre 2026 (lot B, T6 ; critère V-05)
+- **Choisi** : statut par pièce (`SUBMITTED`, `ACCEPTED`, `RESUBMIT`, `REJECTED`, `SUPERSEDED`) avec motif ; statut de dossier `RESUBMIT_REQUESTED`. Le KYC (`apply_kyc_result`, résultat `RESUBMIT` avec la pièce désignée) ou le relecteur (`request_enrolment_document`) demande **une** pièce ; les autres passent `ACCEPTED` et sont conservées ; `resubmit_enrolment_document` remplace la seule pièce demandée. KYC simulé (`kyc_simulated_result`, mock_mode seulement) : `APPROVED`, `REJECTED`, `REVIEW`, `RESUBMIT_BACK` (verso, ou page avec photo, à reprendre ; accepté après la reprise). Empreinte SHA-256 désormais obligatoire pour une pièce d’identité ; métadonnées de localisation retirées par l’application (réencodage), ce que le serveur ne peut pas vérifier.
+
+## B-7 — Un utilisateur N0 voit B1 au lieu d’une erreur
+
+- **Date** : 21 novembre 2026 (lot B, T6 et T8 ; critère V-01)
+- **Choisi** : sur l’accueil, « Nouveau besoin » mène à B1 pour un utilisateur N0 (ce que N1 permet, comment l’obtenir), et une bannière mène à la vérification. Le serveur accepte toujours qu’un payeur N0 crée son propre besoin (X4) ; c’est l’application qui oriente d’abord vers la vérification, comme l’indiquent « Compte prêt » et les niveaux. Le simulateur de l’appareil part de N0 ; seule une démonstration explicite (`EXPO_PUBLIC_DEMO=1`) donne d’emblée N2.
+
+## B-8 — Rattachement des identités Google, Apple et e-mail
+
+- **Date** : 21 novembre 2026 (lot B, T4)
+- **Choisi** : le comportement de Supabase (rattachement automatique d’une identité dont l’adresse est **vérifiée** et identique à celle d’un compte existant) ; `enable_manual_linking` reste désactivé. Conflit (adresse inscrite mais jamais confirmée, identité déjà liée ailleurs) : `ACCOUNT_CONFLICT`, message explicite. Le simulateur reproduit ce comportement ; **à vérifier avec les identifiants réels du client** (aucun essai possible sans projet Google Cloud ni compte Apple Developer).

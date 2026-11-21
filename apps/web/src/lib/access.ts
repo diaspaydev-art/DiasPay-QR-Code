@@ -26,7 +26,7 @@ export type AccessDecision =
   | { kind: 'redirect'; to: string };
 
 /** Pages accessibles sans session. */
-export const PUBLIC_PATHS = ['/connexion', '/mot-de-passe-oublie', '/auth/confirm'] as const;
+export const PUBLIC_PATHS = ['/connexion', '/mot-de-passe-oublie'] as const;
 /** Pages accessibles à un membre du personnel connecté au premier niveau (aal1), avant le second facteur. */
 export const MFA_PATH = '/connexion/second-facteur';
 /** Pages des administrateurs seulement. */
@@ -47,11 +47,10 @@ export function decideAccess({ path, user, requireMfa }: AccessInput): AccessDec
   const isPublic = PUBLIC_PATHS.some((p) => under(path, p)) && !under(path, MFA_PATH);
   if (!user) {
     if (isPublic) return { kind: 'allow' };
-    const suite = path === '/' || under(path, MFA_PATH) || under(path, DENIED) || under(path, '/nouveau-mot-de-passe') ? '' : `?suite=${encodeURIComponent(path)}`;
+    const suite = path === '/' || under(path, MFA_PATH) || under(path, DENIED) ? '' : `?suite=${encodeURIComponent(path)}`;
     return { kind: 'redirect', to: `/connexion${suite}` };
   }
   // Réinitialisation du mot de passe : session ouverte par le lien reçu, quel que soit le rôle.
-  if (under(path, '/nouveau-mot-de-passe') || under(path, '/auth/confirm')) return { kind: 'allow' };
   if (!isStaff(user.role)) {
     return under(path, DENIED) ? { kind: 'allow' } : { kind: 'redirect', to: DENIED };
   }

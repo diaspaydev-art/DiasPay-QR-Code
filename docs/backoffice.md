@@ -137,7 +137,7 @@ Une personne du personnel ne doit jamais être partie à un dossier qu’elle tr
 | Mot de passe de la base (`SUPABASE_DB_PASSWORD`) | `.env.local` à la racine (outils de développement) | Project Settings → Database → Reset database password, puis mettre à jour `.env.local`. |
 | Jeton d’accès personnel (`SUPABASE_ACCESS_TOKEN`) | `.env.local` à la racine | Account → Access Tokens : révoquer, en créer un nouveau. |
 | Mots de passe du personnel | Personnes | Réinitialisation par « Mot de passe oublié », ou par l’administrateur (Users → Send password recovery). |
-| `E2E_STAFF_PASSWORD` | `.env.local` à la racine (développement) | Changer la valeur, puis `scripts/db.sh seed-staff` (met à jour les comptes de test). |
+| `E2E_STAFF_PASSWORD` | `.env.local` à la racine (développement), seul endroit lu par les suites | Changer la valeur, puis `scripts/db.sh seed-staff` (met à jour les comptes de test et essaie la connexion). |
 
 Fréquence recommandée : à chaque départ d’une personne ayant eu accès aux secrets, et au minimum une fois par an.
 

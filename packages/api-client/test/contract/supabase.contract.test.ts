@@ -58,6 +58,24 @@ if (URL && KEY) {
     partyIsolation: true,
     phones: { PAYER: PHONES.PAYER.phone, REQUESTER: PHONES.REQUESTER.phone, OTHER: PHONES.OTHER.phone },
     userId: async (who) => (await signedIn(who) as unknown as { userId(): Promise<string> }).userId(),
+    // Lot B (T6) : compte N0 avec numéro (seed-staff : lotb.n1@diaspay.test, +33 6 39 98 00 23, remis à N0 à chaque exécution).
+    enrolee: async () => {
+      const mem = new Map<string, string>();
+      const sb = createDiasPayClient({ url: URL!, anonKey: KEY!, storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, v); }, removeItem: (k) => { mem.delete(k); } } });
+      const auth = new SupabaseAuth(sb, { get: async () => null, set: async () => undefined });
+      await auth.requestOtp('+33639980023');
+      await auth.verifyOtp('+33639980023', '123456');
+      return { api: new SupabaseApi(sb, { anonKey: KEY!, demoSettle: true }) as unknown as ContractApi, kyc: 'APPROVED' as const };
+    },
+    identityFile: () => ({ uri: `data:application/pdf;base64,${PDF}`, mimeType: 'application/pdf', sizeBytes: Math.floor(PDF.length * 3 / 4) }),
+    // Lot B (T5) : compte e-mail sans numéro (seed-staff, utilisateur@diaspay.test), si E2E_STAFF_PASSWORD est fourni.
+    ...(process.env.E2E_STAFF_PASSWORD ? { withoutPhone: async () => {
+      const mem = new Map<string, string>();
+      const sb = createDiasPayClient({ url: URL!, anonKey: KEY!, storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, v); }, removeItem: (k) => { mem.delete(k); } } });
+      const { error } = await sb.auth.signInWithPassword({ email: 'utilisateur@diaspay.test', password: process.env.E2E_STAFF_PASSWORD! });
+      if (error) throw error;
+      return new SupabaseApi(sb, { anonKey: KEY! }) as unknown as ContractApi;
+    } } : {}),
     timeout: 30_000,
   });
 

@@ -6,8 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { MOCK_OTP_CODE, OTP_LENGTH } from '@diaspay/api-client';
 import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { requestOtp, verifyOtp } from '@/state/auth';
-import { startRoute } from '@/lib/flow';
+import { afterSignIn, requestOtp, verifyOtp } from '@/state/auth';
 import { fillDigits, formatCountdown, formatPhoneDisplay } from '@/lib/format';
 import { SHOW_DEMO } from '@/lib/env';
 import { API_MODE } from '@/state/backend';
@@ -60,7 +59,7 @@ export default function Otp() {
     setBusy(true); setError(null); setNotice(null);
     try {
       const session = await verifyOtp(phone, code);
-      router.replace(startRoute({ session, onboardingSeen: true }));
+      router.replace(afterSignIn(session));
     } catch (e) {
       setError(errorText(e));
       setDigits(EMPTY);
@@ -86,7 +85,7 @@ export default function Otp() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen footer={<Button label={t('validate')} onPress={submit} disabled={!complete || busy} />}>
-        <TopBar title={t('otpTitle')} onBack={() => router.replace('/login')} />
+        <TopBar title={t('otpTitle')} onBack={() => router.replace('/phone')} />
         <Text style={st.text}>{t('otpText', { phone: formatPhoneDisplay(phone) })}</Text>
 
         <View style={st.boxes} accessibilityLabel={t('otpCode')}>
@@ -116,7 +115,7 @@ export default function Otp() {
         {waitMs > 0
           ? <Text style={st.wait} accessibilityLiveRegion="polite">{t('resendIn', { time: formatCountdown(waitMs) })}</Text>
           : <Button tone="text" label={t('resend')} onPress={resend} />}
-        <Pressable accessibilityRole="link" onPress={() => router.replace('/login')} style={st.link}>
+        <Pressable accessibilityRole="link" onPress={() => router.replace('/phone')} style={st.link}>
           <Text style={st.linkText}>{t('changeNumber')}</Text>
         </Pressable>
         {SHOW_DEMO && API_MODE === 'mock' ? <Text style={st.demo}>{t('simCode', { code: MOCK_OTP_CODE })}</Text> : null}

@@ -5,12 +5,13 @@ import { currentTrancheIndex, isToPay, lockedFunds, nextPayment, trancheCount } 
 import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { txStatusKey, useI18n, verticalLabel } from '@/i18n';
 import { usePersona } from '@/state/api';
-import { useTransactionsQuery } from '@/state/queries';
+import { useEnrolmentQuery, useTransactionsQuery } from '@/state/queries';
+import { Pressable } from 'react-native';
 import { EmptyState, QueryGate } from '@/ui/states';
 import { useSession } from '@/state/auth';
 import { countryKey, initials } from '@/lib/format';
 import { startNewNeed } from '@/state/needWizard';
-import { Avatar, Button, Card, H2, Screen, StatusLabel, txStatusKind } from '@/ui';
+import { Avatar, Button, Card, H2, Icon, Screen, StatusLabel, txStatusKind } from '@/ui';
 
 export default function Home() {
   const { t, locale, money, shortDate: date } = useI18n();
@@ -24,7 +25,17 @@ export default function Home() {
   const fullName = session?.profile?.fullName ?? '';
   const name = fullName.split(' ')[0] ?? '';
   const canCreate = session?.profile?.primaryRole !== 'PROVIDER';
-  const newNeed = () => { startNewNeed(); router.push('/need/type'); };
+  // Lot B (T6, T8) : un utilisateur N0 voit d’abord ce que le niveau N1 permet (B1, critère V-01), au lieu d’une erreur.
+  const enrol = useEnrolmentQuery().data;
+  const level = enrol?.level ?? 'N0';
+  const openCase = enrol?.case && ['SUBMITTED', 'IN_REVIEW', 'RESUBMIT_REQUESTED'].includes(enrol.case.status) ? enrol.case : undefined;
+  const newNeed = () => {
+    if (level === 'N0') { router.push('/need-locked'); return; }
+    startNewNeed(); router.push('/need/type');
+  };
+  const banner = level !== 'N0' ? null
+    : openCase ? { text: openCase.status === 'RESUBMIT_REQUESTED' ? t('homeBannerResubmit') : t('homeBannerPending'), to: '/verify/status' as const }
+    : { text: t('homeBannerN0'), to: '/levels' as const };
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       <View style={st.header}>
@@ -38,6 +49,14 @@ export default function Home() {
         </View>
         <Avatar initials={initials(fullName)} />
       </View>
+
+      {banner ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push(banner.to)} style={st.banner}>
+          <Icon name="shield" size={22} color={palette.greenDark} />
+          <Text style={st.bannerText}>{banner.text}</Text>
+          <Icon name="chevron" size={20} color={palette.greenDark} />
+        </Pressable>
+      ) : null}
 
       <View style={st.hero}>
         <Text style={st.heroLabel}>{t('lockedFunds')}</Text>
@@ -95,6 +114,8 @@ export default function Home() {
 }
 
 const st = StyleSheet.create({
+  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.greenTint, borderRadius: 12, padding: spacing.md, minHeight: 44 },
+  bannerText: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.greenDark, fontWeight: '600' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   hello: { fontSize: fontSize.headline, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.small, color: palette.muted },

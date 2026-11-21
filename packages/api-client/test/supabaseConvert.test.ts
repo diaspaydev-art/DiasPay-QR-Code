@@ -161,7 +161,9 @@ describe('erreurs de Supabase Auth → codes OTP (décision D5)', () => {
   });
   it('erreur inconnue : UNEXPECTED ; réseau : OFFLINE', () => {
     setErrorLogger(() => {});
-    expect(toAuthError({ code: 'sms_send_failed', status: 500 }, { step: 'request' }).code).toBe('UNEXPECTED');
+    expect(toAuthError({ code: 'code_inconnu_du_serveur', status: 500 }, { step: 'request' }).code).toBe('UNEXPECTED');
+    // Lot B : l’échec d’envoi du SMS a désormais son propre code (message explicite à l’écran).
+    expect(toAuthError({ code: 'sms_send_failed', status: 422 }, { step: 'request' }).code).toBe('SMS_UNAVAILABLE');
     expect(toAuthError({ name: 'AuthRetryableFetchError', message: 'Failed to fetch' }, { step: 'request' }).code).toBe('OFFLINE');
   });
 });

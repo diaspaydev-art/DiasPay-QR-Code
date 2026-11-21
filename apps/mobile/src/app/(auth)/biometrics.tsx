@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { setBiometric } from '@/state/auth';
+import { setBiometric, useSession } from '@/state/auth';
+import { setupSteps } from '@/lib/flow';
 import { bioIcon, bioKind, capitalize } from '@/lib/biometry';
 import type { BioKind } from '@/lib/biometry';
 import { Banner, Button, Icon, Screen, TopBar } from '@/ui';
@@ -27,6 +28,7 @@ async function probe(): Promise<{ availability: Availability; kind: BioKind }> {
 }
 
 export default function Biometrics() {
+  const { session } = useSession();
   const { t, errorText } = useI18n();
   const [availability, setAvailability] = useState<Availability>('checking');
   const [kind, setKind] = useState<BioKind>(() => bioKind(Platform.OS, []));
@@ -45,7 +47,7 @@ export default function Biometrics() {
     setBusy(true); setError(null);
     try {
       await setBiometric(enabled);
-      router.replace('/home');
+      router.replace('/ready');
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -74,7 +76,7 @@ export default function Biometrics() {
 
   return (
     <Screen footer={footer} scroll={false}>
-      <TopBar title={t('security')} subtitle={t('stepOf', { n: 2, total: 2 })} onBack={() => router.replace('/profile-setup')} />
+      <TopBar title={t('security')} subtitle={t('stepOf', { n: setupSteps(session).biometrics, total: setupSteps(session).total })} onBack={() => router.replace('/profile-setup')} />
       <View style={st.hero}>
         <Icon name={bioIcon(kind)} size={72} color={palette.green} />
         <Text style={st.heading}>{t('secureTitle')}</Text>

@@ -22,7 +22,7 @@ import { queryClient, useOnline, useRealtime } from '@/state/queries';
 import { OfflineBanner } from '@/ui/states';
 import { API_MODE, MISSING_CONFIG } from '@/state/backend';
 import { bootstrap, useSession } from '@/state/auth';
-import { canSetup, canUseApp } from '@/lib/flow';
+import { canSetup, canSetupProfile, canUseApp } from '@/lib/flow';
 import { apiReleaseReason, apiReleaseViolation, demoReleaseViolation, deviceAuthReleaseViolation } from '@/lib/releaseGuard';
 import { useI18n } from '@/i18n';
 
@@ -110,7 +110,7 @@ function ConfigMissing({ missing }: { missing: readonly string[] }) {
 }
 
 export default function RootLayout() {
-  const { session } = useSession();
+  const { session, phoneRequired } = useSession();
   const [fontsLoaded, fontError] = useFonts([{
     fontFamily: 'Inter',
     fontDefinitions: [
@@ -153,11 +153,21 @@ export default function RootLayout() {
         <Stack.Screen name="(onboarding)/slides" options={{ animation: 'fade' }} />
         <Stack.Screen name="(auth)/login" options={{ animation: 'fade' }} />
         <Stack.Screen name="(auth)/otp" />
+        <Stack.Screen name="(auth)/phone" />
+        <Stack.Screen name="(auth)/email" />
+        <Stack.Screen name="(auth)/email-code" />
+        <Stack.Screen name="(auth)/forgot" />
+        <Stack.Screen name="(auth)/reset" />
         <Stack.Protected guard={canSetup(session)}>
+          <Stack.Screen name="(auth)/add-phone" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="(auth)/phone-code" />
+        </Stack.Protected>
+        <Stack.Protected guard={canSetupProfile(session, phoneRequired)}>
           <Stack.Screen name="(auth)/profile-setup" options={{ gestureEnabled: false }} />
           <Stack.Screen name="(auth)/biometrics" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="(auth)/ready" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack.Protected>
-        <Stack.Protected guard={canUseApp(session)}>
+        <Stack.Protected guard={canUseApp(session, phoneRequired)}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="tx/[id]" />
           <Stack.Screen name="pay/[trancheId]" />
@@ -168,6 +178,13 @@ export default function RootLayout() {
           <Stack.Screen name="profile/security" />
           <Stack.Screen name="profile/edit" />
           <Stack.Screen name="need" />
+          <Stack.Screen name="levels" />
+          <Stack.Screen name="need-locked" />
+          <Stack.Screen name="verify/document" />
+          <Stack.Screen name="verify/selfie" />
+          <Stack.Screen name="verify/recap" />
+          <Stack.Screen name="verify/status" />
+          <Stack.Screen name="verify/business" />
           <Stack.Screen name="need-done/[txId]" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack.Protected>
       </Stack>

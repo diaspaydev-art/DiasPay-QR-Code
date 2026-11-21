@@ -15,6 +15,10 @@
  * - Variables lues dans l’environnement (pnpm test:e2e:supabase les prend dans apps/mobile/.env.local) :
  *   SUPABASE_TEST_URL, SUPABASE_TEST_ANON_KEY (clé publique). Jamais affichées.
  * - Chrome installé, piloté par playwright-core (aucun navigateur téléchargé ; CHROME_PATH pour un autre exécutable).
+ * - Lot B : E2E_STAFF_PASSWORD obligatoire, lu dans l’environnement seulement (comptes de test e-mail, `scripts/db.sh seed-staff` exécuté juste avant pour remettre
+ *   lotb.e2e@diaspay.test sans numéro), connexion par e-mail puis étape du téléphone (+33 6 39 98 00 22, code fixe).
+ *   L’inscription avec code reçu par e-mail n’est pas couverte ici : le service d’e-mail de développement ne livre pas
+ *   les codes (suite de contrat sur le simulateur).
  * - Ne couvre pas : biométrie, caméra (scan), réencodage des photos, stockage sécurisé, notifications : tests sur téléphone.
  */
 import { spawnSync } from 'node:child_process';
@@ -36,7 +40,10 @@ const DIST_EMPTY_INTERNAL = path.join(OUT, 'dist-unconfigured-internal');
 const URL = process.env.SUPABASE_TEST_URL;
 const KEY = process.env.SUPABASE_TEST_ANON_KEY;
 const PHONE = '+33639980011';
+/** Lot B : mot de passe des comptes de test e-mail (seed-staff), fourni par celui qui lance le test ; jamais lu dans un fichier. */
+const STAFF_PASSWORD = process.env.E2E_STAFF_PASSWORD ?? '';
 if (!URL || !KEY) { console.error('SUPABASE_TEST_URL et SUPABASE_TEST_ANON_KEY sont requis (pnpm test:e2e:supabase).'); process.exit(2); }
+if (!STAFF_PASSWORD) { console.error('E2E_STAFF_PASSWORD absent de l’environnement. Depuis la racine : ( set -a; . ./.env.local; set +a; pnpm test:e2e:supabase )'); process.exit(2); }
 
 const { createClient } = createRequire(path.join(ROOT, 'packages/api-client/package.json'))('@supabase/supabase-js');
 
@@ -169,6 +176,11 @@ try {
   await page.goto(main.base, { waitUntil: 'networkidle' });
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
+  // Lot B : choix du mode de connexion (F1-05), puis le numéro.
+  await see('Connectez-vous ou créez votre compte');
+  if (await topmost(page.getByText('Continuer avec Google'))) throw new Error('bouton Google affiché sur le web');
+  if (await topmost(page.getByText('Continuer avec Apple'))) throw new Error('bouton Apple affiché sur le web');
+  await tap('Continuer avec mon numéro');
   await fill('Téléphone', '6 39 98 00 11');
   await tap('Recevoir le code');
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
@@ -283,6 +295,61 @@ try {
   await context.setOffline(false);
   await sleep(1500);
   step('hors connexion : bandeau, dernières données affichées');
+
+  // Lot B (T3, T5) : compte créé par e-mail, sans numéro (seed-staff : lotb.e2e@diaspay.test, remis sans numéro) :
+  // connexion par adresse et mot de passe, puis l’étape du téléphone s’impose avant le profil [C-05].
+  if (STAFF_PASSWORD) {
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.goto(main.base, { waitUntil: 'networkidle' });
+    await sleep(1500);
+    if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
+    await tap('Continuer avec un e-mail');
+    await see('E-mail');
+    await click(page.getByRole('radio', { name: 'Se connecter' }));
+    await fill('Adresse e-mail', 'lotb.e2e@diaspay.test');
+    await fill('Mot de passe', `${STAFF_PASSWORD}-faux`);
+    await click(page.getByRole('button', { name: 'Se connecter' }));
+    await see('Adresse ou mot de passe incorrect.', 15_000);
+    await fill('Mot de passe', STAFF_PASSWORD);
+    await click(page.getByRole('button', { name: 'Se connecter' }));
+    await see('Ajoutez votre numéro de téléphone', 20_000);
+    await see('Étape 1 sur 3', 5_000);
+    step('connexion par e-mail et mot de passe ; message identique pour un mauvais mot de passe ; étape du téléphone imposée');
+    await fill('Téléphone', '6 39 98 00 22');
+    await tap('Recevoir le code');
+    await see('Code de vérification', 15_000);
+    await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
+    await page.keyboard.type('123456'); await sleep(200);
+    await tap('Valider');
+    await see('Votre profil', 20_000);
+    await see('Étape 2 sur 3', 5_000);
+    step('numéro ajouté par code SMS, puis profil (étape 2 sur 3)');
+
+    // Lot B (T6) : profil, biométrie, compte prêt, puis vérification N1 jusqu’à « Identité vérifiée » (KYC simulé du
+    // serveur : kyc_simulated_result = APPROVED sur le projet de développement) [V-02, V-06].
+    await fill('Nom complet', 'Awa Ndongo (test e2e)'); await tap('Choisir un pays'); await tap('France'); await tap('Continuer');
+    if (page.url().includes('biometrics')) await tap('Continuer');
+    await see('Votre compte est prêt', 20_000);
+    await tap('Vérifier mon identité');
+    await see('N1, particulier', 15_000);
+    await tap('Passer au niveau N1');
+    await see('Votre pièce d’identité', 15_000);
+    for (const side of ['Recto', 'Verso']) {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click(page.getByRole('button', { name: new RegExp(`^${side} :`) }))]);
+      await chooser.setFiles(path.join(FIXTURES, 'piece_identite.png'));
+      await see('Photo prise', 15_000);
+    }
+    await tap('Continuer');
+    const [selfie] = await Promise.all([page.waitForEvent('filechooser'), tap('Prendre le selfie')]);
+    await selfie.setFiles(path.join(FIXTURES, 'piece_identite.png'));
+    await tap('Continuer');
+    await see('Vérifiez avant d’envoyer', 15_000);
+    await see('Awa Ndongo (test e2e)', 5_000);
+    await click(page.getByRole('checkbox'));
+    await tap('Envoyer ma demande');
+    await see('Votre identité est vérifiée', 30_000);
+    step('vérification N1 : pièce recto et verso, selfie, consentement ; KYC simulé ; « Identité vérifiée »');
+  }
 
   // Sans configuration : build de production bloqué par la garde de boutique (inchangée) ; build interne déclaré ou
   // développement : écran « Configuration manquante ». Jamais de repli sur le simulateur.

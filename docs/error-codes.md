@@ -199,6 +199,20 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `OTP_EXPIRED` | C | Code expiré (ou erroné, côté Supabase : voir D5) |
 | `OTP_LOCKED` | C | Trop de tentatives (limite de débit Supabase) |
 | `OTP_RESEND_TOO_SOON` | C | Nouvelle demande de code trop tôt |
+| `EMAIL_INVALID` | C | Lot B : adresse e-mail mal formée (vérifiée avant tout envoi) |
+| `PASSWORD_TOO_SHORT` | C | Lot B : mot de passe de moins de 10 caractères (`weak_password` de Supabase ; `password_min_length`) |
+| `PASSWORD_SAME` | C | Lot B : nouveau mot de passe identique à l’ancien (`same_password`) ; le code de réinitialisation est consommé |
+| `INVALID_CREDENTIALS` | C | Lot B : adresse inconnue ou mot de passe erroné, même réponse (critère C-03) |
+| `EMAIL_NOT_CONFIRMED` | C | Lot B : bon mot de passe mais adresse jamais confirmée ; l’application renvoie un code et ouvre sa saisie |
+| `EMAIL_UNAVAILABLE` | C | Lot B : envoi d’e-mail impossible (service de développement de Supabase réservé à l’équipe, ou fournisseur désactivé) |
+| `CONSENT_REQUIRED` | D, S | Lot B (T6) : dossier N1 ou N2 sans le consentement `IDENTITY_VERIFICATION`, ou dans une version non publiée (`consent_texts`, migration 0038) |
+| `DOCUMENT_NOT_RESUBMITTABLE` | S | Lot B (T6) : reprise d’une pièce qui n’est pas à reprendre (`resubmit_enrolment_document`) ; une pièce acceptée est conservée |
+| `PHONE_REQUIRED` | S, C | Lot B (T5) : numéro de téléphone vérifié requis pour agir comme partie (`app_config.require_phone = 'true'`, `_require_phone`, migration 0037) ; consulter reste possible |
+| `PHONE_UNAVAILABLE` | S, C | Lot B (T5) : numéro déjà vérifié sur un autre compte (`phone_exists` de Supabase, ou déclencheur `handle_user_phone_change` pour une autre écriture du même numéro) ; le message ne nomme pas l’autre compte |
+| `SMS_UNAVAILABLE` | C | Lot B : envoi du SMS impossible (`sms_send_failed` : fournisseur en échec ; en développement, numéro absent des numéros de test du projet) |
+| `ACCOUNT_CONFLICT` | C | Lot B : connexion Google ou Apple en conflit (adresse inscrite mais jamais confirmée, identité déjà rattachée à un autre compte : `identity_already_exists`, `email_exists`) ; message explicite |
+| `PROVIDER_UNAVAILABLE` | C | Lot B : fournisseur non activé sur le projet, services Google absents, ou module natif indisponible |
+| `ID_TOKEN_INVALID` | C | Lot B : jeton d’identité refusé par Supabase (audience, nonce d’Apple, expiration) ; détail journalisé |
 
 ## Transport
 

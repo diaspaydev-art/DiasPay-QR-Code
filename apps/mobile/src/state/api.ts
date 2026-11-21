@@ -57,14 +57,15 @@ export const api: AppApi = withInvalidation<AppApi>(mockApi ?? (CONFIGURED ? get
 
 // ——— Utilisateur courant et profil de démonstration ———
 
-export interface CurrentUser { id: string; role: 'PAYER' | 'REQUESTER' | 'PROVIDER'; name?: string }
+/** Lot B (T5) : phone = numéro vérifié de la session ; absent, le simulateur refuse d’agir comme partie (PHONE_REQUIRED). */
+export interface CurrentUser { id: string; role: 'PAYER' | 'REQUESTER' | 'PROVIDER'; name?: string; phone?: string }
 let currentUser: CurrentUser | null = null;
 export const getCurrentUser = () => currentUser;
 export function setCurrentUser(u: CurrentUser | null): void {
   currentUser = u;
-  // Simulateur : le compte de démonstration est déjà enrôlé (N2 : il peut aussi initier en prestataire). Sur Supabase, le
-  // niveau vient du serveur (profiles.enrolment_level, X4 v2).
-  mockApi?.setUser(u && { ...u, enrolmentLevel: 'N2' });
+  // Simulateur : lot B (T6), l’utilisateur part de N0 (parcours de vérification d’identité) ; seule une démonstration
+  // explicite (EXPO_PUBLIC_DEMO=1) donne d’emblée le niveau N2. Sur Supabase, le niveau vient du serveur.
+  mockApi?.setUser(u && { ...u, ...(process.env.EXPO_PUBLIC_DEMO === '1' ? { enrolmentLevel: 'N2' as const } : {}) });
 }
 
 let persona: Persona = 'PAYER';

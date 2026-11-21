@@ -137,6 +137,24 @@ export const ERROR_CODES = {
   OTP_EXPIRED: 'C — code expiré (ou erroné, côté Supabase : voir D5)',
   OTP_LOCKED: 'C — trop de tentatives (limite de débit Supabase)',
   OTP_RESEND_TOO_SOON: 'C — nouvelle demande de code trop tôt',
+  // Lot B (T3) : e-mail et mot de passe ; aucun code ne révèle qu’une adresse a un compte (C-03)
+  EMAIL_INVALID: 'C — adresse e-mail mal formée',
+  PASSWORD_TOO_SHORT: 'C — mot de passe de moins de 10 caractères (weak_password côté Supabase)',
+  PASSWORD_SAME: 'C — nouveau mot de passe identique à l’ancien',
+  INVALID_CREDENTIALS: 'C — adresse inconnue ou mot de passe erroné (même réponse)',
+  EMAIL_NOT_CONFIRMED: 'C — bon mot de passe, adresse jamais confirmée : saisie du code',
+  EMAIL_UNAVAILABLE: 'C — envoi d’e-mail impossible (service de développement ou fournisseur désactivé)',
+  // Lot B (T6) : enrôlement N1
+  CONSENT_REQUIRED: 'D S — consentement au traitement des pièces absent, ou version non publiée (consent_texts)',
+  DOCUMENT_NOT_RESUBMITTABLE: 'S — la pièce n’est pas à reprendre (statut RESUBMIT et dossier RESUBMIT_REQUESTED requis)',
+  // Lot B (T5) : numéro vérifié exigé (require_phone)
+  PHONE_REQUIRED: 'S, C — numéro de téléphone vérifié requis pour agir comme partie (require_phone)',
+  PHONE_UNAVAILABLE: 'S, C — numéro déjà vérifié sur un autre compte (rien n’est révélé de ce compte)',
+  SMS_UNAVAILABLE: 'C — envoi du SMS impossible (fournisseur en échec ; en développement : numéro hors des numéros de test)',
+  // Lot B (T4) : Google et Apple
+  ACCOUNT_CONFLICT: 'C — identité du fournisseur en conflit avec un autre compte (adresse non confirmée, identité déjà rattachée)',
+  PROVIDER_UNAVAILABLE: 'C — fournisseur non configuré sur le projet, ou module natif indisponible',
+  ID_TOKEN_INVALID: 'C — jeton d’identité refusé (audience, nonce, expiration)',
   // Transport
   OFFLINE: 'C — hors connexion : action impossible',
   UNEXPECTED: 'C — erreur sans code (journalisée, message générique)',

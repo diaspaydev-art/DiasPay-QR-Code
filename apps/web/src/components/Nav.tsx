@@ -11,6 +11,7 @@ import { useStaff } from './StaffContext';
 const ITEMS: Array<{ href: string; key: Key; adminOnly?: boolean }> = [
   { href: '/dossiers', key: 'nav.dossiers' },
   { href: '/preuves', key: 'nav.preuves' },
+  { href: '/enrolements', key: 'nav.enrolements' },
   { href: '/litiges', key: 'nav.litiges', adminOnly: true },
   { href: '/journal', key: 'nav.journal' },
 ];

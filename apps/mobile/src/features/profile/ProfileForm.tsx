@@ -7,6 +7,8 @@ import type { PrimaryRole } from '@diaspay/api-client';
 import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { saveProfile, signOut, useSession } from '@/state/auth';
+import { setupSteps } from '@/lib/flow';
+import { useEnrolmentQuery } from '@/state/queries';
 import { COUNTRIES, countryKey, initials } from '@/lib/format';
 import type { CountryCode } from '@/lib/format';
 import { Avatar, Banner, Button, Card, Field, Icon, Radio, Screen, Segmented, TopBar } from '@/ui';
@@ -18,7 +20,7 @@ import { showToast } from '@/ui/Toast';
 export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
   const { t, errorText } = useI18n();
   const { session } = useSession();
-  const [fullName, setFullName] = useState(session?.profile?.fullName ?? '');
+  const [fullName, setFullName] = useState(session?.profile?.fullName ?? session?.suggestedName ?? '');
   const [country, setCountry] = useState<CountryCode | null>((session?.profile?.country as CountryCode | undefined) ?? null);
   const [role, setRole] = useState<PrimaryRole>(session?.profile?.primaryRole ?? 'PAYER');
   const [picker, setPicker] = useState(false);
@@ -26,6 +28,9 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
   const [busy, setBusy] = useState(false);
   const valid = fullName.trim().length >= 2 && !!country;
   const ini = initials(fullName);
+  // Lot B (T8) : nom figé à partir de N1 (guard_profile, PROFILE_PROTECTED) : champ en lecture seule, avec l’explication.
+  const enrolLevel = useEnrolmentQuery().data?.level ?? 'N0';
+  const nameLocked = mode === 'edit' && enrolLevel !== 'N0';
 
   async function submit() {
     if (!valid || !country) return;
@@ -48,14 +53,15 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
       <Screen footer={<Button label={mode === 'setup' ? t('continue') : t('save')} onPress={submit} disabled={!valid || busy} />}>
         {mode === 'setup'
           // Inscription : le retour abandonne l’inscription et revient à la connexion.
-          ? <TopBar title={t('yourProfile')} subtitle={t('stepOf', { n: 1, total: 2 })} onBack={async () => { await signOut(); router.replace('/login'); }} />
+          ? <TopBar title={t('yourProfile')} subtitle={t('stepOf', { n: setupSteps(session).profile, total: setupSteps(session).total })} onBack={async () => { await signOut(); router.replace('/login'); }} />
           : <TopBar title={t('personalInfo')} />}
         {/* Avatar d’initiales (la photo de profil n’est pas dans ce lot). */}
         <View style={st.avatarWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View style={st.avatar}><Text style={st.avatarText}>{ini}</Text></View>
         </View>
         <Field label={t('fullName')} value={fullName} onChangeText={setFullName} placeholder={t('fullNamePlaceholder')}
-          autoComplete="name" textContentType="name" autoCapitalize="words" returnKeyType="next" />
+          autoComplete="name" textContentType="name" autoCapitalize="words" returnKeyType="next" editable={!nameLocked} />
+        {nameLocked ? <Text style={st.help}>{t('nameLockedNote')}</Text> : null}
         <View style={{ gap: 6 }}>
           <Text style={st.label}>{t('countryOfResidence')}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={`${t('countryOfResidence')}, ${country ? t(countryKey(country)) : t('chooseCountry')}`}
@@ -67,6 +73,7 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
           <Text style={st.label}>{t('mainRole')}</Text>
           <Segmented options={roles} value={role} onChange={setRole} accessibilityLabel={t('mainRole')} />
           <Text style={st.help}>{t(`roleHelp_${role}`)}</Text>
+          <Text style={st.help}>{t('usagePreference')}</Text>
         </View>
         {error ? <Banner tone="error" text={error} /> : null}
       </Screen>

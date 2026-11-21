@@ -3,10 +3,11 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Tests de bout en bout du bureau de contrôle, contre le projet Supabase de développement
  * (mock_mode = 'true', require_staff_mfa = 'false', seed.sql et seed-staff.sql exécutés).
- * Lit apps/web/.env.local (URL et clé publique) et .env.local à la racine (E2E_STAFF_PASSWORD).
+ * Lit apps/web/.env.local (URL et clé publique) ; mot de passe des comptes de test : variable d’environnement
+ * E2E_STAFF_PASSWORD seulement (arrêt immédiat si elle manque).
  * Application servie en production (next build puis next start) : CSP et en-têtes réels.
  *
- *   pnpm --filter @diaspay/web build && pnpm --filter @diaspay/web e2e
+ *   pnpm --filter @diaspay/web build && ( set -a; . ./.env.local; set +a; pnpm --filter @diaspay/web e2e )
  */
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 

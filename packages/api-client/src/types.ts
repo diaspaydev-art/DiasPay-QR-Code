@@ -1,7 +1,7 @@
 import type {
   CreatorRole, Currency, TxRole, DisputeOutcome, DisputeStatus, DraftDocument, DraftDocumentInput, FundsState, ModuleCode, Money, NeedDraft, PlanType, ReleaseMode,
   RequestMessageKind, RequestModule, SettlementMode, TrancheStatus, TxStatus,
-  EnrolmentCaseStatus, EnrolmentDocumentInput, EnrolmentLevel, KycResult, FxQuote, PaymentMethod,
+  EnrolmentCaseStatus, EnrolmentDocumentInput, ConsentInput, DocumentSide, EnrolmentDocumentStatus, IdDocumentType, EnrolmentLevel, KycResult, FxQuote, PaymentMethod,
 } from '@diaspay/domain';
 import type { ProviderSummary } from './need';
 
@@ -109,7 +109,11 @@ export type NotificationEvent =
   | { type: 'REQUEST_REJECTED'; txId: string; trancheId: string }
   // Lot X version 2 : paiement exécuté (règlement direct), plan accepté par le payeur.
   | { type: 'REQUEST_PAID'; txId: string; trancheId: string }
-  | { type: 'PLAN_ACCEPTED'; txId: string };
+  | { type: 'PLAN_ACCEPTED'; txId: string }
+  // Lot B (T6) : dossier d’enrôlement (aucune opération : txId vide). Motif pour une pièce à reprendre ou un refus.
+  | { type: 'ENROLMENT_SUBMITTED' | 'ENROLMENT_IN_REVIEW' | 'ENROLMENT_APPROVED'; txId: string; caseId: string; level: EnrolmentLevel }
+  | { type: 'ENROLMENT_RESUBMIT'; txId: string; caseId: string; level: EnrolmentLevel; reason: string; documentKind?: string; side?: DocumentSide }
+  | { type: 'ENROLMENT_REJECTED'; txId: string; caseId: string; level: EnrolmentLevel; reason: string };
 export interface AppNotification { id: string; event: NotificationEvent; at: string; readAt?: string }
 
 /** Motif d’un litige : code stable, libellé traduit par l’application. */
@@ -265,13 +269,32 @@ export interface TransactionApi {
   /** Niveau de l’utilisateur connecté et son dernier dossier. */
   getEnrolment(): Promise<EnrolmentView>;
   /** Dépôt d’un dossier (pièces déjà envoyées dans le bucket « identity », sous <uid>/). N1 et N2 : vérification automatique ; N3 : revue. */
-  submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string> }): Promise<EnrolmentCaseView>;
+  submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string>; consents?: ConsentInput[] }): Promise<EnrolmentCaseView>;
+
+  // Lot B (T6) : pièces d’identité (bucket privé « identity »), reprise d’une pièce désignée.
+  /**
+   * Envoi d’une photo ou d’un PDF de pièce sous <uid>/ : empreinte SHA-256 calculée avant l’envoi. L’application a déjà
+   * réencodé l’image (métadonnées de localisation retirées). Renvoie la référence à passer à submitEnrolment.
+   */
+  uploadIdentityFile(file: { uri: string; mimeType: string; sizeBytes: number; contentHash?: string }, onProgress?: (p: number) => void): Promise<IdentityFile>;
+  /** Remplace la seule pièce à reprendre (statut RESUBMIT) ; les pièces acceptées sont conservées. */
+  resubmitEnrolmentDocument(documentId: string, file: IdentityFile): Promise<EnrolmentView>;
+}
+
+/** Lot B (T6) : pièce d’identité envoyée, prête à être jointe à un dossier. */
+export interface IdentityFile { path: string; contentHash: string; mimeType: string; sizeBytes: number }
+
+/** Lot B (T6) : pièce d’un dossier vue par son titulaire (jamais le chemin de stockage). */
+export interface EnrolmentDocumentView {
+  id: string; kind: string; documentType?: IdDocumentType; side?: DocumentSide; status: EnrolmentDocumentStatus; reason?: string;
 }
 
 /** Lot X version 2 (X4) : dossier d’enrôlement vu par son titulaire. */
 export interface EnrolmentCaseView {
   id: string; requestedLevel: EnrolmentLevel; status: EnrolmentCaseStatus; route: 'KYC' | 'MANUAL';
   kycResult?: KycResult; rejectionReason?: string; submittedAt: string; reviewedAt?: string;
+  /** Lot B : pièces du dossier (titulaire, my_enrolment) ; les pièces remplacées par une reprise n’y figurent pas. */
+  documents?: EnrolmentDocumentView[];
 }
 export interface EnrolmentView { level: EnrolmentLevel; case?: EnrolmentCaseView }
 

@@ -6,15 +6,15 @@ import {
   formatReference, isAutoReleasable, messageError, normalizeReference, paymentOutcome, rejectRequestDecision, requestInfoDecision,
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
-  SimulatedKycAdapter, applyKycResult, checkBeneficiary, isAllowedKind, checkEnrolmentSubmission, checkInitiation, enrolmentRoute, checkLimits, DEV_ENROLMENT_LIMITS,
+  IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, SimulatedKycAdapter, applyKycResult, checkBeneficiary, checkIdentityFile, isAllowedKind, checkEnrolmentSubmission, checkInitiation, enrolmentRoute, checkLimits, DEV_ENROLMENT_LIMITS,
 } from '@diaspay/domain';
 import type {
   Actor, ChainedAuditEntry, CreatorRole, DisputeOutcome, DraftDocument, FundsState, DraftDocumentInput, IncomingWebhook, LedgerState, ModuleCode, NeedDraft,
   RequestModule, RequestMessageKind, TrancheStatus, TxRole,
-  EnrolmentDocumentInput, EnrolmentLevel, KycPort, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod,
+  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod,
 } from '@diaspay/domain';
 import type {
-  AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentView, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
+  AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
   TrancheToken, Transaction, TransactionApi,
 } from './types';
 import { ApiError, MemoryDraftStore, SEED_PROVIDERS, foldText, newId, uriHasher } from './need';
@@ -42,6 +42,8 @@ function hexDigest(input: string, hexLength: number): string {
 }
 export interface MockApiOptions {
   tokenValidityHours?: number;
+  /** Lot B (T5) : réglage require_phone (défaut vrai), comme app_config. */
+  requirePhone?: boolean;
   /** Persistance des brouillons (par défaut en mémoire). */
   drafts?: DraftStore;
   /** Durée simulée de chaque palier de progression d’un envoi (ms). */
@@ -108,7 +110,10 @@ export interface MockUser {
   id: string; role: 'PAYER' | 'REQUESTER' | 'PROVIDER'; name?: string;
   /** Lot X v2 (X4) : niveau d’enrôlement de départ (défaut N0, comme profiles.enrolment_level) ; relevé par submitEnrolment. */
   enrolmentLevel?: EnrolmentLevel;
-  /** Numéro du compte, pour refuser qu’un prestataire initiateur se désigne payeur. */
+  /**
+   * Numéro vérifié du compte : refuse qu’un prestataire initiateur se désigne payeur ; lot B (T5) : absent, l’utilisateur
+   * n’agit pas comme partie (PHONE_REQUIRED, si require_phone).
+   */
   phone?: string;
 }
 
@@ -238,7 +243,9 @@ export class MockApi implements TransactionApi {
   private submitted = new Map<string, NeedDraft>();
   user: MockUser | null = null;
 
+  private requirePhoneSetting: boolean;
   constructor(private readonly clock: () => Date = () => new Date(), seed?: Transaction[], options: MockApiOptions = {}) {
+    this.requirePhoneSetting = options.requirePhone ?? true;
     this.txs = seed ?? seedTransactions(clock());
     this.validityMs = (options.tokenValidityHours ?? TOKEN_VALIDITY_HOURS) * HOUR;
     this.drafts = options.drafts ?? new MemoryDraftStore();
@@ -559,6 +566,7 @@ export class MockApi implements TransactionApi {
    * vérifiés puis appliqués (apply_payment_event). Même clé : même tentative, aucun nouveau paiement.
    */
   async payTranche(trancheId: string, idempotencyKey?: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx } = this.find(trancheId);
     if (this.replayOf(trancheId, idempotencyKey)) return tx;
     this.checkKey(idempotencyKey);   // comme start_payment : clé invalide refusée avant le devis
@@ -594,6 +602,7 @@ export class MockApi implements TransactionApi {
 
   /** Devis (miroir de get_quote) : taux simulés marqués, frais du barème, durée de vie de développement. */
   async getQuote(trancheId: string, debitCurrency?: Currency, method?: PaymentMethod): Promise<PaymentQuote> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.payable(trancheId);
     if (this.payments.attemptsOf(trancheId).some((a) => a.status === 'INITIATED' || a.status === 'PENDING')) {
       throw new DomainError('PAYMENT_IN_PROGRESS', 'Un paiement est déjà en cours pour cette tranche');
@@ -610,6 +619,7 @@ export class MockApi implements TransactionApi {
 
   /** Accepter et payer (miroir de accept_and_pay) : devis valide, plafond du niveau, contribution et tentative INITIATED. */
   async acceptAndPay(trancheId: string, quoteId: string, idempotencyKey?: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     this.checkKey(idempotencyKey);
     const { tx } = this.find(trancheId);
     if (this.replayOf(trancheId, idempotencyKey)) return tx;
@@ -709,6 +719,7 @@ export class MockApi implements TransactionApi {
   }
   /** Miroir de confirm_by_reference(). */
   async confirmByReference(reference: string, deviceTime?: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     // Comme le serveur : l’échec n’est pas enregistré à la confirmation (l’erreur annule la transaction), la limite s’applique.
     const { tx, tr, token } = this.partyReference(reference, false);
     if (this.persona !== 'PROVIDER') throw new DomainError('PROVIDER_ONLY', 'Réservé au prestataire');
@@ -740,6 +751,7 @@ export class MockApi implements TransactionApi {
   }
   /** Payeur, mode PAYER_CONFIRM (CONDITIONAL) : confirme la prestation ; le délai de contestation démarre. */
   async confirmService(trancheId: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.find(trancheId);
     const now = this.clock();
     const ends = confirmServiceRule(this.conditionalState(tx, tr), { roles: this.rolesFor(tx), via: 'PAYER' }, now);
@@ -752,12 +764,14 @@ export class MockApi implements TransactionApi {
   }
   /** Payeur : libération anticipée (CONDITIONAL, après confirmation). */
   async approveRelease(trancheId: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.find(trancheId);
     checkApproveRelease(this.conditionalState(tx, tr), this.rolesFor(tx));
     this.setFunds(tx, tr, 'RELEASED', 'FUNDS_RELEASED');
     return tx;
   }
   async openDispute(trancheId: string, reason: string, description?: string) {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.find(trancheId);
     const text = (description ?? reason).trim();
     if (text.length < 10) throw new DomainError('REASON_TOO_SHORT', 'Décrivez le problème (10 caractères minimum)');
@@ -864,6 +878,7 @@ export class MockApi implements TransactionApi {
    * l’opération est annulée si aucune n’est payée, close sinon.
    */
   async cancelOperation(txId: string, reason?: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const tx = this.txById(txId);
     if (tx.ownerId && tx.ownerId !== user.id) throw new ApiError('TX_NOT_FOUND', 'Transaction introuvable');
@@ -879,6 +894,16 @@ export class MockApi implements TransactionApi {
   // ——— Lot 3 : création d’un besoin ———
 
   private today(): string { return toIsoDate(this.clock()); }
+  /**
+   * Lot B (T5) : comme _require_phone (0037). Un utilisateur connecté sans numéro vérifié n’agit pas comme partie si le
+   * réglage require_phone est actif (option requirePhone, défaut vrai ; setRequirePhone simule le changement de réglage).
+   */
+  private requirePhone(): void {
+    if (this.requirePhoneSetting && this.user && !this.user.phone) {
+      throw new ApiError('PHONE_REQUIRED', 'Un numéro de téléphone vérifié est requis pour cette action');
+    }
+  }
+  setRequirePhone(on: boolean): void { this.requirePhoneSetting = on; }
   private requireUser(): MockUser {
     if (!this.user) throw new ApiError('NOT_AUTHENTICATED', 'Aucun utilisateur connecté');
     return this.user;
@@ -914,6 +939,7 @@ export class MockApi implements TransactionApi {
   async getDraft(id: string): Promise<NeedDraft> { return this.ownDraft(id); }
 
   async saveDraft(draft: NeedDraft): Promise<NeedDraft> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const existing = await this.drafts.get(draft.id);
     if ((existing?.ownerId && existing.ownerId !== user.id) || (draft.ownerId && draft.ownerId !== user.id)) {
@@ -945,6 +971,7 @@ export class MockApi implements TransactionApi {
   }
 
   async attachDocument(draftId: string, file: DraftDocumentInput, onProgress?: (p: number) => void): Promise<DraftDocument> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const mimeType = checkFile(file);
     const current = await this.ownDraft(draftId);
     // X6 (K13) : seul un type de pièce prévu par le module est accepté (la santé : le devis seul).
@@ -978,6 +1005,7 @@ export class MockApi implements TransactionApi {
 
   /** Valide tout le dossier avec les règles du domaine, puis DRAFT → SUBMITTED → IN_REVIEW. */
   async submitNeed(draftId: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const draft = await this.ownDraft(draftId);
     const issues = validateNeed(draft, { today: this.today(), creatorRole: user.role, modules: this.modules });
@@ -1057,28 +1085,114 @@ export class MockApi implements TransactionApi {
   async getEnrolment(): Promise<EnrolmentView> {
     const user = this.requireUser();
     const last = this.enrolments[user.id]?.cases.at(-1);
-    return { level: this.levelOf(user), ...(last ? { case: structuredClone(last) } : {}) };
+    return { level: this.levelOf(user), ...(last ? { case: this.caseView(last) } : {}) };
   }
 
-  async submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string> }): Promise<EnrolmentCaseView> {
+  async submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string>; consents?: ConsentInput[] }): Promise<EnrolmentCaseView> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const entry = (this.enrolments[user.id] ??= { cases: [] });
     checkEnrolmentSubmission({
-      userId: user.id, current: this.levelOf(user), requested: input.level, documents: input.documents,
-      hasOpenCase: entry.cases.some((c) => c.status === 'SUBMITTED' || c.status === 'IN_REVIEW'),
+      userId: user.id, current: this.levelOf(user), requested: input.level, documents: input.documents, consents: input.consents, data: input.data,
+      hasOpenCase: entry.cases.some((c) => c.status === 'SUBMITTED' || c.status === 'IN_REVIEW' || c.status === 'RESUBMIT_REQUESTED'),
     });
-    const c: EnrolmentCaseView = { id: newId('enr'), requestedLevel: input.level, status: 'SUBMITTED', route: enrolmentRoute(input.level), submittedAt: this.clock().toISOString() };
+    const documents: EnrolmentDocumentView[] = input.documents.map((d) => ({
+      id: newId('ed'), kind: d.kind, ...(d.documentType ? { documentType: d.documentType } : {}), ...(d.side ? { side: d.side } : {}), status: 'SUBMITTED',
+    }));
+    const c: EnrolmentCaseView = {
+      id: newId('enr'), requestedLevel: input.level, status: 'SUBMITTED', route: enrolmentRoute(input.level), submittedAt: this.clock().toISOString(), documents,
+    };
     entry.cases.push(c);
-    if (c.route === 'KYC') {
-      const r = await this.kyc.check({ caseId: c.id, userId: user.id, level: input.level as 'N1' | 'N2', documents: input.documents });
-      c.kycResult = r.result;
-      c.status = applyKycResult(c.status, r.result);
-      if (c.status !== 'SUBMITTED') c.reviewedAt = this.clock().toISOString();
-      if (c.status === 'REJECTED') c.rejectionReason = r.reason ?? 'Vérification d’identité refusée';
-      if (c.status === 'APPROVED') entry.level = input.level;
+    this.notifyEnrolment(c);
+    if (c.route === 'KYC') await this.runKyc(user, c, false);
+    this.emit();
+    return this.caseView(c);
+  }
+
+  /** Lot B (T6) : issue du KYC simulé (comme app_config.kyc_simulated_result, mock_mode). */
+  setKycOutcome(outcome: SimulatedKycOutcome): void {
+    if (this.kyc instanceof SimulatedKycAdapter) this.kyc.setResult(outcome);
+  }
+
+  /** Lot B : dossier vu par le titulaire (pièces remplacées masquées). */
+  private caseView(c: EnrolmentCaseView): EnrolmentCaseView {
+    const v = structuredClone(c);
+    if (v.documents) v.documents = v.documents.filter((d) => d.status !== 'SUPERSEDED');
+    return v;
+  }
+
+  /** Alerte à chaque changement de statut d’un dossier (miroir de _notify_enrolment). */
+  private notifyEnrolment(c: EnrolmentCaseView): void {
+    const base = { txId: '', caseId: c.id, level: c.requestedLevel };
+    const at = this.clock().toISOString();
+    if (c.status === 'RESUBMIT_REQUESTED') {
+      const d = c.documents?.find((x) => x.status === 'RESUBMIT');
+      this.pushNotification({ type: 'ENROLMENT_RESUBMIT', ...base, reason: d?.reason ?? '', ...(d ? { documentKind: d.kind } : {}), ...(d?.side ? { side: d.side } : {}) }, at, false);
+    } else if (c.status === 'REJECTED') {
+      this.pushNotification({ type: 'ENROLMENT_REJECTED', ...base, reason: c.rejectionReason ?? '' }, at, false);
+    } else {
+      const type = c.status === 'APPROVED' ? 'ENROLMENT_APPROVED' : c.status === 'IN_REVIEW' ? 'ENROLMENT_IN_REVIEW' : 'ENROLMENT_SUBMITTED';
+      this.pushNotification({ type, ...base }, at, false);
+    }
+  }
+
+  /** Vérification automatique (miroir de _simulate_kyc et _apply_kyc) : acceptée, refusée, en revue, ou une pièce à reprendre. */
+  private async runKyc(user: MockUser, c: EnrolmentCaseView, resubmission: boolean): Promise<void> {
+    const active = (c.documents ?? []).filter((d) => d.status !== 'SUPERSEDED');
+    const r = await this.kyc.check({
+      caseId: c.id, userId: user.id, level: c.requestedLevel as 'N1' | 'N2', resubmission,
+      documents: active.map((d) => ({ kind: d.kind, path: '', ...(d.documentType ? { documentType: d.documentType } : {}), ...(d.side ? { side: d.side } : {}) })),
+    } as never);
+    c.kycResult = r.result;
+    const before = c.status;
+    c.status = applyKycResult(c.status, r.result);
+    const now = this.clock().toISOString();
+    if (c.status === 'APPROVED') {
+      for (const d of active) if (d.status === 'SUBMITTED' || d.status === 'RESUBMIT') d.status = 'ACCEPTED';
+      c.reviewedAt = now;
+      (this.enrolments[user.id] ??= { cases: [] }).level = c.requestedLevel;
+    } else if (c.status === 'REJECTED') {
+      c.reviewedAt = now;
+      c.rejectionReason = r.reason ?? 'Vérification d’identité refusée';
+    } else if (c.status === 'RESUBMIT_REQUESTED') {
+      const target = active[r.documentIndex ?? 0];
+      for (const d of active) if (d.status === 'SUBMITTED') d.status = 'ACCEPTED';
+      if (target) { target.status = 'RESUBMIT'; target.reason = r.reason ?? 'Pièce illisible'; }
+    }
+    if (c.status !== before) this.notifyEnrolment(c);
+  }
+
+  async uploadIdentityFile(file: { uri: string; mimeType: string; sizeBytes: number; contentHash?: string }, onProgress?: (p: number) => void): Promise<IdentityFile> {
+    const user = this.requireUser();
+    if (!IDENTITY_MIME_TYPES.includes(file.mimeType)) throw new ApiError('FILE_TYPE', 'Format attendu : JPEG, PNG ou PDF');
+    if (file.sizeBytes <= 0 || file.sizeBytes > IDENTITY_MAX_BYTES) throw new ApiError('FILE_TOO_LARGE', 'Pièce vide ou de plus de 10 Mo');
+    onProgress?.(0);
+    const contentHash = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType: file.mimeType, sizeBytes: file.sizeBytes } as never))!;
+    await sleep(this.uploadDelayMs);
+    onProgress?.(1);
+    const ext = file.mimeType === 'application/pdf' ? 'pdf' : file.mimeType === 'image/png' ? 'png' : 'jpg';
+    return { path: `${user.id}/${newId('id')}.${ext}`, contentHash, mimeType: file.mimeType, sizeBytes: file.sizeBytes };
+  }
+
+  async resubmitEnrolmentDocument(documentId: string, file: IdentityFile): Promise<EnrolmentView> {
+    this.requirePhone();   // lot B (T5)
+    const user = this.requireUser();
+    const entry = this.enrolments[user.id];
+    const c = entry?.cases.find((x) => x.documents?.some((d) => d.id === documentId));
+    const d = c?.documents?.find((x) => x.id === documentId);
+    if (!c || !d) throw new ApiError('NOT_FOUND', 'Pièce introuvable');
+    if (d.status !== 'RESUBMIT' || c.status !== 'RESUBMIT_REQUESTED') throw new ApiError('DOCUMENT_NOT_RESUBMITTABLE', 'Cette pièce n’est pas à reprendre');
+    checkIdentityFile(user.id, file);
+    d.status = 'SUPERSEDED';
+    c.documents!.push({ id: newId('ed'), kind: d.kind, ...(d.documentType ? { documentType: d.documentType } : {}), ...(d.side ? { side: d.side } : {}), status: 'SUBMITTED' });
+    if (!c.documents!.some((x) => x.status === 'RESUBMIT')) {
+      c.status = 'SUBMITTED';
+      c.kycResult = undefined;
+      this.notifyEnrolment(c);
+      if (c.route === 'KYC') await this.runKyc(user, c, true);
     }
     this.emit();
-    return structuredClone(c);
+    return this.getEnrolment();
   }
 
   /**
@@ -1129,12 +1243,14 @@ export class MockApi implements TransactionApi {
     return true;
   }
   async revokeToken(trancheId: string, reason: string): Promise<void> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.manageToken(trancheId);
     if (messageError(reason) === 'REASON_REQUIRED') throw new DomainError('REASON_REQUIRED', 'Motif de révocation obligatoire');
     if (!this.withdrawToken(tx, tr, reason)) throw new DomainError('NO_TOKEN', 'Aucun jeton actif pour cette tranche');
     this.emit();
   }
   async reissueToken(trancheId: string, reason = 'Réémission du jeton'): Promise<void> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr } = this.manageToken(trancheId);
     if (tr.status === 'DRAFT') throw new DomainError('NO_TOKEN', 'Demande pas encore soumise : aucun jeton');
     // Lot A (T2, 0032) : demande terminée, aucune réémission.
@@ -1169,6 +1285,7 @@ export class MockApi implements TransactionApi {
     this.messages.push({ id: newId('msg'), txId: tx.id, trancheId: tr.id, kind, body: body.trim(), at: this.clock().toISOString(), authorId: this.user?.id ?? '' });
   }
   async markReceived(trancheId: string): Promise<void> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     this.requireUser();
     const { tx, tr } = this.find(trancheId);
     if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
@@ -1179,6 +1296,7 @@ export class MockApi implements TransactionApi {
     this.emit();
   }
   async requestInfo(trancheId: string, message: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr, who } = this.requestTranche(trancheId);
     tr.status = requestInfoDecision(tr.status, who, message);
     this.addMessage(tx, tr, 'INFO_REQUEST', message);
@@ -1188,6 +1306,7 @@ export class MockApi implements TransactionApi {
     return tx;
   }
   async answerInfo(trancheId: string, message: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr, who } = this.requestTranche(trancheId);
     tr.status = answerInfoDecision(tr.status, who, message);
     this.addMessage(tx, tr, 'INFO_ANSWER', message);
@@ -1197,6 +1316,7 @@ export class MockApi implements TransactionApi {
     return tx;
   }
   async rejectRequest(trancheId: string, reason: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr, who } = this.requestTranche(trancheId);
     const to = rejectRequestDecision(tr.status, who, reason);
     this.addMessage(tx, tr, 'NOTE', reason);
@@ -1219,6 +1339,7 @@ export class MockApi implements TransactionApi {
 
   /** Payeur : accepte le principe du plan, une fois (idempotent) ; n’autorise aucun paiement à l’avance (K6). */
   async acceptPlan(txId: string): Promise<Transaction> {
+    this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     this.requireUser();
     const tx = this.txById(txId);
     if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TX_NOT_FOUND', 'Transaction introuvable');

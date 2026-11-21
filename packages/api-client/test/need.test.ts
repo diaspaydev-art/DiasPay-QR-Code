@@ -10,7 +10,7 @@ function make(opts: { failureRate?: number; random?: () => number; modules?: rea
   let now = new Date(T0);
   const store = new MemoryDraftStore();
   const api = new MockApi(() => now, undefined, { drafts: store, uploadFailureRate: opts.failureRate, random: opts.random, modules: opts.modules });
-  api.setUser({ id: 'u-marie', role: 'PAYER' });
+  api.setUser({ id: 'u-marie', role: 'PAYER', phone: '+33600000101' });
   return { api, store, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
 }
 
@@ -50,7 +50,7 @@ describe('brouillons', () => {
     expect((await api.listDrafts()).map((d) => d.id)).toEqual(['need-1']);
     expect((await api.listTransactions()).length).toBe(before);
     expect((await api.listTransactions()).some((t) => t.status === 'DRAFT')).toBe(false);
-    api.setUser({ id: 'u-autre', role: 'PAYER' });
+    api.setUser({ id: 'u-autre', role: 'PAYER', phone: '+33600000102' });
     expect(await api.listDrafts()).toEqual([]);
     expect(await code(api.getDraft('need-1'))).toBe('TX_NOT_FOUND');
     expect(await code(api.saveDraft({ ...emptyDraft('need-1', T0) }))).toBe('TX_NOT_FOUND');
@@ -144,7 +144,7 @@ describe('soumission', () => {
   it('un profil prestataire sans rôle explicite soumet en payeur, comme le serveur', async () => {
     const { api } = make();
     const d = await healthDraft(api);
-    api.setUser({ id: 'u-marie', role: 'PROVIDER' });
+    api.setUser({ id: 'u-marie', role: 'PROVIDER', phone: '+33600000101' });
     expect((await api.submitNeed(d.id)).status).toBe('ACTIVE');
   });
   it('rôle PROVIDER explicite : niveau N2 exigé (ENROLMENT_REQUIRED), jamais soi-même payeur (SELF_PAYER)', async () => {

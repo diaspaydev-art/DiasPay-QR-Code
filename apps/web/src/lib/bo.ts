@@ -238,3 +238,66 @@ export async function auditVerify(txId: string): Promise<AuditCheck> {
 export async function logAuditExport(txId: string, rows: number): Promise<void> {
   await call(sb().rpc('log_audit_export', { p_tx: txId, p_rows: rows }), 'logAuditExport');
 }
+
+// ——— Enrôlements (lot B, T7 : W-03) ———
+
+export interface EnrolmentRow {
+  id: string; level: string; status: string; route: string; applicantName: string | null; applicantLevel: string;
+  legalName: string | null; businessType: string | null; documents: number; documentsRequired: number; documentsAccepted: number;
+  reviewerName: string | null; reviewedByMe: boolean; submittedAt: string;
+}
+export interface EnrolmentDocument { id: string; kind: string; documentType: string | null; side: string | null; status: string; reason: string | null; mimeType: string | null }
+export interface EnrolmentDetail extends EnrolmentRow { data: Record<string, string>; kycResult: string | null; documentList: EnrolmentDocument[] }
+
+const toEnrolmentRow = (r: Record<string, unknown>): EnrolmentRow => ({
+  id: s(r.id), level: s(r.level ?? r.requestedLevel), status: s(r.status), route: s(r.route), applicantName: sn(r.applicantName),
+  applicantLevel: s(r.applicantLevel), legalName: sn(r.legalName ?? (r.data as Record<string, unknown> | undefined)?.legalName),
+  businessType: sn(r.businessType ?? (r.data as Record<string, unknown> | undefined)?.businessType),
+  documents: n(r.documents), documentsRequired: n(r.documentsRequired), documentsAccepted: n(r.documentsAccepted),
+  reviewerName: sn(r.reviewerName), reviewedByMe: !!r.reviewedByMe, submittedAt: s(r.submittedAt),
+});
+
+/** File des dossiers à examiner (revue interne N2, N3, ou KYC « à revoir ») ; jamais les dossiers du validateur. */
+export async function listEnrolments(): Promise<EnrolmentRow[]> {
+  return (await call<Array<Record<string, unknown>>>(sb().rpc('enrolment_queue'), 'listEnrolments')).map(toEnrolmentRow);
+}
+
+export async function enrolmentDetail(caseId: string): Promise<EnrolmentDetail> {
+  const o = await call<Record<string, unknown>>(sb().rpc('enrolment_case_detail', { p_case: caseId }), 'enrolmentDetail');
+  const docs = (Array.isArray(o.documents) ? o.documents : []) as Array<Record<string, unknown>>;
+  return {
+    ...toEnrolmentRow(o), data: (o.data ?? {}) as Record<string, string>, kycResult: sn(o.kycResult),
+    documents: docs.length, documentList: docs.map((d) => ({
+      id: s(d.id), kind: s(d.kind), documentType: sn(d.documentType), side: sn(d.side), status: s(d.status), reason: sn(d.reason), mimeType: sn(d.mimeType),
+    })),
+  };
+}
+
+/** Prise en charge : le validateur devient le relecteur du dossier (claim_enrolment_case). */
+export async function claimEnrolment(caseId: string): Promise<void> {
+  await call(sb().rpc('claim_enrolment_case', { p_case: caseId }), 'claimEnrolment');
+}
+
+/** Décision du relecteur : accorder le niveau ou refuser avec un motif (decide_enrolment, consignée). */
+export async function decideEnrolment(caseId: string, approve: boolean, reason?: string): Promise<void> {
+  await call(sb().rpc('decide_enrolment', { p_case: caseId, p_approve: approve, ...(reason ? { p_reason: reason } : {}) }), 'decideEnrolment');
+}
+
+/** Pièce à reprendre, avec motif ; les autres pièces sont conservées. */
+export async function requestEnrolmentDocument(caseId: string, documentId: string, reason: string): Promise<void> {
+  await call(sb().rpc('request_enrolment_document', { p_case: caseId, p_document: documentId, p_reason: reason }), 'requestEnrolmentDocument');
+}
+
+/**
+ * Ouverture d’une pièce d’identité ou d’activité : consultation journalisée par la base (get_enrolment_document_access),
+ * puis URL signée de 60 secondes sur le bucket privé « identity », téléchargement et URL blob: locale.
+ */
+export async function openEnrolmentDocument(documentId: string): Promise<{ url: string; mimeType: string }> {
+  const info = await call<{ path: string; mimeType?: string }>(sb().rpc('get_enrolment_document_access', { p_document: documentId }), 'openEnrolmentDocument');
+  const signed = await sb().storage.from('identity').createSignedUrl(info.path, 60);
+  if (signed.error || !signed.data) fail(signed.error, 'identitySignedUrl');
+  const res = await fetch(signed.data.signedUrl, { referrerPolicy: 'no-referrer', cache: 'no-store' });
+  if (!res.ok) throw new DomainError('NOT_FOUND', 'Fichier introuvable');
+  const mimeType = info.mimeType ?? res.headers.get('content-type') ?? 'application/octet-stream';
+  return { url: URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: mimeType })), mimeType };
+}
