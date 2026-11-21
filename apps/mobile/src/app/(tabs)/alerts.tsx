@@ -4,7 +4,7 @@ import type { AppNotification } from '@diaspay/api-client';
 import { fontSize, palette, spacing, touchTarget } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import type { Key } from '@/i18n';
-import { api } from '@/state/api';
+import { api, getCurrentUser } from '@/state/api';
 import { useTransactions } from '@/state/queries';
 import { useNotificationsQuery } from '@/state/queries';
 import { EmptyState, QueryGate } from '@/ui/states';
@@ -12,6 +12,7 @@ import { alertKeys, groupByDay, isEnrolmentAlert } from '@/features/alerts/alert
 import type { DisputeResolvedOutcome } from '@/features/alerts/alerts';
 import { IllustrationBellCheck, Screen } from '@/ui';
 import { Text } from '@/ui/text';
+import { openRoute } from '@/features/request/model';
 
 /** E1 — Alertes : groupées par jour, non lues marquées d’un point vert ; état vide conçu. */
 export default function Alerts() {
@@ -31,7 +32,11 @@ export default function Alerts() {
   async function open(n: AppNotification) {
     await api.markNotificationRead(n.id).catch(() => undefined);
     if (isEnrolmentAlert(n)) router.push('/verify/status');
-    else router.push(`/tx/${n.event.txId}`);
+    else {
+      // Lot C (T3) : le payeur arrive dans l’espace de vérification de la demande (DiasPay Link dans l’application).
+      const tx = txs.find((x) => x.id === n.event.txId);
+      router.push(tx ? openRoute(tx, getCurrentUser()?.id, 'trancheId' in n.event ? n.event.trancheId : undefined) : `/tx/${n.event.txId}` as const);
+    }
   }
 
   if (list && list.length === 0) {

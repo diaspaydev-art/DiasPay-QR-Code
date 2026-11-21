@@ -44,6 +44,7 @@ export const qk = {
   dispute: (uid: string | undefined, trancheId: string) => [...qk.root(uid), 'dispute', trancheId] as const,
   modules: (uid: string | undefined) => [...qk.root(uid), 'modules'] as const,
   enrolment: (uid: string | undefined) => [...qk.root(uid), 'enrolment'] as const,
+  requestView: (uid: string | undefined, trancheId: string) => [...qk.root(uid), 'requestView', trancheId] as const,
 };
 
 /** Invalide toutes les données (après une écriture, un événement temps réel, un retour au premier plan). */
@@ -134,6 +135,11 @@ export function useTokenQuery(trancheId: string | undefined) {
 export function useReceiptQuery(trancheId: string | undefined) {
   const uid = useUid();
   return useQuery({ queryKey: qk.receipt(uid, trancheId ?? ''), queryFn: () => api.getReceipt(trancheId!), enabled: !!uid && !!trancheId });
+}
+/** Lot C (T2) : espace de vérification d’une demande (payeur seulement), rafraîchi par le temps réel comme le reste. */
+export function useRequestViewQuery(trancheId: string | undefined) {
+  const uid = useUid();
+  return useQuery({ queryKey: qk.requestView(uid, trancheId ?? ''), queryFn: () => api.getRequestView(trancheId!), enabled: !!uid && !!trancheId });
 }
 export function useDisputeQuery(trancheId: string | undefined) {
   const uid = useUid();

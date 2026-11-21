@@ -19,6 +19,7 @@ import { trackingKey, trackingOf } from '@/features/tx/tracking';
 import type { Key } from '@/i18n/messages';
 import { Card, Icon, Screen, StatusLabel, Title, txStatusKind } from '@/ui';
 import { Dialog } from '@/ui/Dialog';
+import { openRoute } from '@/features/request/model';
 
 const FILTERS: readonly TxFilter[] = ['ALL', 'TO_PAY', 'SENT', 'ACTIVE', 'REVIEW', 'CLOSED'];
 
@@ -100,7 +101,7 @@ export default function Transactions() {
           const trackingText = tracking ? [t(trackingKey(tracking) as Key), tracking.overdue ? t('overdue') : ''].filter(Boolean).join(' · ') : '';
           const line = [placeText, trackingText].filter(Boolean).join(' · ');
           return (
-            <Card key={tx.id} style={[st.row, focused ? st.focus : null]} onPress={() => router.push(`/tx/${tx.id}`)}
+            <Card key={tx.id} style={[st.row, focused ? st.focus : null]} onPress={() => router.push(openRoute(tx, uid))}
               accessibilityLabel={`${verticalLabel(tx.vertical, locale)}, ${tx.providerName}, ${money(tx.amount)}, ${line ? `${line}, ` : ''}${statusText}`}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={st.rowTitle}>{verticalLabel(tx.vertical, locale)} · {tx.providerName}</Text>

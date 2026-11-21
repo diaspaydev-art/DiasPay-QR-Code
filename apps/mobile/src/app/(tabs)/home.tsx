@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { currentTrancheIndex, isToPay, lockedFunds, nextPayment, trancheCount } from '@diaspay/api-client';
 import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { txStatusKey, useI18n, verticalLabel } from '@/i18n';
-import { usePersona } from '@/state/api';
+import { getCurrentUser, usePersona } from '@/state/api';
 import { useEnrolmentQuery, useTransactionsQuery } from '@/state/queries';
 import { Pressable } from 'react-native';
 import { EmptyState, QueryGate } from '@/ui/states';
@@ -12,6 +12,7 @@ import { useSession } from '@/state/auth';
 import { countryKey, initials } from '@/lib/format';
 import { startNewNeed } from '@/state/needWizard';
 import { Avatar, Button, Card, H2, Icon, Screen, StatusLabel, txStatusKind } from '@/ui';
+import { openRoute } from '@/features/request/model';
 
 export default function Home() {
   const { t, locale, money, shortDate: date } = useI18n();
@@ -75,7 +76,7 @@ export default function Home() {
               <Text style={st.rowTitle}>{verticalLabel(next.tx.vertical, locale)} · {next.tx.providerName}</Text>
               <Text style={st.rowSub}>{t('trancheOf', { n: next.tranche.seq, total: next.tx.tranches.length })} · {money({ amountMinor: next.tranche.amountMinor, currency: next.tx.amount.currency })}</Text>
             </Card>
-            <Button label={t('payTranche')} onPress={() => router.push(`/pay/${next.tranche.id}`)} />
+            <Button label={t('payTranche')} onPress={() => router.push(`/request/${next.tranche.id}`)} />
           </View>
         </>
       ) : null}
@@ -96,7 +97,7 @@ export default function Home() {
           const curAmount = cur ? money({ amountMinor: cur.amountMinor, currency: tx.amount.currency }) : money(tx.amount);
           const sub = tx.tranches.length > 1 ? `${t('trancheOf', { n: i, total: tx.tranches.length })} · ${curAmount}` : `${cur?.label ?? ''} · ${curAmount}`;
           return (
-            <Card key={tx.id} style={st.row} onPress={() => router.push(`/tx/${tx.id}`)}
+            <Card key={tx.id} style={st.row} onPress={() => router.push(openRoute(tx, getCurrentUser()?.id))}
               accessibilityLabel={`${verticalLabel(tx.vertical, locale)}, ${tx.providerName}, ${sub}, ${t(txStatusKey(tx.status))}`}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={st.rowTitle}>{verticalLabel(tx.vertical, locale)} · {tx.providerName}</Text>

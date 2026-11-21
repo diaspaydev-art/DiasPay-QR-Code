@@ -126,7 +126,7 @@ function TrancheItem({ tx, tr, last }: { tx: Transaction; tr: Tranche; last: boo
         <Text style={st.itemInfo}>{info}</Text>
         {canPay || canDispute ? (
           <View style={st.actions}>
-            {canPay ? <Button small tone="accent" label={t('pay')} onPress={() => router.push(`/pay/${tr.id}`)} /> : null}
+            {canPay ? <Button small tone="accent" label={t('reqExamine')} onPress={() => router.push(`/request/${tr.id}`)} /> : null}
             {canDispute ? <Button small tone="danger" label={t('openDispute')} onPress={() => router.push(`/dispute/${tr.id}`)} /> : null}
           </View>
         ) : null}

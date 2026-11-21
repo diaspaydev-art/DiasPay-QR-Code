@@ -230,15 +230,29 @@ try {
   if (hashes.length !== 1 || !/^[0-9a-f]{64}$/.test(hashes[0] ?? '')) throw new Error(`empreinte de la pièce absente : ${JSON.stringify(hashes)}`);
   step('pièce enregistrée avec son empreinte SHA-256 (serveur)');
 
-  // Liste et détail : place dans l’opération et libellé de suivi.
+  // Liste : place dans l’opération.
   await see('À payer par vous', 20_000, false);
-  await click(page.locator('[aria-label^="Santé, Clinique Sainte-Élise"]'));
-  await see(purpose);
-  await see('Reçue par le payeur', 20_000, false);   // mark_received à l’ouverture par le payeur
-  step('liste (« À payer par vous ») et détail (« Reçue par le payeur »)');
+  step('liste (« À payer par vous »)');
+
+  // Lot C (T3) : depuis l’alerte, espace de vérification (DiasPay Link dans l’application), pièce consultée [P-01, P-02].
+  await tap('Alertes');
+  await tap('Paiement prêt', false);
+  await see('Demande de paiement', 20_000);
+  await see(purpose, 20_000, false);
+  await see('Reçue par le payeur', 20_000, false);   // mark_received à la première ouverture par le payeur
+  await see('Non consultée, touchez pour l’ouvrir', 10_000);
+  step('alerte → espace de vérification : montant, objet, « Reçue par le payeur », pièce non consultée');
+  await tap('Devis ou facture proforma');
+  await see('Votre consultation est enregistrée dans l’historique de la demande.', 20_000);
+  await see('Ouvrir le PDF', 20_000);
+  await click(page.locator('[aria-label="Retour"]'));
+  await see('En cours de vérification', 20_000, false);
+  await see('Consultée le', 20_000, false);
+  await see('Pièce consultée par vous : Devis ou facture proforma', 20_000);
+  step('pièce ouverte (journalisée) : « Consultée », « En cours de vérification », historique');
 
   // Paiement, puis « Payée » par le simulateur du partenaire côté serveur (aucune démonstration).
-  await tap('Payer');
+  await tap('Accepter et payer');
   await tap('Payer avec Face ID');
   await see('Paiement en cours', 20_000, false);
   step('paiement lancé : « Paiement en cours »');
