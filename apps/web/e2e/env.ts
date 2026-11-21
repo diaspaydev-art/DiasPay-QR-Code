@@ -11,11 +11,25 @@ function load(file: string): Record<string, string> {
     .map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && l.includes('='))
     .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 }
-const vars = { ...load(join(here, '..', '..', '..', '.env.local')), ...load(join(here, '..', '.env.local')), ...process.env } as Record<string, string | undefined>;
+const files = { ...load(join(here, '..', '..', '..', '.env.local')), ...load(join(here, '..', '.env.local')) };
+const vars = { ...files, ...process.env } as Record<string, string | undefined>;
 
 export const SUPABASE_URL = vars.NEXT_PUBLIC_SUPABASE_URL ?? '';
 export const SUPABASE_KEY = vars.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-export const STAFF_PASSWORD = vars.E2E_STAFF_PASSWORD ?? '';
+
+/**
+ * Mot de passe des comptes de test : un seul endroit pour toutes les suites, la variable d’environnement
+ * E2E_STAFF_PASSWORD (jamais lue dans un fichier ici). Arrêt immédiat si elle manque.
+ */
+const password = process.env.E2E_STAFF_PASSWORD ?? '';
+if (!password) {
+  throw new Error('E2E_STAFF_PASSWORD absent de l’environnement. Depuis la racine : '
+    + '( set -a; . ./.env.local; set +a; pnpm --filter @diaspay/web e2e )');
+}
+if (files.E2E_STAFF_PASSWORD !== undefined && files.E2E_STAFF_PASSWORD !== password) {
+  console.warn('Attention : un fichier .env.local définit une autre valeur de E2E_STAFF_PASSWORD ; elle est ignorée.');
+}
+export const STAFF_PASSWORD = password;
 
 /** Comptes du personnel de test (supabase/seed-staff.sql). */
 export const STAFF = {

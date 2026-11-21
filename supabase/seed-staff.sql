@@ -1,7 +1,12 @@
 -- Comptes du personnel de TEST (bureau de contrôle) : adresse e-mail et mot de passe, rôle de plateforme.
 -- JAMAIS en production : le script s’arrête si app_config.mock_mode n’est pas 'true'. Idempotent.
--- Mot de passe : variable psql « staff_password », lue dans .env.local (E2E_STAFF_PASSWORD) par
+-- Mot de passe : variable psql « staff_password », lue dans .env.local à la racine (E2E_STAFF_PASSWORD) par
 --   scripts/db.sh seed-staff
+-- Les comptes sont écrits directement dans auth.users (SQL, hachage bcrypt comme Supabase Auth), pas par l’API
+-- d’administration : la longueur minimale du projet (minimum_password_length, 10 depuis le lot B) n’est donc pas
+-- appliquée par Supabase ici ; le script l’impose lui-même (12 au moins, et jamais moins que password_min_length).
+-- Après l’écriture, chaque compte est relu : adresse confirmée, mot de passe vérifiable, identité e-mail, aucun
+-- bannissement ; sinon le script échoue (rien n’est validé). scripts/db.sh essaie ensuite une vraie connexion.
 -- En production, les comptes du personnel sont nominatifs, créés dans le tableau de bord Supabase
 -- (Authentication > Users > Add user), puis reçoivent leur rôle par SQL : voir docs/backoffice.md.
 -- Le résultat de set_config n’est jamais affiché (il contiendrait le mot de passe) : seulement « ok ».
@@ -13,8 +18,8 @@ begin
   if coalesce((select value from app_config where key = 'mock_mode'), 'false') <> 'true' then
     raise exception 'seed-staff.sql refusé : app_config.mock_mode n’est pas ''true'' (projet de production ?)';
   end if;
-  if length(current_setting('seed.staff_password')) < 12 then
-    raise exception 'E2E_STAFF_PASSWORD : 12 caractères minimum';
+  if length(current_setting('seed.staff_password')) < greatest(12, coalesce((select value::int from app_config where key = 'password_min_length'), 0)) then
+    raise exception 'E2E_STAFF_PASSWORD trop court : 12 caractères minimum (et au moins app_config.password_min_length) ; mot de passe non posé';
   end if;
 end $$;
 
@@ -77,6 +82,29 @@ select gen_random_uuid(), s.id, s.id::text, 'phone', jsonb_build_object('sub', s
        null, now(), now()
 from staff_seed s
 where s.email like 'lotb.%' and s.phone is not null and not exists (select 1 from auth.identities i where i.user_id = s.id and i.provider = 'phone');
+
+-- Relecture : tout compte inutilisable fait échouer le script (la transaction est annulée).
+do $$
+declare bad text;
+begin
+  select string_agg(s.email || ' (' || concat_ws(', ',
+           case when u.id is null then 'absent' end,
+           case when u.email_confirmed_at is null then 'adresse non confirmée' end,
+           case when u.encrypted_password is distinct from extensions.crypt(current_setting('seed.staff_password'), u.encrypted_password)
+                then 'mot de passe non posé' end,
+           case when u.banned_until > now() then 'banni' end,
+           case when u.deleted_at is not null then 'supprimé' end,
+           case when not exists (select 1 from auth.identities i where i.user_id = s.id and i.provider = 'email') then 'identité e-mail absente' end
+         ) || ')', '; ')
+    into bad
+    from staff_seed s left join auth.users u on u.id = s.id
+   where u.id is null or u.email_confirmed_at is null or u.banned_until > now() or u.deleted_at is not null
+      or u.encrypted_password is distinct from extensions.crypt(current_setting('seed.staff_password'), u.encrypted_password)
+      or not exists (select 1 from auth.identities i where i.user_id = s.id and i.provider = 'email');
+  if bad is not null then
+    raise exception 'seed-staff : comptes inutilisables, rien n’est enregistré : %', bad;
+  end if;
+end $$;
 
 commit;
 select set_config('seed.staff_password', '', false) is not null as ok;

@@ -15,7 +15,7 @@
  * - Variables lues dans l’environnement (pnpm test:e2e:supabase les prend dans apps/mobile/.env.local) :
  *   SUPABASE_TEST_URL, SUPABASE_TEST_ANON_KEY (clé publique). Jamais affichées.
  * - Chrome installé, piloté par playwright-core (aucun navigateur téléchargé ; CHROME_PATH pour un autre exécutable).
- * - Lot B : avec E2E_STAFF_PASSWORD (comptes de test e-mail, `scripts/db.sh seed-staff` exécuté juste avant pour remettre
+ * - Lot B : E2E_STAFF_PASSWORD obligatoire, lu dans l’environnement seulement (comptes de test e-mail, `scripts/db.sh seed-staff` exécuté juste avant pour remettre
  *   lotb.e2e@diaspay.test sans numéro), connexion par e-mail puis étape du téléphone (+33 6 39 98 00 22, code fixe).
  *   L’inscription avec code reçu par e-mail n’est pas couverte ici : le service d’e-mail de développement ne livre pas
  *   les codes (suite de contrat sur le simulateur).
@@ -43,6 +43,7 @@ const PHONE = '+33639980011';
 /** Lot B : mot de passe des comptes de test e-mail (seed-staff), fourni par celui qui lance le test ; jamais lu dans un fichier. */
 const STAFF_PASSWORD = process.env.E2E_STAFF_PASSWORD ?? '';
 if (!URL || !KEY) { console.error('SUPABASE_TEST_URL et SUPABASE_TEST_ANON_KEY sont requis (pnpm test:e2e:supabase).'); process.exit(2); }
+if (!STAFF_PASSWORD) { console.error('E2E_STAFF_PASSWORD absent de l’environnement. Depuis la racine : ( set -a; . ./.env.local; set +a; pnpm test:e2e:supabase )'); process.exit(2); }
 
 const { createClient } = createRequire(path.join(ROOT, 'packages/api-client/package.json'))('@supabase/supabase-js');
 
@@ -348,8 +349,6 @@ try {
     await tap('Envoyer ma demande');
     await see('Votre identité est vérifiée', 30_000);
     step('vérification N1 : pièce recto et verso, selfie, consentement ; KYC simulé ; « Identité vérifiée »');
-  } else {
-    console.log('  (étape e-mail ignorée : E2E_STAFF_PASSWORD non fourni)');
   }
 
   // Sans configuration : build de production bloqué par la garde de boutique (inchangée) ; build interne déclaré ou

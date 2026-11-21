@@ -231,11 +231,17 @@ dépose une demande N2 pour essayer le bureau de contrôle.
 
 | Commande | Ce qu’elle vérifie | Variables |
 |---|---|---|
-| `scripts/db.sh seed-staff` (avant les suites ci-dessous) | comptes du personnel et du lot B remis à zéro | `SUPABASE_DB_PASSWORD`, `E2E_STAFF_PASSWORD` |
+| `scripts/db.sh seed-staff` (avant les suites ci-dessous) | comptes du personnel et du lot B remis à zéro, relus (adresse confirmée, mot de passe posé), puis connexion d’essai par Supabase Auth ; échec explicite sinon | `SUPABASE_DB_PASSWORD`, `E2E_STAFF_PASSWORD` |
 | `( set -a; . ./.env.local; set +a; pnpm test:supabase )` | suite de contrat contre le projet hébergé (67 tests) | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `E2E_STAFF_PASSWORD` |
 | `( set -a; . ./.env.local; set +a; pnpm test:e2e:supabase )` | bout en bout mobile (export web, 19 étapes) | les mêmes |
-| `pnpm --filter web build && pnpm --filter web e2e` | bureau de contrôle (Playwright) | `E2E_STAFF_PASSWORD` et les variables Supabase du site (lus dans `.env.local` par `apps/web/e2e/env.ts`) |
+| `pnpm --filter @diaspay/web build && ( set -a; . ./.env.local; set +a; pnpm --filter @diaspay/web e2e )` | bureau de contrôle (Playwright) | `E2E_STAFF_PASSWORD` (environnement) ; URL et clé publique dans `apps/web/.env.local` |
 | `( set -a; . ./.env.local; set +a; supabase config push )` | application des réglages `[auth]` (points 55, 60 et 61 de la liste de contrôle) | `SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN`, `SUPABASE_AUTH_SMTP_*`, `SUPABASE_AUTH_EXTERNAL_*` |
+
+**Mot de passe de test : un seul endroit**, `E2E_STAFF_PASSWORD` dans `.env.local` à la racine, transmis aux suites par
+l’environnement. `scripts/test-env.sh` (contrat, bout en bout mobile) et `apps/web/e2e/env.ts` (Playwright) ignorent une
+valeur posée dans `apps/mobile/.env.local` ou `apps/web/.env.local` (avertissement, valeur jamais affichée) et s’arrêtent
+tout de suite si la variable manque. `seed-staff` écrit les comptes en SQL (pas par l’API d’administration) : il impose
+lui-même 12 caractères au moins (et jamais moins que `password_min_length`).
 
 Les tests SQL (`scripts/db.sh test`) et les tests sans réseau (`pnpm -r test`, `lotb.config.test.ts`) ne demandent
 aucune intervention.
