@@ -2,7 +2,7 @@ import {
   DEFAULT_MODULES, DomainError, PaymentEngine, RELEASE_RULES, SimulatedPaymentAdapter, answerInfoDecision, findModule, maxFilesFor, platformReviewDecision,
   requiredValidationsFor, sortModules, appendEntry, checkApproveRelease, checkContentHash, checkFile, checkFileCount, confirmService as confirmServiceRule,
   disputeOpening, effectiveCreatorRole, emptyDraft,
-  otherDossiersWithHash,
+  otherDossiersWithHash, isTimelineEvent,
   formatReference, isAutoReleasable, messageError, normalizeReference, paymentOutcome, rejectRequestDecision, requestInfoDecision,
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
@@ -11,11 +11,11 @@ import {
 import type {
   Actor, ChainedAuditEntry, CreatorRole, DisputeOutcome, DraftDocument, FundsState, DraftDocumentInput, IncomingWebhook, LedgerState, ModuleCode, NeedDraft,
   RequestModule, RequestMessageKind, TrancheStatus, TxRole,
-  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod,
+  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor,
 } from '@diaspay/domain';
 import type {
   AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
-  TrancheToken, Transaction, TransactionApi,
+  TrancheToken, Transaction, TransactionApi, RequestView, TimelineEntry,
 } from './types';
 import { ApiError, MemoryDraftStore, SEED_PROVIDERS, foldText, newId, uriHasher } from './need';
 import type { DraftStore, FileHasher, ProviderSummary, StateStore } from './need';
@@ -217,6 +217,10 @@ export class MockApi implements TransactionApi {
   private viewed: Record<string, string> = {};
   /** Lot A (T6) : première consultation d’une pièce de l’opération par son payeur (miroir de 0034, non persisté). */
   private payerDocViews: Record<string, string> = {};
+  /** Lot C (T2) : première ouverture de chaque pièce par un utilisateur (clé : utilisateur et pièce), miroir de DOCUMENT_VIEWED. */
+  private docViews: Record<string, string> = {};
+  /** Lot C (T2) : nom et niveau de l’initiateur au moment de la soumission (miroir du profil lu par payer_request_view). */
+  private requesters: Record<string, { name?: string; level: EnrolmentLevel }> = {};
   private failures = new Map<string, number[]>();
   private readonly eqrImage: boolean;
   private readonly hashFile: FileHasher;
@@ -792,8 +796,84 @@ export class MockApi implements TransactionApi {
     this.emit();
     return tx;
   }
-  async timeline(txId: string): Promise<AuditEntry[]> {
+  /** Simulateur seulement (tests) : journal chaîné complet, comme la lecture de audit_log réservée au personnel. */
+  journal(txId: string): AuditEntry[] {
     return (this.chains[txId] ?? []).map((e) => ({ at: e.at, event: e.event, trancheId: e.trancheId, detail: e.detail, actor: e.actor, hash: e.hash }));
+  }
+  /** Lot C (T2) : rôle d’un acteur du journal vu par l’utilisateur courant (miroir de _timeline_actor). */
+  private timelineActor(tx: Transaction, actor: string | undefined): TimelineActor {
+    const a = (actor ?? 'system').toLowerCase();
+    if (a === 'system') return 'SYSTEM';
+    if (a === 'staff' || a === 'validator' || a === 'admin') return 'STAFF';
+    const first = (a === 'creator' ? (this.creators[tx.id] ?? 'PAYER') : a.split('+')[0]!).toUpperCase();
+    const role: TimelineActor = first === 'PAYER' || first === 'PROVIDER' ? first : first === 'REQUESTER' || first === 'INITIATOR' ? 'REQUESTER' : 'SYSTEM';
+    return role !== 'SYSTEM' && (this.rolesFor(tx) as string[]).includes(role) ? 'YOU' : role;
+  }
+  private partyTimeline(tx: Transaction): TimelineEntry[] {
+    return (this.chains[tx.id] ?? []).filter((e) => isTimelineEvent(e.event)).map((e) => ({
+      at: e.at, event: e.event as TimelineEntry['event'], actor: this.timelineActor(tx, e.actor),
+      ...(e.trancheId ? { trancheId: e.trancheId, seq: tx.tranches.find((r) => r.id === e.trancheId)?.seq } : {}),
+      ...(e.event === 'DOCUMENT_VIEWED' && e.detail ? { documentKind: e.detail } : {}),
+    }));
+  }
+  /** Lot C (T2) : chronologie lisible par une partie (miroir de request_timeline) ; étranger : TX_NOT_FOUND. */
+  async timeline(txId: string): Promise<TimelineEntry[]> {
+    this.requireUser();
+    const tx = this.txById(txId);
+    if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TX_NOT_FOUND', 'Transaction introuvable');
+    return this.partyTimeline(tx);
+  }
+  /** Lot C (T2) : espace de vérification du payeur (miroir de payer_request_view). */
+  async getRequestView(trancheId: string): Promise<RequestView> {
+    const user = this.requireUser();
+    const { tx, tr } = this.find(trancheId);
+    if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    if (!this.rolesFor(tx).includes('PAYER')) throw new DomainError('PAYER_ONLY', 'Réservé au payeur');
+    const view = this.withPlace(tx);
+    const vtr = view.tranches.find((r) => r.id === tr.id)!;
+    const creator = this.creators[tx.id];
+    const req = this.requesters[tx.id];
+    const active = this.tokens.get(tr.id);
+    const token = active ?? [...this.revoked].reverse().find((k) => k.trancheId === tr.id);
+    const now = this.clock().toISOString();
+    const docs = this.submittedDocuments().filter((x) => x.tx.id === tx.id);
+    const all = this.submittedDocuments().map((x) => ({ txId: x.tx.id, contentHash: x.doc.contentHash, txStatus: x.tx.status }));
+    return {
+      trancheId: tr.id, txId: tx.id, seq: tr.seq, label: tr.label, trancheCount: tx.tranches.length, status: tr.status, txStatus: tx.status,
+      settlementMode: tx.settlementMode, vertical: tx.vertical, purpose: tx.purpose, amountMinor: tr.amountMinor, currency: tx.amount.currency,
+      totalAmountMinor: tx.amount.amountMinor, refundedMinor: tr.refundedMinor,
+      ...(tx.beneficiaryName ? { beneficiaryName: tx.beneficiaryName } : {}), ...(tx.beneficiaryReference ? { beneficiaryReference: tx.beneficiaryReference } : {}),
+      ...(tr.dueDate ? { dueDate: tr.dueDate } : {}), ...(tr.expiresAt ? { expiresAt: tr.expiresAt } : {}), onHold: tr.onHold,
+      ...(vtr.firstViewedAt ? { firstViewedAt: vtr.firstViewedAt } : {}),
+      ...(view.payerDocumentsViewedAt ? { payerDocumentsViewedAt: view.payerDocumentsViewedAt } : {}),
+      disputeOpen: !!vtr.disputeOpen,
+      requester: {
+        role: this.isCreatorOf(tx) ? 'YOU' : creator === 'PROVIDER' ? 'PROVIDER' : 'REQUESTER',
+        ...(req?.name ? { name: req.name } : {}), ...(req ? { level: req.level } : {}),
+      },
+      // Le simulateur n’a pas d’annuaire de comptes : établissement « vérifié » s’il est connu de l’annuaire, sans niveau.
+      provider: { name: tx.providerName, verified: this.providers.some((p) => p.verified && p.name === tx.providerName) },
+      ...(token ? { token: {
+        reference: token.reference,
+        state: !active || this.tokenSpent(tx, tr) ? 'REVOKED'
+          : token.expiresAt && token.expiresAt <= now ? 'EXPIRED' : token.usedAt ? 'USED' : 'ACTIVE',
+        ...(token.expiresAt ? { expiresAt: token.expiresAt } : {}),
+      } } : {}),
+      documents: docs.map(({ doc }) => ({
+        id: doc.id, kind: doc.kind, name: doc.name, mimeType: doc.mimeType, uploadedAt: doc.uploadedAt ?? tx.submittedAt ?? tx.createdAt,
+        uploadedBy: this.timelineActor(tx, 'creator'),
+        ...(this.docViews[`${user.id}:${doc.id}`] ? { viewedAt: this.docViews[`${user.id}:${doc.id}`] } : {}),
+        reuseCount: doc.contentHash ? otherDossiersWithHash(doc.contentHash, all, tx.id).length : 0,
+      })),
+      plan: {
+        ...(tx.planType ? { type: tx.planType } : {}), ...(tx.acceptedAt ? { acceptedAt: tx.acceptedAt } : {}),
+        tranches: tx.tranches.map((r) => ({
+          id: r.id, seq: r.seq, label: r.label, amountMinor: r.amountMinor, status: r.status, onHold: r.onHold,
+          ...(r.dueDate ? { dueDate: r.dueDate } : {}), ...(r.paidAt ? { paidAt: r.paidAt } : {}),
+        })),
+      },
+      timeline: this.partyTimeline(tx),
+    };
   }
 
   // ——— Lot 3 bis : alertes, litiges, reçus, abandon ———
@@ -1055,6 +1135,7 @@ export class MockApi implements TransactionApi {
     this.submitted.set(tx.id, { ...draft, correctionOf: undefined, rejectionReason: undefined });
     await this.drafts.remove(draft.id);
     this.creators[tx.id] = creatorRole;
+    this.requesters[tx.id] = { ...(user.name?.trim() ? { name: user.name.trim() } : {}), level: this.levelOf(user) };
     this.record(tx.id, previous ? 'NEED_RESUBMITTED' : 'NEED_SUBMITTED');
     // Lot X (X6) : le module décide de la revue (miroir de _platform_review). Sans revue : validation automatique.
     const decision = platformReviewDecision(module, {
@@ -1382,6 +1463,7 @@ export class MockApi implements TransactionApi {
     const hit = this.submittedDocuments().find((x) => x.doc.id === documentId);
     if (!hit || !(this.isParty(hit.tx) || this.isCreatorOf(hit.tx))) throw new DomainError('NOT_FOUND', 'Pièce introuvable');
     this.record(hit.tx.id, 'DOCUMENT_VIEWED', undefined, hit.doc.kind, (this.rolesFor(hit.tx)[0] ?? 'creator').toLowerCase());
+    this.docViews[`${user.id}:${hit.doc.id}`] ??= this.clock().toISOString();
     if (this.rolesFor(hit.tx).includes('PAYER')) this.payerDocViews[hit.tx.id] ??= this.clock().toISOString();
     this.emit();
     return access(hit.doc);

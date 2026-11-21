@@ -219,9 +219,12 @@ export function contractSuite(h: Harness): void {
       const first = await api.getToken(tr.id);
       expect(first.reference).toMatch(/^[0-9a-f]{18}$/);
       expect(first.expiresAt).toBeUndefined();            // le jeton suit la demande : aucune durée fixée pour la santé
-      expect((await api.timeline(tx.id)).map((e) => e.event)).toContain('TOKEN_ISSUED');
       // Le payeur est ici l’initiateur : il réémet (nouvelle référence) puis révoque.
       await api.reissueToken(tr.id, 'Nouveau QR');
+      // Lot C (T2) : chronologie en liste blanche (TOKEN_ISSUED n’y est pas, TOKEN_REISSUED oui), acteur = rôle.
+      const events = (await api.timeline(tx.id)).map((e) => e.event);
+      expect(events).toContain('TOKEN_REISSUED');
+      expect(events).not.toContain('TOKEN_ISSUED');
       const second = await api.getToken(tr.id);
       expect(second.reference).not.toBe(first.reference);
       await api.revokeToken(tr.id, 'Lien compromis');
@@ -580,6 +583,44 @@ export function contractSuite(h: Harness): void {
   });
 
   describe('lot X version 2 (X5) : devis, accepter et payer', () => {
+    it('lot C (T2) : espace de vérification réservé au payeur ; pièce consultée ; chronologie sans identifiant [P-01, P-02, D-05, T-02]', async () => {
+      const requester = await h.as('REQUESTER');
+      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      expect(await code(requester.getRequestView(tr.id))).toBe('PAYER_ONLY');
+      const payer = await h.as('PAYER');
+      const view = await payer.getRequestView(tr.id);
+      expect(view).toMatchObject({ trancheId: tr.id, txId: tx0.id, seq: 1, trancheCount: 1, status: 'SUBMITTED', txStatus: 'ACTIVE',
+        amountMinor: 180_000, currency: 'XAF', purpose: 'Soins (test de contrat)', beneficiaryReference: 'RM-12', disputeOpen: false });
+      expect(view.requester).toMatchObject({ role: 'REQUESTER', level: 'N2' });
+      expect(view.provider.name).toBe('Cabinet (test de contrat)');
+      expect(view.token?.state).toBe('ACTIVE');
+      expect(view.plan.tranches.map((r) => r.id)).toEqual([tr.id]);
+      expect(view.documents).toHaveLength(1);
+      const doc = view.documents[0]!;
+      expect(doc).toMatchObject({ kind: 'QUOTE', uploadedBy: 'REQUESTER' });
+      expect(doc.reuseCount).toBeGreaterThanOrEqual(1);   // même fichier dans les autres dossiers de la suite : signalé par un nombre (D-05)
+      expect(doc.viewedAt).toBeUndefined();
+      await payer.getDocumentAccess(doc.id);
+      const after = await payer.getRequestView(tr.id);
+      expect(after.documents[0]!.viewedAt).toBeTruthy();
+      expect(after.payerDocumentsViewedAt).toBeTruthy();
+      // Chronologie : liste blanche, l’acteur est un rôle vu par le payeur ; ni identifiant ni numéro d’une autre partie.
+      expect(after.timeline.map((e) => e.event)).toEqual(expect.arrayContaining(['REQUEST_SUBMITTED', 'DOCUMENT_VIEWED']));
+      expect(after.timeline.find((e) => e.event === 'DOCUMENT_VIEWED')).toMatchObject({ actor: 'YOU', documentKind: 'QUOTE' });
+      expect(after.timeline.every((e) => ['YOU', 'PAYER', 'REQUESTER', 'PROVIDER', 'STAFF', 'SYSTEM'].includes(e.actor))).toBe(true);
+      const raw = JSON.stringify(after);
+      expect(raw).not.toContain(await h.userId('REQUESTER'));
+      expect(raw).not.toContain(h.phones.REQUESTER.replace('+', ''));
+      expect((await payer.timeline(tx0.id)).map((e) => e.event)).toContain('DOCUMENT_VIEWED');
+      if (h.partyIsolation) {
+        const other = await h.as('OTHER');
+        expect(await code(other.getRequestView(tr.id))).toBe('TRANCHE_NOT_FOUND');
+        expect(await code(other.getRequestView(newUuid()))).toBe('TRANCHE_NOT_FOUND');
+        expect(await code(other.timeline(tx0.id))).toBe('TX_NOT_FOUND');
+      }
+    }, t);
+
     it('devis EUR simulé et figé, refus d’un devis inconnu, paiement avec le devis, rejeu de la même clé', async () => {
       const requester = await h.as('REQUESTER');
       const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });

@@ -1,0 +1,198 @@
+-- Test du lot C (espace de vérification du payeur, décisions, devis, paiement, authentification renforcée) : migrations
+-- 0041 et suivantes. Même format que 09_lotb.sql : utilisateurs fictifs, rôles réels (authenticated, anon), tout est
+-- annulé à la fin (ROLLBACK), le résumé échoue au moindre FAIL. La RLS filtre en silence : un refus est vérifié par la
+-- valeur relue. Identifiants des critères du livrable 13 entre crochets (P-01, D-05…).
+-- Prérequis : 0001 à 0041 appliquées, app_config.mock_mode = 'true' (projet de développement).
+begin;
+create schema t;
+create table t.results (n serial primary key, ok boolean not null, label text not null);
+create function t.check(ok boolean, label text) returns void language plpgsql security definer as $$
+begin
+  insert into t.results(ok, label) values (coalesce(ok,false), label);
+  raise notice '% : %', case when coalesce(ok,false) then 'PASS' else 'FAIL' end, label;
+end $$;
+create function t.login(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', uid::text, true);
+  execute 'set local role authenticated';
+end $$;
+create function t.admin() returns void language plpgsql as $$ begin execute 'reset role'; end $$;
+create function t.fails(sql text, label text) returns void language plpgsql as $$
+declare ok boolean := false;
+begin
+  begin execute sql; exception when others then ok := true; end;
+  perform t.check(ok, label);
+end $$;
+create function t.hint(sql text, expected text, label text) returns void language plpgsql as $$
+declare h text; m text;
+begin
+  begin execute sql; exception when others then get stacked diagnostics h = pg_exception_hint, m = message_text; end;
+  if h is distinct from expected then raise notice '   attendu %, obtenu % (%)', expected, coalesce(h, 'aucune erreur'), m; end if;
+  perform t.check(h is not distinct from expected, label || ' [' || expected || ']');
+end $$;
+create function t.j(sql text) returns jsonb language plpgsql as $$
+declare r jsonb; begin execute sql into r; return r; end $$;
+create function t.n_updated(sql text) returns int language plpgsql as $$
+declare n int; begin execute sql; get diagnostics n = row_count; return n; end $$;
+create function t.ok(sql text, label text) returns void language plpgsql as $$
+declare m text;
+begin
+  begin execute sql; exception when others then get stacked diagnostics m = message_text; end;
+  if m is not null then raise notice '   erreur inattendue : %', m; end if;
+  perform t.check(m is null, label);
+end $$;
+create table t.ids (k text primary key, v uuid);
+create table t.res (k text primary key, v jsonb);
+grant usage on schema t to anon, authenticated;
+grant all on all tables in schema t to anon, authenticated;
+grant execute on all functions in schema t to anon, authenticated;
+
+insert into auth.users(id, phone) values
+ ('fdc00000-0000-4000-8000-000000000001','33625590001'),   -- payeur
+ ('fdc00000-0000-4000-8000-000000000002','237625590002'),  -- établissement (compte rattaché au prestataire)
+ ('fdc00000-0000-4000-8000-000000000006','33625590006'),   -- demandeur N1 (initiateur)
+ ('fdc00000-0000-4000-8000-000000000007','33625590007'),   -- validateur non partie
+ ('fdc00000-0000-4000-8000-000000000008','33625590008');   -- étranger au dossier
+update profiles set primary_role = 'REQUESTER', enrolment_level = 'N1', full_name = 'Awa Test C' where id = 'fdc00000-0000-4000-8000-000000000006';
+update profiles set primary_role = 'PROVIDER', enrolment_level = 'N3', full_name = 'Collège C (test)' where id = 'fdc00000-0000-4000-8000-000000000002';
+update profiles set platform_role = 'VALIDATOR', full_name = 'Validateur C (test)' where id = 'fdc00000-0000-4000-8000-000000000007';
+update profiles set full_name = 'Payeur C (test)', country = 'FR' where id = 'fdc00000-0000-4000-8000-000000000001';
+select t.check((select value from app_config where key = 'mock_mode') = 'true', 'prérequis : mock_mode = true');
+
+-- Demande santé (DIRECT) du demandeur N1, payeur désigné par son numéro, une pièce avec empreinte.
+create function t.health_request(p_id uuid, p_amount bigint default 180000) returns jsonb language sql as $$
+  select jsonb_build_object('id', p_id, 'vertical', 'HEALTH', 'creatorRole', 'REQUESTER', 'counterpartyPhone', '+33625590001',
+    'amountMinor', p_amount::text, 'currency', 'XAF', 'purpose', 'Soins (test C)', 'beneficiaryReference', 'RM-12',
+    'desiredDate', to_char(current_date + 10, 'YYYY-MM-DD'), 'planType', 'SINGLE',
+    'provider', jsonb_build_object('name', 'Collège C (test)', 'invitedPhone', '+237625590002'),
+    'tranches', jsonb_build_array(jsonb_build_object('label', 'Soins', 'amountMinor', p_amount::text)))
+$$;
+grant execute on function t.health_request(uuid, bigint) to authenticated;
+create function t.submit_health(p_tx uuid, p_key text, p_amount bigint default 180000) returns void language plpgsql as $$
+begin
+  perform t.login('fdc00000-0000-4000-8000-000000000006');
+  perform save_draft(t.health_request(p_tx, p_amount));
+  perform add_document(p_tx, 'QUOTE', p_tx::text || '/QUOTE/q.pdf', 'devis.pdf', 'application/pdf', 1000, repeat('c', 64));
+  perform submit_operation(p_tx);
+  perform t.admin();
+  insert into t.ids select p_key, id from tranches where tx_id = p_tx;
+end $$;
+grant execute on function t.submit_health(uuid, text, bigint) to authenticated;
+-- Liste blanche attendue (décision 8 du lot C), écrite ici pour contrôler celle du serveur.
+create function t.whitelist() returns text[] language sql immutable as $$
+  select array['REQUEST_SUBMITTED','REQUEST_VIEWED','DOCUMENT_VIEWED','INFO_REQUESTED','INFO_ANSWERED','PLAN_ACCEPTED',
+               'REQUEST_ACCEPTED','PAYMENT_STARTED','PAYMENT_SUCCEEDED','PAYMENT_FAILED','REQUEST_PAID','REQUEST_REJECTED',
+               'REQUEST_EXPIRED','TOKEN_REVOKED','TOKEN_REISSUED','DISPUTE_OPENED','DISPUTE_RESOLVED','OPERATION_SUSPENDED',
+               'OPERATION_RESUMED','TX_VALIDATED','TX_CLOSED']
+$$;
+grant execute on function t.whitelist() to authenticated;
+create function t.tr(p_key text) returns uuid language sql as $$ select v from t.ids where k = p_key $$;
+grant execute on function t.tr(text) to authenticated;
+create function t.view(p_key text) returns jsonb language sql as $$ select payer_request_view(t.tr(p_key)) $$;
+grant execute on function t.view(text) to authenticated;
+
+-- ===================== T2 : espace de vérification du payeur (0041) =====================
+select t.submit_health('fdc10000-0000-4000-8000-000000000001', 'v1');
+-- Établissement rattaché à un compte (niveau affiché), pour la lecture qui suit.
+insert into providers(id, name, city, verticals, verified, user_id)
+values ('fdc20000-0000-4000-8000-000000000001', 'Collège C (test)', 'Yaoundé', array['HEALTH'], true, 'fdc00000-0000-4000-8000-000000000002');
+update transactions set provider_id = 'fdc20000-0000-4000-8000-000000000001' where id = 'fdc10000-0000-4000-8000-000000000001';
+
+select t.login('fdc00000-0000-4000-8000-000000000001');
+insert into t.res select 'view1', t.view('v1');
+select t.check((select v->>'trancheId' from t.res where k = 'view1') = t.tr('v1')::text
+           and (select v->>'amountMinor' from t.res where k = 'view1') = '180000' and (select v->>'currency' from t.res where k = 'view1') = 'XAF'
+           and (select v->>'purpose' from t.res where k = 'view1') = 'Soins (test C)' and (select v->>'beneficiaryReference' from t.res where k = 'view1') = 'RM-12',
+  'T2 : le payeur lit montant, devise, objet et bénéficiaire [P-01]');
+select t.check((select v->'requester' from t.res where k = 'view1') = '{"name":"Awa Test C","level":"N1","role":"REQUESTER"}'::jsonb,
+  'T2 : identité vérifiée du demandeur : nom, niveau et place, sans identifiant [P-01]');
+select t.check((select v->'provider' from t.res where k = 'view1') = '{"name":"Collège C (test)","verified":true,"level":"N3"}'::jsonb,
+  'T2 : établissement rattaché à un compte : son niveau (N3)');
+select t.check((select v->'token'->>'state' from t.res where k = 'view1') = 'ACTIVE'
+           and (select v->'token'->>'reference' from t.res where k = 'view1') ~ '^[0-9a-f]{18}$', 'T2 : référence du TrustToken et son état');
+select t.check(jsonb_array_length((select v->'documents' from t.res where k = 'view1')) = 1
+           and (select v->'documents'->0->>'kind' from t.res where k = 'view1') = 'QUOTE'
+           and (select v->'documents'->0->>'uploadedBy' from t.res where k = 'view1') = 'REQUESTER'
+           and (select v->'documents'->0 ? 'viewedAt' from t.res where k = 'view1') = false,
+  'T2 : pièce listée (type, déposée par le demandeur), pas encore consultée');
+select t.check((select v->'plan'->'tranches'->0->>'id' from t.res where k = 'view1') = t.tr('v1')::text
+           and (select v->>'trancheCount' from t.res where k = 'view1') = '1', 'T2 : échéancier (une échéance)');
+-- Aucun numéro ni identifiant d’une autre partie dans toute la réponse.
+select t.check((select v::text from t.res where k = 'view1') !~ '(33625590006|237625590002|fdc00000-0000-4000-8000-000000000006|fdc00000-0000-4000-8000-000000000002)',
+  'T2 : aucun numéro ni identifiant du demandeur ou de l’établissement [P-01]');
+select t.admin();
+
+-- Établissement non rattaché : badge « vérifié » seulement, aucun niveau.
+update providers set user_id = null where id = 'fdc20000-0000-4000-8000-000000000001';
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check(t.view('v1')->'provider' = '{"name":"Collège C (test)","verified":true}'::jsonb, 'T2 : établissement sans compte : vérifié, sans niveau');
+select t.admin();
+
+-- Pièce réutilisée ailleurs : signalée par un nombre, sans rien révéler de l’autre demande [D-05].
+select t.submit_health('fdc10000-0000-4000-8000-000000000002', 'v2');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check((t.view('v1')->'documents'->0->>'reuseCount')::int = 1 and (t.view('v2')->'documents'->0->>'reuseCount')::int = 1,
+  'T2 : même empreinte dans une autre demande : nombre de réutilisations = 1 [D-05]');
+select t.check(t.view('v1')::text !~ 'fdc10000-0000-4000-8000-000000000002', 'T2 : rien de l’autre demande n’est révélé [D-05]');
+
+-- Consultation journalisée : « consultée » pour ce payeur, libellé « en cours de vérification » [P-02].
+select get_document_access((t.view('v1')->'documents'->0->>'id')::uuid);
+select t.check(t.view('v1')->'documents'->0 ? 'viewedAt' and t.view('v1') ? 'payerDocumentsViewedAt',
+  'T2 : après ouverture : pièce consultée par le payeur, consultation des pièces relevée [P-02]');
+select t.check(exists (select 1 from jsonb_array_elements(t.view('v1')->'timeline') e
+                       where e->>'event' = 'DOCUMENT_VIEWED' and e->>'actor' = 'YOU' and e->>'documentKind' = 'QUOTE'),
+  'T2 : chronologie du payeur : « vous avez consulté le devis »');
+-- Chronologie : liste blanche seulement, clés connues, acteur = rôle, jamais un identifiant.
+select t.check(not exists (select 1 from jsonb_array_elements(t.view('v1')->'timeline') e where not (e->>'event' = any(t.whitelist()))),
+  'T2 : chronologie : uniquement des événements de la liste blanche');
+select t.check(not exists (select 1 from jsonb_array_elements(t.view('v1')->'timeline') e, jsonb_object_keys(e) k
+                           where k not in ('at','event','trancheId','seq','actor','documentKind'))
+           and not exists (select 1 from jsonb_array_elements(t.view('v1')->'timeline') e
+                           where e->>'actor' not in ('YOU','PAYER','REQUESTER','PROVIDER','STAFF','SYSTEM')),
+  'T2 : chronologie : aucun champ hors liste, acteur toujours un rôle');
+select t.check(t.view('v1')->'timeline' = request_timeline('fdc10000-0000-4000-8000-000000000001'), 'T2 : request_timeline = chronologie de la lecture du payeur');
+select t.admin();
+select t.check(_timeline_events() = t.whitelist(), 'T2 : liste blanche du serveur = liste validée (décision 8)');
+select t.check(exists (select 1 from audit_log where tx_id = 'fdc10000-0000-4000-8000-000000000001' and event = 'TOKEN_ISSUED'),
+  'T2 : (cadre) le journal contient des événements hors liste (TOKEN_ISSUED)');
+select t.login('fdc00000-0000-4000-8000-000000000006');
+select t.check(exists (select 1 from jsonb_array_elements(request_timeline('fdc10000-0000-4000-8000-000000000001')) e
+                       where e->>'event' = 'DOCUMENT_VIEWED' and e->>'actor' = 'PAYER'),
+  'T2 : chronologie du demandeur : la consultation est attribuée au payeur (rôle)');
+select t.check(not exists (select 1 from jsonb_array_elements(request_timeline('fdc10000-0000-4000-8000-000000000001')) e where e->>'event' = 'TOKEN_ISSUED'),
+  'T2 : événement hors liste (TOKEN_ISSUED) écarté');
+select t.hint($$select payer_request_view(t.tr('v1'))$$, 'PAYER_ONLY', 'T2 : autre partie (demandeur) : réservé au payeur');
+
+-- Étranger : même réponse qu’une demande inexistante [T-02].
+select t.login('fdc00000-0000-4000-8000-000000000008');
+select t.hint($$select payer_request_view(t.tr('v1'))$$, 'TRANCHE_NOT_FOUND', 'T2 : étranger au dossier : introuvable [T-02]');
+select t.hint($$select payer_request_view(gen_random_uuid())$$, 'TRANCHE_NOT_FOUND', 'T2 : demande inexistante : même réponse [T-02]');
+select t.hint($$select request_timeline('fdc10000-0000-4000-8000-000000000001')$$, 'TX_NOT_FOUND', 'T2 : chronologie d’un dossier étranger : introuvable');
+
+-- audit_log : plus de lecture directe pour les parties ; le personnel la garde.
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check((select count(*) from audit_log where tx_id = 'fdc10000-0000-4000-8000-000000000001') = 0, 'T2 : le payeur ne lit plus audit_log directement');
+select t.login('fdc00000-0000-4000-8000-000000000006');
+select t.check((select count(*) from audit_log where tx_id = 'fdc10000-0000-4000-8000-000000000001') = 0, 'T2 : le demandeur ne lit plus audit_log directement');
+select t.login('fdc00000-0000-4000-8000-000000000007');
+select t.check((select count(*) from audit_log where tx_id = 'fdc10000-0000-4000-8000-000000000001') > 0, 'T2 : le personnel lit toujours audit_log');
+select t.admin();
+select t.check(not has_function_privilege('anon', 'payer_request_view(uuid)', 'execute') and not has_function_privilege('anon', 'request_timeline(uuid)', 'execute')
+           and not has_function_privilege('authenticated', '_party_timeline(uuid)', 'execute')
+           and not has_function_privilege('authenticated', '_timeline_actor(uuid, uuid)', 'execute'),
+  'T2 : droits : rien pour anon ; fonctions internes non exécutables');
+
+-- ===================== Fin =====================
+select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                            where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),
+  'aucune fonction du schéma public exécutable par anon');
+-- ---------- Résumé ----------
+do $$
+declare total int; bad int;
+begin
+  select count(*), count(*) filter (where not ok) into total, bad from t.results;
+  if bad > 0 then raise exception 'ECHEC : % vérification(s) sur %', bad, total; end if;
+  raise notice 'RESULTAT : % vérifications, toutes réussies', total;
+end $$;
+rollback;

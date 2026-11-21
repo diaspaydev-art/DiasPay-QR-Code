@@ -2,6 +2,7 @@ import type {
   CreatorRole, Currency, TxRole, DisputeOutcome, DisputeStatus, DraftDocument, DraftDocumentInput, FundsState, ModuleCode, Money, NeedDraft, PlanType, ReleaseMode,
   RequestMessageKind, RequestModule, SettlementMode, TrancheStatus, TxStatus,
   EnrolmentCaseStatus, EnrolmentDocumentInput, ConsentInput, DocumentSide, EnrolmentDocumentStatus, IdDocumentType, EnrolmentLevel, KycResult, FxQuote, PaymentMethod,
+  TimelineActor, TimelineEvent,
 } from '@diaspay/domain';
 import type { ProviderSummary } from './need';
 
@@ -89,6 +90,53 @@ export interface AuditEntry {
   /** Lot 3 bis : acteur et empreinte de la ligne dans le journal chaîné. */
   actor?: string;
   hash?: string;
+}
+
+/**
+ * Lot C (T2) : ligne de chronologie lisible par une partie (liste blanche TIMELINE_EVENTS, miroir de request_timeline).
+ * L’acteur est toujours un rôle vu par l’utilisateur connecté, jamais un identifiant ni un nom ; aucun texte libre.
+ */
+export interface TimelineEntry {
+  at: string;
+  event: TimelineEvent;
+  trancheId?: string;
+  /** Numéro de la demande (échéance) concernée. */
+  seq?: number;
+  actor: TimelineActor;
+  /** Type de la pièce ouverte (DOCUMENT_VIEWED seulement). */
+  documentKind?: string;
+}
+
+/** Lot C (T2) : pièce vue dans l’espace de vérification du payeur (miroir de payer_request_view). */
+export interface RequestViewDocument {
+  id: string; kind: string; name: string; mimeType: string; uploadedAt: string; uploadedBy: TimelineActor;
+  /** Première ouverture par l’utilisateur connecté (absente : jamais ouverte). */
+  viewedAt?: string;
+  /** Nombre d’autres dossiers où la même empreinte apparaît (D-05) : un nombre, rien d’autre. */
+  reuseCount: number;
+}
+export interface RequestViewTranche {
+  id: string; seq: number; label: string; amountMinor: number; dueDate?: string; scheduledFor?: string; status: TrancheStatus;
+  onHold: boolean; paidAt?: string;
+}
+/**
+ * Lot C (T2) : espace de vérification d’une demande, réservé à son payeur (une seule lecture, critères P-01 et D-05).
+ * Étranger : TRANCHE_NOT_FOUND (comme une demande inexistante) ; autre partie : PAYER_ONLY. Aucun numéro de téléphone.
+ */
+export interface RequestView {
+  trancheId: string; txId: string; seq: number; label: string; trancheCount: number;
+  status: TrancheStatus; txStatus: TxStatus; settlementMode: SettlementMode; vertical: ModuleCode; purpose: string;
+  amountMinor: number; currency: Currency; totalAmountMinor: number; refundedMinor: number;
+  beneficiaryName?: string; beneficiaryReference?: string; dueDate?: string; expiresAt?: string; onHold: boolean;
+  firstViewedAt?: string; payerDocumentsViewedAt?: string; disputeOpen: boolean;
+  /** Initiateur de la demande : nom et niveau vérifiés, sa place (YOU si le payeur l’a créée lui-même). */
+  requester: { name?: string; level?: EnrolmentLevel; role: 'YOU' | 'REQUESTER' | 'PROVIDER' };
+  /** Établissement payé directement : niveau seulement s’il est rattaché à un compte, sinon « vérifié » ou non. */
+  provider: { name: string; verified: boolean; level?: EnrolmentLevel };
+  token?: { reference: string; state: 'ACTIVE' | 'REVOKED' | 'EXPIRED' | 'USED'; expiresAt?: string };
+  documents: RequestViewDocument[];
+  plan: { type?: PlanType; acceptedAt?: string; tranches: RequestViewTranche[] };
+  timeline: TimelineEntry[];
 }
 
 // ——— Lot 3 bis : alertes, litiges, reçus ———
@@ -214,7 +262,10 @@ export interface TransactionApi {
   /** Payeur, mode PAYER_CONFIRM (CONDITIONAL) : confirme la prestation, le délai de contestation démarre. */
   confirmService(trancheId: string): Promise<Transaction>;
   openDispute(trancheId: string, reason: string, description?: string): Promise<Transaction>;
-  timeline(txId: string): Promise<AuditEntry[]>;
+  /** Lot C (T2) : chronologie de l’opération lisible par une partie (liste blanche, acteur = rôle). Étranger : TX_NOT_FOUND. */
+  timeline(txId: string): Promise<TimelineEntry[]>;
+  /** Lot C (T2) : espace de vérification d’une demande, réservé à son payeur (P-01, D-05). */
+  getRequestView(trancheId: string): Promise<RequestView>;
 
   // Lot 3 : création d’un besoin.
   searchProviders(query: string, vertical: ModuleCode): Promise<ProviderSummary[]>;

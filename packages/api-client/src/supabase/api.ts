@@ -7,12 +7,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
 import type { FileHasher, ProviderSummary } from '../need';
 import type {
-  AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, DisputeView, DocumentAccess, RequestView, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
   TransactionApi,
 } from '../types';
 import type { Database, Json } from './database.types';
 import {
-  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toAuditEntry, toDispute, toMessage, toModule, toNotification, toProvider,
+  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toDispute, toRequestView, toTimeline, toMessage, toModule, toNotification, toProvider,
   toReceipt, toReferenceInfo, toToken, toTransaction, toEnrolment, toEnrolmentCase, toQuote,
 } from './convert';
 import type { TxWithRelations } from './convert';
@@ -187,10 +187,15 @@ export class SupabaseApi implements TransactionApi {
     return this.getTransaction(d.tx_id);
   }
 
-  async timeline(txId: string): Promise<AuditEntry[]> {
-    const rows = unwrap(await this.sb.from('audit_log').select('*').eq('tx_id', txId).order('id'), 'timeline');
-    return rows.map(toAuditEntry);
+  /** Lot C (T2) : chronologie en liste blanche (request_timeline) ; la lecture directe de audit_log est réservée au personnel. */
+  async timeline(txId: string): Promise<TimelineEntry[]> {
+    return toTimeline(unwrap(await this.sb.rpc('request_timeline', { p_tx: txId }), 'timeline'));
   }
+  /** Lot C (T2) : espace de vérification du payeur (payer_request_view). */
+  async getRequestView(trancheId: string): Promise<RequestView> {
+    return toRequestView(unwrap(await this.sb.rpc('payer_request_view', { p_tranche: trancheId }), 'getRequestView'));
+  }
+
 
   // ——— Création d’un besoin ———
 

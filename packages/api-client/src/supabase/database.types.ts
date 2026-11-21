@@ -1866,6 +1866,9 @@ isOneToOne: false
 "_party_name":
 { Args: { "p_role": Database["public"]['Enums']["tx_role"],"p_tx": string }; Returns: string
                            },
+"_party_timeline":
+{ Args: { "p_tx": string }; Returns: Json
+                           },
 "_party_token":
 { Args: { "p_ref": string }; Returns: {
               "created_at": string,
@@ -2270,6 +2273,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_timeline_actor":
+{ Args: { "p_actor": string,"p_tx": string }; Returns: string
+                           },
+"_timeline_events":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "_token_hash":
 { Args: { "p_ref": string }; Returns: string
                            },
@@ -2923,6 +2932,9 @@ isOneToOne: false
 "open_document":
 { Args: { "p_doc": string }; Returns: Json
                            },
+"payer_request_view":
+{ Args: { "p_tranche": string }; Returns: Json
+                           },
 "payment_simulator_tick":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -3036,6 +3048,9 @@ isOneToOne: false
       } },
 "request_refund":
 { Args: { "p_amount_minor": number,"p_idempotency_key": string,"p_reason": string,"p_tranche": string }; Returns: Json
+                           },
+"request_timeline":
+{ Args: { "p_tx": string }; Returns: Json
                            },
 "required_validations":
 { Args: { "p_tranche"?: string,"p_tx": string }; Returns: number

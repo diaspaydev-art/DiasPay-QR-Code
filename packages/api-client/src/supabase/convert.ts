@@ -2,16 +2,16 @@
  * Conversion entre les lignes du serveur (snake_case, bigint, NULL) et les types du domaine.
  * Aucune valeur inattendue ne traverse : un statut ou un montant hors domaine lève UNEXPECTED.
  */
-import { BENEFICIARY_MODES, DISPUTE_OUTCOMES, DISPUTE_STATUSES, ENROLMENT_CASE_STATUSES, ENROLMENT_DOCUMENT_STATUSES, ENROLMENT_LEVELS, KYC_RESULTS, PAYMENT_METHODS, MODULE_CODE_RE, PLATFORM_REVIEWS, TRANCHE_STATUSES, TX_STATUSES } from '@diaspay/domain';
+import { TIMELINE_ACTORS, isTimelineEvent, BENEFICIARY_MODES, DISPUTE_OUTCOMES, DISPUTE_STATUSES, ENROLMENT_CASE_STATUSES, ENROLMENT_DOCUMENT_STATUSES, ENROLMENT_LEVELS, KYC_RESULTS, PAYMENT_METHODS, MODULE_CODE_RE, PLATFORM_REVIEWS, TRANCHE_STATUSES, TX_STATUSES } from '@diaspay/domain';
 import type {
   Currency, DisputeOutcome, DisputeStatus, DocumentKind, DraftDocument, FundsState, ModuleCode, ModuleDocument, SettlementMode, NeedDraft, PlanType, PlatformReview, ReleaseMode, RequestMessageKind, RequestModule, TrancheStatus,
   TxRole, TxStatus, EnrolmentCaseStatus, EnrolmentLevel, KycResult, PaymentMethod, BeneficiaryMode,
-  DocumentSide, EnrolmentDocumentStatus, IdDocumentType,
+  DocumentSide, EnrolmentDocumentStatus, IdDocumentType, TimelineActor, TimelineEvent,
 } from '@diaspay/domain';
 import { ApiError } from '../need';
 import type { ProviderSummary } from '../need';
 import type {
-  AppNotification, AuditEntry, DisputeView, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, NotificationEvent, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, AuditEntry, DisputeView, RequestView, TimelineEntry, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, NotificationEvent, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
 } from '../types';
 import type { Database, Json } from './database.types';
 
@@ -355,5 +355,79 @@ export function toQuote(v: Json): PaymentQuote {
     method: oneOf<PaymentMethod>(o.method, PAYMENT_METHODS, 'moyen de paiement'), debitAmountMinor: toMinor(o.debitAmountMinor),
     fees: { serviceMinor: toMinor(fees.serviceMinor ?? 0), fxMinor: toMinor(fees.fxMinor ?? 0), methodMinor: toMinor(fees.methodMinor ?? 0) },
     totalDebitMinor: toMinor(o.totalDebitMinor), quotedAt: toIso(String(o.quotedAt)), expiresAt: toIso(String(o.expiresAt)),
+  };
+}
+
+// ——— Lot C (T2) : chronologie et espace de vérification du payeur ———
+
+const TOKEN_STATES: readonly string[] = ['ACTIVE', 'REVOKED', 'EXPIRED', 'USED'];
+const REQUESTER_PLACES: readonly string[] = ['YOU', 'REQUESTER', 'PROVIDER'];
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
+
+/** Ligne de chronologie (request_timeline, payer_request_view) : un événement hors liste blanche est écarté. */
+export function toTimeline(v: Json): TimelineEntry[] {
+  if (!Array.isArray(v)) bad('chronologie', v);
+  return (v as unknown[]).flatMap((x) => {
+    const o = asObject(x as Json, 'ligne de chronologie');
+    if (!isTimelineEvent(String(o.event))) return [];
+    return [{
+      at: toIso(String(o.at)), event: o.event as TimelineEvent, actor: oneOf<TimelineActor>(o.actor, TIMELINE_ACTORS, 'acteur'),
+      ...(str(o.trancheId) ? { trancheId: String(o.trancheId) } : {}), ...(typeof o.seq === 'number' ? { seq: o.seq } : {}),
+      ...(str(o.documentKind) ? { documentKind: String(o.documentKind) } : {}),
+    }];
+  });
+}
+
+export function toRequestView(v: Json): RequestView {
+  const o = asObject(v, 'espace de vérification');
+  const req = asObject((o.requester ?? {}) as Json, 'demandeur');
+  const prov = asObject((o.provider ?? {}) as Json, 'établissement');
+  const plan = asObject((o.plan ?? {}) as Json, 'échéancier');
+  const level = (x: unknown) => (x == null ? undefined : oneOf<EnrolmentLevel>(x, ENROLMENT_LEVELS, 'niveau'));
+  const token = o.token ? asObject(o.token as Json, 'jeton') : undefined;
+  return {
+    trancheId: String(o.trancheId), txId: String(o.txId), seq: Number(o.seq), label: String(o.label ?? ''), trancheCount: Number(o.trancheCount),
+    status: oneOf<TrancheStatus>(o.status, TRANCHE_STATUSES, 'statut de demande'), txStatus: oneOf<TxStatus>(o.txStatus, TX_STATUSES, 'statut'),
+    settlementMode: oneOf<SettlementMode>(o.settlementMode, SETTLEMENT_MODES, 'mode de règlement'), vertical: moduleCode(o.vertical),
+    purpose: String(o.purpose ?? ''), amountMinor: toMinor(o.amountMinor), currency: oneOf<Currency>(o.currency, CURRENCIES, 'devise'),
+    totalAmountMinor: toMinor(o.totalAmountMinor), refundedMinor: toMinor(o.refundedMinor ?? 0),
+    ...(str(o.beneficiaryName) ? { beneficiaryName: String(o.beneficiaryName) } : {}),
+    ...(str(o.beneficiaryReference) ? { beneficiaryReference: String(o.beneficiaryReference) } : {}),
+    ...(str(o.dueDate) ? { dueDate: String(o.dueDate) } : {}), ...(str(o.expiresAt) ? { expiresAt: toIso(String(o.expiresAt)) } : {}),
+    onHold: o.onHold === true,
+    ...(str(o.firstViewedAt) ? { firstViewedAt: toIso(String(o.firstViewedAt)) } : {}),
+    ...(str(o.payerDocumentsViewedAt) ? { payerDocumentsViewedAt: toIso(String(o.payerDocumentsViewedAt)) } : {}),
+    disputeOpen: o.disputeOpen === true,
+    requester: {
+      role: oneOf<RequestView['requester']['role']>(req.role, REQUESTER_PLACES, 'place du demandeur'),
+      ...(str(req.name) ? { name: String(req.name) } : {}), ...(level(req.level) ? { level: level(req.level) } : {}),
+    },
+    provider: { name: String(prov.name ?? ''), verified: prov.verified === true, ...(level(prov.level) ? { level: level(prov.level) } : {}) },
+    ...(token ? { token: {
+      reference: String(token.reference), state: oneOf<NonNullable<RequestView['token']>['state']>(token.state, TOKEN_STATES, 'état du jeton'),
+      ...(str(token.expiresAt) ? { expiresAt: toIso(String(token.expiresAt)) } : {}),
+    } } : {}),
+    documents: ((o.documents ?? []) as unknown[]).map((x) => {
+      const d = asObject(x as Json, 'pièce');
+      return {
+        id: String(d.id), kind: String(d.kind), name: String(d.name ?? ''), mimeType: String(d.mimeType ?? ''), uploadedAt: toIso(String(d.uploadedAt)),
+        uploadedBy: oneOf<TimelineActor>(d.uploadedBy, TIMELINE_ACTORS, 'auteur de la pièce'), reuseCount: Number(d.reuseCount ?? 0),
+        ...(str(d.viewedAt) ? { viewedAt: toIso(String(d.viewedAt)) } : {}),
+      };
+    }),
+    plan: {
+      ...(plan.type != null ? { type: oneOf<PlanType>(plan.type, PLAN_TYPES, 'type d’échéancier') } : {}),
+      ...(str(plan.acceptedAt) ? { acceptedAt: toIso(String(plan.acceptedAt)) } : {}),
+      tranches: ((plan.tranches ?? []) as unknown[]).map((x) => {
+        const r = asObject(x as Json, 'échéance');
+        return {
+          id: String(r.id), seq: Number(r.seq), label: String(r.label ?? ''), amountMinor: toMinor(r.amountMinor),
+          status: oneOf<TrancheStatus>(r.status, TRANCHE_STATUSES, 'statut de demande'), onHold: r.onHold === true,
+          ...(str(r.dueDate) ? { dueDate: String(r.dueDate) } : {}), ...(str(r.scheduledFor) ? { scheduledFor: String(r.scheduledFor) } : {}),
+          ...(str(r.paidAt) ? { paidAt: toIso(String(r.paidAt)) } : {}),
+        };
+      }),
+    },
+    timeline: toTimeline((o.timeline ?? []) as Json),
   };
 }
