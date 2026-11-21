@@ -5,7 +5,7 @@ import { QueryClient, focusManager, onlineManager, useQuery } from '@tanstack/re
 import type { UseQueryResult } from '@tanstack/react-query';
 import { DomainError } from '@diaspay/domain';
 import type { NeedDraft } from '@diaspay/domain';
-import type { AppNotification, Transaction } from '@diaspay/api-client';
+import type { AppNotification, EnrolmentView, Transaction } from '@diaspay/api-client';
 
 import { api, mockApi, onApiWrite } from './api';
 import { API_MODE, demoAvailable, getSupabaseApi } from './backend';
@@ -43,6 +43,7 @@ export const qk = {
   receipt: (uid: string | undefined, trancheId: string) => [...qk.root(uid), 'receipt', trancheId] as const,
   dispute: (uid: string | undefined, trancheId: string) => [...qk.root(uid), 'dispute', trancheId] as const,
   modules: (uid: string | undefined) => [...qk.root(uid), 'modules'] as const,
+  enrolment: (uid: string | undefined) => [...qk.root(uid), 'enrolment'] as const,
 };
 
 /** Invalide toutes les données (après une écriture, un événement temps réel, un retour au premier plan). */
@@ -86,6 +87,12 @@ export function useTransactionsQuery(): UseQueryResult<Transaction[]> {
   return useQuery({ queryKey: qk.transactions(uid), queryFn: () => api.listTransactions(), enabled: !!uid });
 }
 /** Liste des transactions (vide pendant le chargement). */
+/** Lot B (T6) : niveau et dernier dossier d’enrôlement (rafraîchi par les alertes d’enrôlement en temps réel). */
+export function useEnrolmentQuery(): UseQueryResult<EnrolmentView> {
+  const uid = useSession().session?.userId;
+  return useQuery({ queryKey: qk.enrolment(uid), queryFn: () => api.getEnrolment(), enabled: !!uid });
+}
+
 export function useTransactions(): readonly Transaction[] {
   return useTransactionsQuery().data ?? EMPTY;
 }

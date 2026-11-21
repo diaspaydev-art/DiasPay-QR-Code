@@ -29,7 +29,9 @@ insert into staff_seed values
  -- Lot B : comptes créés par e-mail, sans numéro (tests de contrat et de bout en bout de la connexion par e-mail et de
  -- l’étape du téléphone). Remis sans numéro, au niveau N0 et sans profil à chaque exécution (voir plus bas).
  ('d5000000-0000-4000-8000-000000000011', 'lotb.contrat@diaspay.test',      null,          '',                             'USER'),
- ('d5000000-0000-4000-8000-000000000012', 'lotb.e2e@diaspay.test',          null,          '',                             'USER');
+ ('d5000000-0000-4000-8000-000000000012', 'lotb.e2e@diaspay.test',          null,          '',                             'USER'),
+ -- Lot B (T6) : compte N0 avec numéro vérifié (test à code fixe), pour le dépôt N1 de la suite de contrat (connexion par SMS).
+ ('d5000000-0000-4000-8000-000000000013', 'lotb.n1@diaspay.test',           '33639980023', 'Contrat N1 (test)',            'USER');
 
 -- Création comme le fait Supabase Auth pour un compte e-mail confirmé (colonnes de jetons à '' et non NULL).
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, phone, phone_confirmed_at,
@@ -62,10 +64,18 @@ from staff_seed s where p.id = s.id and s.email not like 'lotb.%';
 update transaction_parties set user_id = null where user_id in (select id from staff_seed where email like 'lotb.%');
 update enrolment_cases set status = 'REJECTED', rejection_reason = 'Remise à zéro du compte de test', reviewed_at = now()
  where profile_id in (select id from staff_seed where email like 'lotb.%') and status not in ('APPROVED','REJECTED');
-update auth.users u set phone = null, phone_confirmed_at = null, phone_change = '', phone_change_token = '', updated_at = now()
+update auth.users u set phone = s.phone, phone_confirmed_at = case when s.phone is not null then coalesce(u.phone_confirmed_at, now()) end,
+       phone_change = '', phone_change_token = '', updated_at = now()
 from staff_seed s where u.id = s.id and s.email like 'lotb.%';
-update profiles p set full_name = '', country = null, primary_role = null, enrolment_level = 'N0', phone = null, platform_role = 'USER'
+update profiles p set full_name = s.full_name, country = case when s.phone is not null then 'FR' end,
+       primary_role = case when s.phone is not null then 'PAYER' end, enrolment_level = 'N0', phone = s.phone, platform_role = 'USER'
 from staff_seed s where p.id = s.id and s.email like 'lotb.%';
+-- La connexion par SMS du compte N1 doit trouver son identité « phone » (comme une inscription par SMS).
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+select gen_random_uuid(), s.id, s.id::text, 'phone', jsonb_build_object('sub', s.id::text, 'phone', s.phone, 'phone_verified', true, 'email_verified', false),
+       null, now(), now()
+from staff_seed s
+where s.email like 'lotb.%' and s.phone is not null and not exists (select 1 from auth.identities i where i.user_id = s.id and i.provider = 'phone');
 
 commit;
 select set_config('seed.staff_password', '', false);

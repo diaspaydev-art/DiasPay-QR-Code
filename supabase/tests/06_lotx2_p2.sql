@@ -60,12 +60,20 @@ update profiles set platform_role = 'ADMIN' where id = 'fd000000-0000-4000-8000-
 update profiles set primary_role = 'REQUESTER', full_name = 'Jean K. (test)' where id in ('fd000000-0000-4000-8000-000000000002', 'fd000000-0000-4000-8000-000000000008');
 update profiles set primary_role = 'PROVIDER', full_name = 'École Les Flamboyants (test)' where id = 'fd000000-0000-4000-8000-000000000003';
 select t.check((select value from app_config where key = 'mock_mode') = 'true', 'prérequis : mock_mode = true');
+-- Lot B (0038) : une pièce d’identité est une carte d’identité recto et verso (type et face obligatoires pour N1).
 create function t.docs(p_uid uuid, variadic p_kinds text[]) returns jsonb language sql as $$
-  select jsonb_agg(jsonb_build_object('kind', k, 'path', p_uid::text || '/' || lower(k) || '-' || substr(md5(random()::text), 1, 8) || '.jpg',
-                                      'contentHash', encode(extensions.digest(k || p_uid::text, 'sha256'), 'hex'), 'mimeType', 'image/jpeg', 'sizeBytes', 2000))
+  select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('kind', k, 'documentType', case when k = 'ID_DOCUMENT' then 'ID_CARD' end, 'side', s,
+                                      'path', p_uid::text || '/' || lower(k) || '-' || substr(md5(random()::text), 1, 8) || '.jpg',
+                                      'contentHash', encode(extensions.digest(k || coalesce(s, '') || p_uid::text, 'sha256'), 'hex'), 'mimeType', 'image/jpeg', 'sizeBytes', 2000)))
     from unnest(p_kinds) k
+    cross join lateral unnest(case when k = 'ID_DOCUMENT' then array['FRONT','BACK'] else array[null::text] end) s
 $$;
 grant execute on function t.docs(uuid, text[]) to authenticated;
+-- Lot B (0038) : consentement au traitement des pièces, version publiée.
+create function t.consent() returns jsonb language sql as $$
+  select '[{"purpose":"IDENTITY_VERIFICATION","version":"identite-2026-11-21","locale":"fr"}]'::jsonb
+$$;
+grant execute on function t.consent() to authenticated;
 
 -- ===================== X4 : enrôlement et niveaux =====================
 -- ---------- Structure et droits ----------
@@ -80,7 +88,7 @@ select t.check(not exists (
   where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
     and p.proname in ('apply_kyc_result','_apply_kyc','_approve_enrolment','_reject_enrolment','_check_payer_limits','_require_enrolment','_check_initiator_level')),
   'X4 : adaptateur KYC et fonctions internes non exécutables par authenticated');
-select t.check(has_function_privilege('service_role', 'apply_kyc_result(uuid, text, text, text, text)', 'execute'), 'X4 : adaptateur KYC réel : rôle service');
+select t.check(has_function_privilege('service_role', 'apply_kyc_result(uuid, text, text, text, text, uuid)', 'execute'), 'X4 : adaptateur KYC réel : rôle service');
 select t.check(not has_table_privilege('authenticated', 'enrolment_cases', 'INSERT') and not has_table_privilege('authenticated', 'enrolment_documents', 'INSERT')
            and not has_table_privilege('authenticated', 'enrolment_events', 'INSERT') and not has_table_privilege('anon', 'enrolment_cases', 'SELECT')
            and not has_table_privilege('anon', 'enrolment_limits', 'SELECT'),
@@ -103,19 +111,19 @@ select t.check(exists (select 1 from transactions where id = 'fd100000-0000-4000
 
 -- ---------- Dossier N1 par l’adaptateur KYC simulé (résultat APPROVED) ----------
 select t.login('fd000000-0000-4000-8000-000000000002');
-select t.hint($$select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION', 'ACTIVITY_PROOF'))$$, 'ENROLMENT_REQUIRED', 'X4 : N2 exige d’abord le N1 du représentant');
-select t.hint($$select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT'))$$, 'DOCUMENT_REQUIRED', 'X4 : N1 sans selfie refusé');
-select t.hint($$select submit_enrolment('N1', t.docs('fd000000-0000-4000-8000-000000000006', 'ID_DOCUMENT', 'SELFIE'))$$, 'VALIDATION', 'X4 : pièce hors de son propre dossier refusée');
-select t.hint($$select submit_enrolment('N1', '[{"kind":"PASSEPORT_VOLE","path":"fd000000-0000-4000-8000-000000000002/a.jpg"},{"kind":"ID_DOCUMENT","path":"fd000000-0000-4000-8000-000000000002/b.jpg"},{"kind":"SELFIE","path":"fd000000-0000-4000-8000-000000000002/c.jpg"}]')$$,
+select t.hint($$select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION', 'ACTIVITY_PROOF'), '{}', t.consent())$$, 'ENROLMENT_REQUIRED', 'X4 : N2 exige d’abord le N1 du représentant');
+select t.hint($$select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT'), '{}', t.consent())$$, 'DOCUMENT_REQUIRED', 'X4 : N1 sans selfie refusé');
+select t.hint($$select submit_enrolment('N1', t.docs('fd000000-0000-4000-8000-000000000006', 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent())$$, 'VALIDATION', 'X4 : pièce hors de son propre dossier refusée');
+select t.hint($$select submit_enrolment('N1', '[{"kind":"PASSEPORT_VOLE","path":"fd000000-0000-4000-8000-000000000002/a.jpg","contentHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"kind":"ID_DOCUMENT","documentType":"PASSPORT","side":"PHOTO_PAGE","path":"fd000000-0000-4000-8000-000000000002/b.jpg","contentHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"kind":"SELFIE","path":"fd000000-0000-4000-8000-000000000002/c.jpg","contentHash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}]', '{}', t.consent())$$,
   'VALIDATION', 'X4 : type de pièce inconnu refusé');
-insert into t.res values ('n1', (select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'))));
+insert into t.res values ('n1', (select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent())));
 select t.check((select v->>'status' from t.res where k = 'n1') = 'APPROVED' and (select v->>'kycResult' from t.res where k = 'n1') = 'APPROVED',
   'X4 : KYC simulé approuvé : dossier APPROVED');
 select t.check((select enrolment_level from profiles where id = auth.uid()) = 'N1', 'X4 : montée au niveau N1');
-select t.check((select array_agg(event order by id) from enrolment_events where profile_id = auth.uid()) = array['CASE_SUBMITTED','KYC_RESULT','LEVEL_CHANGED','CASE_APPROVED'],
+select t.check((select array_agg(event order by id) from enrolment_events where profile_id = auth.uid()) = array['CONSENT_RECORDED','CASE_SUBMITTED','KYC_RESULT','LEVEL_CHANGED','CASE_APPROVED'],   -- lot B : consentement journalisé
   'X4 : soumission, résultat KYC, changement de niveau et décision journalisés');
 select t.check((select (v->>'level') = 'N1' and v->'case'->>'status' = 'APPROVED' from t.j('select my_enrolment()') v), 'X4 : my_enrolment : niveau et dernier dossier');
-select t.hint($$select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'))$$, 'ALREADY_ENROLLED', 'X4 : niveau déjà atteint');
+select t.hint($$select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent())$$, 'ALREADY_ENROLLED', 'X4 : niveau déjà atteint');
 select save_draft('{"id":"fd100000-0000-4000-8000-000000000001","vertical":"EDUCATION","creatorRole":"REQUESTER","counterpartyPhone":"+33625550001"}');
 select t.check(exists (select 1 from transactions where id = 'fd100000-0000-4000-8000-000000000001'), 'X4 : N1 : initier une demande en demandeur accepté');
 select t.hint($$select save_draft('{"id":"fd100000-0000-4000-8000-000000000003","vertical":"EDUCATION","creatorRole":"PROVIDER","counterpartyPhone":"+33625550001"}')$$,
@@ -125,7 +133,7 @@ select t.admin();
 -- ---------- KYC refusé ----------
 update app_config set value = 'REJECTED' where key = 'kyc_simulated_result';
 select t.login('fd000000-0000-4000-8000-000000000006');
-insert into t.res values ('rej', (select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'))));
+insert into t.res values ('rej', (select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent())));
 select t.check((select v->>'status' = 'REJECTED' and length(v->>'rejectionReason') >= 3 from t.res where k = 'rej'), 'X4 : KYC refusé : dossier REJECTED avec motif');
 select t.check((select enrolment_level from profiles where id = auth.uid()) = 'N0', 'X4 : refus : niveau inchangé');
 select t.admin();
@@ -133,10 +141,10 @@ select t.admin();
 -- ---------- KYC en revue manuelle, puis décision du personnel ----------
 update app_config set value = 'REVIEW' where key = 'kyc_simulated_result';
 select t.login('fd000000-0000-4000-8000-000000000008');
-insert into t.res values ('rev', (select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'))));
+insert into t.res values ('rev', (select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent())));
 insert into t.ids values ('rev', ((select v->>'id' from t.res where k = 'rev'))::uuid);
 select t.check((select v->>'status' = 'SUBMITTED' and v->>'kycResult' = 'REVIEW' from t.res where k = 'rev'), 'X4 : KYC « revue » : dossier en attente du bureau');
-select t.hint($$select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'))$$, 'ENROLMENT_PENDING', 'X4 : un seul dossier en cours');
+select t.hint($$select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent())$$, 'ENROLMENT_PENDING', 'X4 : un seul dossier en cours');
 select t.hint($$select claim_enrolment_case((select v from t.ids where k = 'rev'))$$, 'VALIDATOR_ONLY', 'X4 : prise en charge réservée au personnel');
 select t.check((select count(*) from enrolment_cases) = 1, 'X4 : RLS : le titulaire ne voit que ses dossiers');
 select t.login('fd000000-0000-4000-8000-000000000001');
@@ -146,7 +154,7 @@ select t.check((select count(*) from enrolment_cases where profile_id = 'fd00000
 -- Pièces : bucket distinct, lecture après consultation journalisée seulement (titulaire ou relecteur du dossier).
 select t.admin();
 insert into storage.objects(bucket_id, name) select 'identity', storage_path from enrolment_documents where case_id = (select v from t.ids where k = 'rev');
-insert into t.ids values ('idoc', (select id from enrolment_documents where case_id = (select v from t.ids where k = 'rev') and kind = 'ID_DOCUMENT'));
+insert into t.ids values ('idoc', (select id from enrolment_documents where case_id = (select v from t.ids where k = 'rev') and kind = 'ID_DOCUMENT' and side = 'FRONT'));
 select t.login('fd000000-0000-4000-8000-000000000008');
 select t.check((select count(*) from storage.objects where bucket_id = 'identity' and name like 'fd000000-0000-4000-8000-000000000008/%') = 0,
   'X4 : stockage : pièce d’identité illisible sans consultation journalisée, même pour le titulaire');
@@ -176,7 +184,7 @@ select t.check((select v->>'status' from t.res where k = 'dec') = 'APPROVED', 'X
 select t.check((select enrolment_level from profiles where id = 'fd000000-0000-4000-8000-000000000008') = 'N1', 'X4 : niveau relevé par la revue');
 select t.hint($$select decide_enrolment((select v from t.ids where k = 'rev'), false, 'trop tard')$$, 'CASE_CLOSED', 'X4 : dossier tranché : décision définitive');
 -- Le personnel n’examine pas son propre dossier.
-select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'));
+select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent());
 select t.login('fd000000-0000-4000-8000-000000000004');
 select t.hint($$select claim_enrolment_case((select id from enrolment_cases where profile_id = auth.uid()))$$, 'SELF_REVIEW', 'X4 : pas de revue de son propre dossier');
 select t.admin();
@@ -184,9 +192,9 @@ select t.admin();
 -- ---------- N2 (KYC) puis N3 (revue manuelle) ----------
 update app_config set value = 'APPROVED' where key = 'kyc_simulated_result';
 select t.login('fd000000-0000-4000-8000-000000000003');
-select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'));
-select t.hint($$select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION'))$$, 'DOCUMENT_REQUIRED', 'X4 : N2 sans justificatif d’activité refusé');
-select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION', 'ACTIVITY_PROOF'), '{"registrationNumber":"RC/YAO/2026/B/0001"}');
+select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent());
+select t.hint($$select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION'), '{}', t.consent())$$, 'DOCUMENT_REQUIRED', 'X4 : N2 sans justificatif d’activité refusé');
+select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION', 'ACTIVITY_PROOF'), '{"registrationNumber":"RC/YAO/2026/B/0001"}', t.consent());
 select t.check((select enrolment_level from profiles where id = auth.uid()) = 'N2', 'X4 : commerçant : N1 puis N2 par l’adaptateur KYC');
 select save_draft('{"id":"fd100000-0000-4000-8000-000000000003","vertical":"EDUCATION","creatorRole":"PROVIDER","counterpartyPhone":"+33625550001"}');
 select t.check(exists (select 1 from transactions where id = 'fd100000-0000-4000-8000-000000000003'), 'X4 : N2 : initier en prestataire accepté');

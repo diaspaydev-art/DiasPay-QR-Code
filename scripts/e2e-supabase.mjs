@@ -323,6 +323,31 @@ try {
     await see('Votre profil', 20_000);
     await see('Étape 2 sur 3', 5_000);
     step('numéro ajouté par code SMS, puis profil (étape 2 sur 3)');
+
+    // Lot B (T6) : profil, biométrie, compte prêt, puis vérification N1 jusqu’à « Identité vérifiée » (KYC simulé du
+    // serveur : kyc_simulated_result = APPROVED sur le projet de développement) [V-02, V-06].
+    await fill('Nom complet', 'Awa Ndongo (test e2e)'); await tap('Choisir un pays'); await tap('France'); await tap('Continuer');
+    if (page.url().includes('biometrics')) await tap('Continuer');
+    await see('Votre compte est prêt', 20_000);
+    await tap('Vérifier mon identité');
+    await see('N1, particulier', 15_000);
+    await tap('Passer au niveau N1');
+    await see('Votre pièce d’identité', 15_000);
+    for (const side of ['Recto', 'Verso']) {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click(page.getByRole('button', { name: new RegExp(`^${side} :`) }))]);
+      await chooser.setFiles(path.join(FIXTURES, 'piece_identite.png'));
+      await see('Photo prise', 15_000);
+    }
+    await tap('Continuer');
+    const [selfie] = await Promise.all([page.waitForEvent('filechooser'), tap('Prendre le selfie')]);
+    await selfie.setFiles(path.join(FIXTURES, 'piece_identite.png'));
+    await tap('Continuer');
+    await see('Vérifiez avant d’envoyer', 15_000);
+    await see('Awa Ndongo (test e2e)', 5_000);
+    await click(page.getByRole('checkbox'));
+    await tap('Envoyer ma demande');
+    await see('Votre identité est vérifiée', 30_000);
+    step('vérification N1 : pièce recto et verso, selfie, consentement ; KYC simulé ; « Identité vérifiée »');
   } else {
     console.log('  (étape e-mail ignorée : E2E_STAFF_PASSWORD non fourni)');
   }

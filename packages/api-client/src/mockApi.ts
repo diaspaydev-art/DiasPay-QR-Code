@@ -6,15 +6,15 @@ import {
   formatReference, isAutoReleasable, messageError, normalizeReference, paymentOutcome, rejectRequestDecision, requestInfoDecision,
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
-  SimulatedKycAdapter, applyKycResult, checkBeneficiary, isAllowedKind, checkEnrolmentSubmission, checkInitiation, enrolmentRoute, checkLimits, DEV_ENROLMENT_LIMITS,
+  IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, SimulatedKycAdapter, applyKycResult, checkBeneficiary, checkIdentityFile, isAllowedKind, checkEnrolmentSubmission, checkInitiation, enrolmentRoute, checkLimits, DEV_ENROLMENT_LIMITS,
 } from '@diaspay/domain';
 import type {
   Actor, ChainedAuditEntry, CreatorRole, DisputeOutcome, DraftDocument, FundsState, DraftDocumentInput, IncomingWebhook, LedgerState, ModuleCode, NeedDraft,
   RequestModule, RequestMessageKind, TrancheStatus, TxRole,
-  EnrolmentDocumentInput, EnrolmentLevel, KycPort, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod,
+  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod,
 } from '@diaspay/domain';
 import type {
-  AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentView, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
+  AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
   TrancheToken, Transaction, TransactionApi,
 } from './types';
 import { ApiError, MemoryDraftStore, SEED_PROVIDERS, foldText, newId, uriHasher } from './need';
@@ -1085,29 +1085,114 @@ export class MockApi implements TransactionApi {
   async getEnrolment(): Promise<EnrolmentView> {
     const user = this.requireUser();
     const last = this.enrolments[user.id]?.cases.at(-1);
-    return { level: this.levelOf(user), ...(last ? { case: structuredClone(last) } : {}) };
+    return { level: this.levelOf(user), ...(last ? { case: this.caseView(last) } : {}) };
   }
 
-  async submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string> }): Promise<EnrolmentCaseView> {
+  async submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string>; consents?: ConsentInput[] }): Promise<EnrolmentCaseView> {
     this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const user = this.requireUser();
     const entry = (this.enrolments[user.id] ??= { cases: [] });
     checkEnrolmentSubmission({
-      userId: user.id, current: this.levelOf(user), requested: input.level, documents: input.documents,
-      hasOpenCase: entry.cases.some((c) => c.status === 'SUBMITTED' || c.status === 'IN_REVIEW'),
+      userId: user.id, current: this.levelOf(user), requested: input.level, documents: input.documents, consents: input.consents,
+      hasOpenCase: entry.cases.some((c) => c.status === 'SUBMITTED' || c.status === 'IN_REVIEW' || c.status === 'RESUBMIT_REQUESTED'),
     });
-    const c: EnrolmentCaseView = { id: newId('enr'), requestedLevel: input.level, status: 'SUBMITTED', route: enrolmentRoute(input.level), submittedAt: this.clock().toISOString() };
+    const documents: EnrolmentDocumentView[] = input.documents.map((d) => ({
+      id: newId('ed'), kind: d.kind, ...(d.documentType ? { documentType: d.documentType } : {}), ...(d.side ? { side: d.side } : {}), status: 'SUBMITTED',
+    }));
+    const c: EnrolmentCaseView = {
+      id: newId('enr'), requestedLevel: input.level, status: 'SUBMITTED', route: enrolmentRoute(input.level), submittedAt: this.clock().toISOString(), documents,
+    };
     entry.cases.push(c);
-    if (c.route === 'KYC') {
-      const r = await this.kyc.check({ caseId: c.id, userId: user.id, level: input.level as 'N1' | 'N2', documents: input.documents });
-      c.kycResult = r.result;
-      c.status = applyKycResult(c.status, r.result);
-      if (c.status !== 'SUBMITTED') c.reviewedAt = this.clock().toISOString();
-      if (c.status === 'REJECTED') c.rejectionReason = r.reason ?? 'Vérification d’identité refusée';
-      if (c.status === 'APPROVED') entry.level = input.level;
+    this.notifyEnrolment(c);
+    if (c.route === 'KYC') await this.runKyc(user, c, false);
+    this.emit();
+    return this.caseView(c);
+  }
+
+  /** Lot B (T6) : issue du KYC simulé (comme app_config.kyc_simulated_result, mock_mode). */
+  setKycOutcome(outcome: SimulatedKycOutcome): void {
+    if (this.kyc instanceof SimulatedKycAdapter) this.kyc.setResult(outcome);
+  }
+
+  /** Lot B : dossier vu par le titulaire (pièces remplacées masquées). */
+  private caseView(c: EnrolmentCaseView): EnrolmentCaseView {
+    const v = structuredClone(c);
+    if (v.documents) v.documents = v.documents.filter((d) => d.status !== 'SUPERSEDED');
+    return v;
+  }
+
+  /** Alerte à chaque changement de statut d’un dossier (miroir de _notify_enrolment). */
+  private notifyEnrolment(c: EnrolmentCaseView): void {
+    const base = { txId: '', caseId: c.id, level: c.requestedLevel };
+    const at = this.clock().toISOString();
+    if (c.status === 'RESUBMIT_REQUESTED') {
+      const d = c.documents?.find((x) => x.status === 'RESUBMIT');
+      this.pushNotification({ type: 'ENROLMENT_RESUBMIT', ...base, reason: d?.reason ?? '', ...(d ? { documentKind: d.kind } : {}), ...(d?.side ? { side: d.side } : {}) }, at, false);
+    } else if (c.status === 'REJECTED') {
+      this.pushNotification({ type: 'ENROLMENT_REJECTED', ...base, reason: c.rejectionReason ?? '' }, at, false);
+    } else {
+      const type = c.status === 'APPROVED' ? 'ENROLMENT_APPROVED' : c.status === 'IN_REVIEW' ? 'ENROLMENT_IN_REVIEW' : 'ENROLMENT_SUBMITTED';
+      this.pushNotification({ type, ...base }, at, false);
+    }
+  }
+
+  /** Vérification automatique (miroir de _simulate_kyc et _apply_kyc) : acceptée, refusée, en revue, ou une pièce à reprendre. */
+  private async runKyc(user: MockUser, c: EnrolmentCaseView, resubmission: boolean): Promise<void> {
+    const active = (c.documents ?? []).filter((d) => d.status !== 'SUPERSEDED');
+    const r = await this.kyc.check({
+      caseId: c.id, userId: user.id, level: c.requestedLevel as 'N1' | 'N2', resubmission,
+      documents: active.map((d) => ({ kind: d.kind, path: '', ...(d.documentType ? { documentType: d.documentType } : {}), ...(d.side ? { side: d.side } : {}) })),
+    } as never);
+    c.kycResult = r.result;
+    const before = c.status;
+    c.status = applyKycResult(c.status, r.result);
+    const now = this.clock().toISOString();
+    if (c.status === 'APPROVED') {
+      for (const d of active) if (d.status === 'SUBMITTED' || d.status === 'RESUBMIT') d.status = 'ACCEPTED';
+      c.reviewedAt = now;
+      (this.enrolments[user.id] ??= { cases: [] }).level = c.requestedLevel;
+    } else if (c.status === 'REJECTED') {
+      c.reviewedAt = now;
+      c.rejectionReason = r.reason ?? 'Vérification d’identité refusée';
+    } else if (c.status === 'RESUBMIT_REQUESTED') {
+      const target = active[r.documentIndex ?? 0];
+      for (const d of active) if (d.status === 'SUBMITTED') d.status = 'ACCEPTED';
+      if (target) { target.status = 'RESUBMIT'; target.reason = r.reason ?? 'Pièce illisible'; }
+    }
+    if (c.status !== before) this.notifyEnrolment(c);
+  }
+
+  async uploadIdentityFile(file: { uri: string; mimeType: string; sizeBytes: number; contentHash?: string }, onProgress?: (p: number) => void): Promise<IdentityFile> {
+    const user = this.requireUser();
+    if (!IDENTITY_MIME_TYPES.includes(file.mimeType)) throw new ApiError('FILE_TYPE', 'Format attendu : JPEG, PNG ou PDF');
+    if (file.sizeBytes <= 0 || file.sizeBytes > IDENTITY_MAX_BYTES) throw new ApiError('FILE_TOO_LARGE', 'Pièce vide ou de plus de 10 Mo');
+    onProgress?.(0);
+    const contentHash = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType: file.mimeType, sizeBytes: file.sizeBytes } as never))!;
+    await sleep(this.uploadDelayMs);
+    onProgress?.(1);
+    const ext = file.mimeType === 'application/pdf' ? 'pdf' : file.mimeType === 'image/png' ? 'png' : 'jpg';
+    return { path: `${user.id}/${newId('id')}.${ext}`, contentHash, mimeType: file.mimeType, sizeBytes: file.sizeBytes };
+  }
+
+  async resubmitEnrolmentDocument(documentId: string, file: IdentityFile): Promise<EnrolmentView> {
+    this.requirePhone();   // lot B (T5)
+    const user = this.requireUser();
+    const entry = this.enrolments[user.id];
+    const c = entry?.cases.find((x) => x.documents?.some((d) => d.id === documentId));
+    const d = c?.documents?.find((x) => x.id === documentId);
+    if (!c || !d) throw new ApiError('NOT_FOUND', 'Pièce introuvable');
+    if (d.status !== 'RESUBMIT' || c.status !== 'RESUBMIT_REQUESTED') throw new ApiError('DOCUMENT_NOT_RESUBMITTABLE', 'Cette pièce n’est pas à reprendre');
+    checkIdentityFile(user.id, file);
+    d.status = 'SUPERSEDED';
+    c.documents!.push({ id: newId('ed'), kind: d.kind, ...(d.documentType ? { documentType: d.documentType } : {}), ...(d.side ? { side: d.side } : {}), status: 'SUBMITTED' });
+    if (!c.documents!.some((x) => x.status === 'RESUBMIT')) {
+      c.status = 'SUBMITTED';
+      c.kycResult = undefined;
+      this.notifyEnrolment(c);
+      if (c.route === 'KYC') await this.runKyc(user, c, true);
     }
     this.emit();
-    return structuredClone(c);
+    return this.getEnrolment();
   }
 
   /**

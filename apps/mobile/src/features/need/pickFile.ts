@@ -36,7 +36,7 @@ async function reencode(asset: { uri: string; width: number; height: number; fil
 }
 
 /** Choisit une pièce. Les permissions sont demandées au moment de l’action ; un refus est signalé. */
-export async function pickFile(source: PickSource): Promise<PickResult> {
+export async function pickFile(source: PickSource, opts2: { front?: boolean } = {}): Promise<PickResult> {
   if (source === 'document') {
     const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/jpeg', 'image/png'], copyToCacheDirectory: true });
     if (r.canceled || !r.assets[0]) return { kind: 'cancelled' };
@@ -52,7 +52,9 @@ export async function pickFile(source: PickSource): Promise<PickResult> {
     const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return { kind: 'denied' };
   }
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false, exif: false };
+  // Lot B (T6) : selfie : caméra frontale.
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false, exif: false,
+    ...(opts2.front ? { cameraType: ImagePicker.CameraType.front } : {}) };
   const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets[0]) return { kind: 'cancelled' };
   const a = r.assets[0];

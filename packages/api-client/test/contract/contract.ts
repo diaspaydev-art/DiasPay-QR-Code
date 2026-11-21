@@ -5,7 +5,7 @@
  * dans docs/supabase-setup.md.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODULES, emptyDraft, isErrorCode, trackingLabel } from '@diaspay/domain';
+import { DEFAULT_MODULES, IDENTITY_CONSENT, emptyDraft, isErrorCode, trackingLabel } from '@diaspay/domain';
 import type { DisputeOutcome, DraftDocumentInput, NeedDraft, Vertical } from '@diaspay/domain';
 import { isSent, isToPay, newUuid, placeIn } from '../../src';
 import type { Transaction, TransactionApi } from '../../src';
@@ -41,6 +41,13 @@ export interface Harness {
    * (serveur sans E2E_STAFF_PASSWORD pour se connecter au compte e-mail de test).
    */
   withoutPhone?(): Promise<ContractApi>;
+  /**
+   * Lot B (T6) : compte N0 avec numéro vérifié, pour le dépôt N1 ; kyc : issue prévue du KYC simulé (le simulateur la
+   * règle, le serveur la lit dans app_config.kyc_simulated_result).
+   */
+  enrolee?(): Promise<{ api: ContractApi; kyc: 'APPROVED' | 'RESUBMIT_BACK' }>;
+  /** Lot B (T6) : fichier de pièce d’identité à envoyer (photo ou PDF). */
+  identityFile(name: string): { uri: string; mimeType: string; sizeBytes: number };
   timeout: number;
 }
 
@@ -509,27 +516,67 @@ export function contractSuite(h: Harness): void {
     }, t * 3);
   });
 
-  describe('lot X version 2 (X4) : enrôlement', () => {
-    it('N1 par la vérification simulée, puis niveau atteint ; pièces hors de son dossier refusées', async () => {
+  describe('lot X version 2 (X4) et lot B (T6) : enrôlement', () => {
+    const consents = [{ purpose: 'IDENTITY_VERIFICATION' as const, version: IDENTITY_CONSENT.version, locale: 'fr' as const }];
+    const hash = () => newUuid().replace(/-/g, '').padEnd(64, '0');
+    const docs = (owner: string) => [
+      { kind: 'ID_DOCUMENT', documentType: 'ID_CARD' as const, side: 'FRONT' as const, path: `${owner}/contrat-recto-${newUuid()}.jpg`, contentHash: hash(), mimeType: 'image/jpeg', sizeBytes: 2_000 },
+      { kind: 'ID_DOCUMENT', documentType: 'ID_CARD' as const, side: 'BACK' as const, path: `${owner}/contrat-verso-${newUuid()}.jpg`, contentHash: hash(), mimeType: 'image/jpeg', sizeBytes: 2_000 },
+      { kind: 'SELFIE', path: `${owner}/contrat-selfie-${newUuid()}.jpg`, contentHash: hash(), mimeType: 'image/jpeg', sizeBytes: 2_000 },
+    ];
+
+    it('compte de contrat au niveau N1 ; pièces hors de son dossier refusées', async () => {
       const me = await h.as('PAYER');
       const uid = await h.userId('PAYER');
-      const docs = (owner: string) => [
-        { kind: 'ID_DOCUMENT', path: `${owner}/contrat-id-${newUuid()}.jpg`, mimeType: 'image/jpeg', sizeBytes: 2_000 },
-        { kind: 'SELFIE', path: `${owner}/contrat-selfie-${newUuid()}.jpg`, mimeType: 'image/jpeg', sizeBytes: 2_000 },
-      ];
       // Le compte de test du serveur garde son niveau d’un passage à l’autre : N0 la première fois seulement.
       if ((await me.getEnrolment()).level === 'N0') {
-        expect(await code(me.submitEnrolment({ level: 'N1', documents: docs('un-autre-compte') }))).toBe('VALIDATION');
-        expect(await code(me.submitEnrolment({ level: 'N1', documents: docs(uid).slice(0, 1) }))).toBe('DOCUMENT_REQUIRED');
-        const c = await me.submitEnrolment({ level: 'N1', documents: docs(uid) });
-        expect(c).toMatchObject({ requestedLevel: 'N1', status: 'APPROVED', route: 'KYC', kycResult: 'APPROVED' });
+        expect(await code(me.submitEnrolment({ level: 'N1', documents: docs('un-autre-compte'), consents }))).toBe('VALIDATION');
+        expect(await code(me.submitEnrolment({ level: 'N1', documents: docs(uid).slice(0, 1), consents }))).toBe('DOCUMENT_REQUIRED');
+        await me.submitEnrolment({ level: 'N1', documents: docs(uid), consents });
       }
-      const after = await me.getEnrolment();
-      expect(after.level).toBe('N1');
-      expect(await code(me.submitEnrolment({ level: 'N1', documents: docs(uid) }))).toBe('ALREADY_ENROLLED');
-      expect(await code(me.submitEnrolment({ level: 'N2', documents: [{ kind: 'BUSINESS_REGISTRATION', path: 'un-autre-compte/rc.pdf' }] }))).toBe('VALIDATION');
-      expect(await code(me.submitEnrolment({ level: 'N2', documents: [{ kind: 'BUSINESS_REGISTRATION', path: `${uid}/rc.pdf` }] }))).toBe('DOCUMENT_REQUIRED');
+      expect((await me.getEnrolment()).level).toBe('N1');
+      expect(await code(me.submitEnrolment({ level: 'N1', documents: docs(uid), consents }))).toBe('ALREADY_ENROLLED');
+      expect(await code(me.submitEnrolment({ level: 'N2', documents: [{ kind: 'BUSINESS_REGISTRATION', path: 'un-autre-compte/rc.pdf', contentHash: hash() }], consents }))).toBe('VALIDATION');
+      expect(await code(me.submitEnrolment({ level: 'N2', documents: [{ kind: 'BUSINESS_REGISTRATION', path: `${uid}/rc.pdf`, contentHash: hash() }], consents }))).toBe('DOCUMENT_REQUIRED');
     }, h.timeout);
+
+    if (h.enrolee) {
+      it('lot B (T6) : N0 → N1 : pièces envoyées, consentement, KYC simulé (pièce à reprendre si prévu), nom figé [V-02, V-05, V-06]', async () => {
+        const { api, kyc } = await h.enrolee!();
+        expect((await api.getEnrolment()).level).toBe('N0');
+        const up = async (name: string) => api.uploadIdentityFile(h.identityFile(name));
+        const [front, back, selfie] = [await up('recto'), await up('verso'), await up('selfie')];
+        expect(front.contentHash).toMatch(/^[0-9a-f]{64}$/);
+        const documents = [
+          { kind: 'ID_DOCUMENT', documentType: 'ID_CARD' as const, side: 'FRONT' as const, ...front },
+          { kind: 'ID_DOCUMENT', documentType: 'ID_CARD' as const, side: 'BACK' as const, ...back },
+          { kind: 'SELFIE', ...selfie },
+        ];
+        expect(await code(api.submitEnrolment({ level: 'N1', documents }))).toBe('CONSENT_REQUIRED');
+        expect(await code(api.submitEnrolment({ level: 'N1', documents: [documents[0]!, documents[2]!], consents }))).toBe('DOCUMENT_REQUIRED');
+        const c = await api.submitEnrolment({ level: 'N1', documents, consents });
+        if (kyc === 'RESUBMIT_BACK') {
+          expect(c.status).toBe('RESUBMIT_REQUESTED');
+          const view = await api.getEnrolment();
+          const back0 = view.case!.documents!.find((d) => d.side === 'BACK')!;
+          expect(back0.status).toBe('RESUBMIT');
+          expect(back0.reason!.length).toBeGreaterThan(3);
+          expect(view.case!.documents!.filter((d) => d.status === 'ACCEPTED').length).toBe(2);
+          const frontId = view.case!.documents!.find((d) => d.side === 'FRONT')!.id;
+          expect(await code(api.resubmitEnrolmentDocument(frontId, await up('recto-bis')))).toBe('DOCUMENT_NOT_RESUBMITTABLE');
+          const after = await api.resubmitEnrolmentDocument(back0.id, await up('verso-net'));
+          expect(after.case!.status).toBe('APPROVED');
+          expect(after.case!.documents!.find((d) => d.side === 'FRONT')!.id).toBe(frontId);   // pièce acceptée conservée
+        } else {
+          expect(c.status).toBe('APPROVED');
+        }
+        const final = await api.getEnrolment();
+        expect(final.level).toBe('N1');
+        expect(final.case!.documents!.every((d) => d.status === 'ACCEPTED')).toBe(true);
+        const alerts = (await api.listNotifications()).map((n) => n.event.type);
+        expect(alerts).toContain('ENROLMENT_APPROVED');
+      }, h.timeout * 2);
+    }
   });
 
   describe('lot X version 2 (X5) : devis, accepter et payer', () => {

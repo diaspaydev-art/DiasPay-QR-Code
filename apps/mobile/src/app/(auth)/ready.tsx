@@ -15,6 +15,7 @@ export default function Ready() {
     <Screen style={st.content} footer={(
       <>
         <Button label={t('discoverHome')} onPress={() => router.replace('/home')} />
+        <Button tone="secondary" label={t('verifyIdentity')} onPress={() => router.replace('/levels')} />
       </>
     )}>
       <View style={st.seal}><Logo size={96} /></View>

@@ -8,7 +8,7 @@ import { api } from '@/state/api';
 import { useTransactions } from '@/state/queries';
 import { useNotificationsQuery } from '@/state/queries';
 import { EmptyState, QueryGate } from '@/ui/states';
-import { alertKeys, groupByDay } from '@/features/alerts/alerts';
+import { alertKeys, groupByDay, isEnrolmentAlert } from '@/features/alerts/alerts';
 import type { DisputeResolvedOutcome } from '@/features/alerts/alerts';
 import { IllustrationBellCheck, Screen } from '@/ui';
 import { Text } from '@/ui/text';
@@ -30,7 +30,8 @@ export default function Alerts() {
 
   async function open(n: AppNotification) {
     await api.markNotificationRead(n.id).catch(() => undefined);
-    router.push(`/tx/${n.event.txId}`);
+    if (isEnrolmentAlert(n)) router.push('/verify/status');
+    else router.push(`/tx/${n.event.txId}`);
   }
 
   if (list && list.length === 0) {

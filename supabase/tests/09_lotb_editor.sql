@@ -54,7 +54,8 @@ grant execute on all functions in schema t to anon, authenticated;
 insert into auth.users(id, phone) values
  ('fdb00000-0000-4000-8000-000000000001','33625580001'),   -- payeur, numéro vérifié
  ('fdb00000-0000-4000-8000-000000000006','33625580006'),   -- demandeur N1 (initiateur)
- ('fdb00000-0000-4000-8000-000000000007','33625580007');   -- validateur non partie
+ ('fdb00000-0000-4000-8000-000000000007','33625580007'),   -- validateur non partie
+ ('fdb00000-0000-4000-8000-000000000008','33625580008');   -- particulier N0 (dossier refusé, hors mock_mode)
 insert into auth.users(id, email) values
  ('fdb00000-0000-4000-8000-000000000011','lotb-mail-1@example.test'),   -- compte e-mail sans numéro
  ('fdb00000-0000-4000-8000-000000000012','lotb-mail-2@example.test'),   -- compte e-mail, numéro ajouté après coup
@@ -72,6 +73,24 @@ create function t.health_request(p_id uuid, p_payer text) returns jsonb language
     'tranches', jsonb_build_array(jsonb_build_object('label', 'Soins', 'amountMinor', '180000')))
 $$;
 grant execute on function t.health_request(uuid, text) to authenticated;
+-- Pièces d’un dossier N1 (lot B) : carte d’identité recto et verso, ou passeport (page avec photo), et un selfie.
+create function t.n1(p_uid uuid, p_type text default 'ID_CARD') returns jsonb language sql as $$
+  select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('kind', k, 'documentType', case when k = 'ID_DOCUMENT' then p_type end, 'side', sd,
+    'path', p_uid::text || '/n1-' || lower(k) || coalesce('-' || lower(sd), '') || '-' || substr(md5(random()::text), 1, 8) || '.jpg',
+    'contentHash', encode(extensions.digest(k || coalesce(sd, '') || random()::text, 'sha256'), 'hex'), 'mimeType', 'image/jpeg', 'sizeBytes', 250000)))
+  from (values ('ID_DOCUMENT', case when p_type = 'PASSPORT' then 'PHOTO_PAGE' else 'FRONT' end),
+               ('ID_DOCUMENT', case when p_type = 'PASSPORT' then null else 'BACK' end), ('SELFIE', null)) v(k, sd)
+  where not (k = 'ID_DOCUMENT' and sd is null)
+$$;
+create function t.consent(p_version text default 'identite-2026-11-21') returns jsonb language sql as $$
+  select jsonb_build_array(jsonb_build_object('purpose', 'IDENTITY_VERIFICATION', 'version', p_version, 'locale', 'fr'))
+$$;
+create function t.file(p_uid uuid, p_name text) returns jsonb language sql as $$
+  select jsonb_build_object('path', p_uid::text || '/' || p_name, 'contentHash', encode(extensions.digest(p_name || random()::text, 'sha256'), 'hex'),
+                            'mimeType', 'image/jpeg', 'sizeBytes', 240000)
+$$;
+grant execute on function t.n1(uuid, text), t.consent(text), t.file(uuid, text) to authenticated;
+
 select t.check((select value from app_config where key = 'mock_mode') = 'true', 'prérequis : mock_mode = true');
 
 -- ===================== T2 : réglages (0036) =====================
@@ -152,6 +171,112 @@ begin
   perform t.check(m is not null and m not like '%Payeur%' and m not like '%fdb00000%' and m not like '%25 58 00 01%',
     'T5 : le message ne nomme ni l’autre compte ni le numéro');
 end $$;
+
+-- ===================== T6 : enrôlement N1 (0038) =====================
+select t.check((select count(*) from consent_texts where purpose = 'IDENTITY_VERIFICATION' and version = 'identite-2026-11-21') = 2,
+  'T6 : texte du consentement publié en français et en anglais');
+select t.fails($$update consent_texts set body = 'autre texte modifié' where version = 'identite-2026-11-21'$$, 'T6 : un texte de consentement publié ne se modifie pas');
+select t.login('fdb00000-0000-4000-8000-000000000001');
+select t.check((select count(*) from consent_texts) >= 2, 'T6 : textes de consentement lisibles par un utilisateur connecté');
+select t.fails($$insert into consents(profile_id, purpose, text_version, locale) values (auth.uid(), 'IDENTITY_VERIFICATION', 'identite-2026-11-21', 'fr')$$,
+  'T6 : un consentement ne s’écrit pas directement (seulement par submit_enrolment)');
+-- Règles de dépôt [V-02].
+select t.hint($$select submit_enrolment('N1', t.n1(auth.uid()), '{}')$$, 'CONSENT_REQUIRED', 'T6 : sans consentement : refusé [V-02]');
+select t.hint($$select submit_enrolment('N1', t.n1(auth.uid()), '{}', t.consent('version-inconnue'))$$, 'CONSENT_REQUIRED', 'T6 : version de consentement inconnue : refusée');
+select t.hint($$select submit_enrolment('N1', (select jsonb_agg(x) from jsonb_array_elements(t.n1(auth.uid())) x where x->>'side' is distinct from 'BACK'), '{}', t.consent())$$,
+  'DOCUMENT_REQUIRED', 'T6 : carte d’identité sans verso : refusée [V-02]');
+select t.hint($$select submit_enrolment('N1', (select jsonb_agg(x) from jsonb_array_elements(t.n1(auth.uid())) x where x->>'kind' <> 'SELFIE'), '{}', t.consent())$$,
+  'DOCUMENT_REQUIRED', 'T6 : sans selfie : refusé [V-02]');
+select t.hint($$select submit_enrolment('N1', (select jsonb_agg(x - 'contentHash') from jsonb_array_elements(t.n1(auth.uid())) x), '{}', t.consent())$$,
+  'HASH_REQUIRED', 'T6 : pièce sans empreinte : refusée');
+select t.hint($$select submit_enrolment('N1', (select jsonb_agg(x || '{"sizeBytes": 10485761}') from jsonb_array_elements(t.n1(auth.uid())) x), '{}', t.consent())$$,
+  'FILE_TOO_LARGE', 'T6 : pièce de plus de 10 Mo : refusée');
+select t.hint($$select submit_enrolment('N1', (select jsonb_agg(x || '{"mimeType": "image/heic"}') from jsonb_array_elements(t.n1(auth.uid())) x), '{}', t.consent())$$,
+  'FILE_TYPE', 'T6 : format autre que JPEG, PNG ou PDF : refusé');
+select t.check(not exists (select 1 from enrolment_cases where profile_id = auth.uid()), 'T6 : aucun dossier créé par les dépôts refusés');
+
+-- KYC simulé « verso à reprendre » : seule la pièce désignée est à reprendre, avec son motif [V-05].
+select t.admin();
+update app_config set value = 'RESUBMIT_BACK' where key = 'kyc_simulated_result';
+select t.login('fdb00000-0000-4000-8000-000000000001');
+insert into t.res values ('rs', (select submit_enrolment('N1', t.n1(auth.uid()), '{}', t.consent())));
+select t.check((select v->>'status' from t.res where k = 'rs') = 'RESUBMIT_REQUESTED' and (select v->>'kycResult' from t.res where k = 'rs') = 'RESUBMIT',
+  'T6 : KYC simulé : pièce à reprendre (RESUBMIT_REQUESTED)');
+insert into t.res values ('me1', my_enrolment());
+select t.check((select count(*) from jsonb_array_elements((select v from t.res where k = 'me1')->'case'->'documents') x
+                 where x->>'side' = 'BACK' and x->>'status' = 'RESUBMIT' and length(x->>'reason') >= 3) = 1
+           and (select count(*) from jsonb_array_elements((select v from t.res where k = 'me1')->'case'->'documents') x where x->>'status' = 'ACCEPTED') = 2,
+  'T6 : suivi : verso à reprendre avec motif, recto et selfie acceptés');
+select t.check(position('path' in (select v::text from t.res where k = 'me1')) = 0 and position('n1-' in (select v::text from t.res where k = 'me1')) = 0,
+  'T6 : suivi : aucun chemin de stockage renvoyé au titulaire');
+select t.check((select count(*) from consents where profile_id = auth.uid() and purpose = 'IDENTITY_VERIFICATION' and text_version = 'identite-2026-11-21'
+                 and accepted_at is not null and case_id = ((select v from t.res where k = 'rs')->>'id')::uuid) = 1,
+  'T6 : consentement enregistré avec son objet, la version du texte et la date [V-03]');
+select t.check((select count(*) from notifications where user_id = auth.uid() and event = 'ENROLMENT_RESUBMIT'
+                 and payload->>'side' = 'BACK' and length(payload->>'reason') >= 3) = 1,
+  'T6 : alerte « pièce à reprendre » avec le motif');
+select t.fails($$update enrolment_documents set status = 'ACCEPTED' where profile_id = auth.uid() and status = 'RESUBMIT'$$,
+  'T6 : le titulaire ne change pas lui-même le statut d’une pièce (aucun droit d’écriture)');
+select t.check((select count(*) from enrolment_documents where profile_id = auth.uid() and status = 'RESUBMIT') = 1, 'T6 : statut relu : toujours à reprendre');
+insert into t.ids select 'front', id from enrolment_documents where profile_id = auth.uid() and side = 'FRONT';
+insert into t.ids select 'back', id from enrolment_documents where profile_id = auth.uid() and side = 'BACK';
+select t.hint($$select resubmit_enrolment_document((select v from t.ids where k = 'front'), t.file(auth.uid(), 'recto-bis.jpg'))$$,
+  'DOCUMENT_NOT_RESUBMITTABLE', 'T6 : une pièce acceptée ne se reprend pas');
+select t.hint($$select resubmit_enrolment_document((select v from t.ids where k = 'back'), t.file('fdb00000-0000-4000-8000-000000000008', 'verso.jpg'))$$,
+  'VALIDATION', 'T6 : reprise hors de son propre dossier refusée');
+select t.hint($$select submit_enrolment('N1', t.n1(auth.uid()), '{}', t.consent())$$, 'ENROLMENT_PENDING', 'T6 : dossier en reprise : pas de second dossier');
+select t.login('fdb00000-0000-4000-8000-000000000008');
+select t.hint($$select resubmit_enrolment_document((select v from t.ids where k = 'back'), t.file(auth.uid(), 'verso.jpg'))$$,
+  'NOT_FOUND', 'T6 : un tiers ne reprend pas la pièce d’un autre');
+select t.check(not exists (select 1 from consents where profile_id = 'fdb00000-0000-4000-8000-000000000001'), 'T6 : RLS : un tiers ne lit pas les consentements');
+select t.login('fdb00000-0000-4000-8000-000000000001');
+insert into t.res values ('me2', (select resubmit_enrolment_document((select v from t.ids where k = 'back'), t.file(auth.uid(), 'verso-net.jpg'))));
+select t.check((select v->'case'->>'status' from t.res where k = 'me2') = 'APPROVED' and (select v->>'level' from t.res where k = 'me2') = 'N1',
+  'T6 : verso repris : KYC simulé accepté, niveau N1 [V-06]');
+select t.check((select status from enrolment_documents where id = (select v from t.ids where k = 'front')) = 'ACCEPTED'
+           and (select status from enrolment_documents where id = (select v from t.ids where k = 'back')) = 'SUPERSEDED'
+           and (select count(*) from enrolment_documents where replaces_id = (select v from t.ids where k = 'back') and status = 'ACCEPTED') = 1,
+  'T6 : recto accepté conservé, ancien verso remplacé, nouveau verso accepté [V-05]');
+select t.check((select array_agg(x->>'status' order by x->>'status') from jsonb_array_elements((select v from t.res where k = 'me2')->'case'->'documents') x)
+             = array['ACCEPTED','ACCEPTED','ACCEPTED'], 'T6 : suivi après reprise : trois pièces acceptées, l’ancienne masquée');
+select t.check((select count(*) from notifications where user_id = auth.uid() and event = 'ENROLMENT_APPROVED') = 1, 'T6 : alerte « identité vérifiée »');
+select t.hint($$update profiles set full_name = 'Autre Nom' where id = auth.uid()$$, 'PROFILE_PROTECTED', 'T6 : nom figé à partir de N1 [V-06, C-09]');
+select t.check((select full_name from profiles where id = auth.uid()) = 'Payeur B (test)', 'T6 : nom relu inchangé');
+select t.check((select array_agg(event order by id) from enrolment_events where profile_id = auth.uid() and event <> 'DOCUMENT_VIEWED')
+             = array['CONSENT_RECORDED','CASE_SUBMITTED','KYC_RESULT','CASE_RESUBMIT_REQUESTED','DOCUMENT_REPLACED','CASE_RESUBMITTED',
+                     'KYC_RESULT','LEVEL_CHANGED','CASE_APPROVED'],
+  'T6 : journal complet : consentement, dépôt, résultat, reprise, acceptation');
+
+-- Passeport : la page avec photo suffit ; refus simulé avec motif ; hors mock_mode, aucune simulation [V-08].
+select t.admin();
+update app_config set value = 'REJECTED' where key = 'kyc_simulated_result';
+select t.login('fdb00000-0000-4000-8000-000000000008');
+insert into t.res values ('rj', (select submit_enrolment('N1', t.n1(auth.uid(), 'PASSPORT'), '{}', t.consent())));
+select t.check((select v->>'status' from t.res where k = 'rj') = 'REJECTED' and length((select v->>'rejectionReason' from t.res where k = 'rj')) >= 3,
+  'T6 : passeport (page avec photo) reçu ; refus simulé avec motif');
+select t.check((select count(*) from notifications where user_id = auth.uid() and event = 'ENROLMENT_REJECTED' and length(payload->>'reason') >= 3) = 1,
+  'T6 : alerte de refus avec le motif');
+select t.admin();
+update app_config set value = 'false' where key = 'mock_mode';
+update app_config set value = 'APPROVED' where key = 'kyc_simulated_result';
+select t.login('fdb00000-0000-4000-8000-000000000008');
+insert into t.res values ('pr', (select submit_enrolment('N1', t.n1(auth.uid()), '{}', t.consent())));
+select t.check((select v->>'status' from t.res where k = 'pr') = 'SUBMITTED' and (select v->>'kycResult' from t.res where k = 'pr') is null,
+  'T6 : hors mock_mode : aucune simulation, le dossier attend l’adaptateur réel [V-08]');
+select t.admin();
+update app_config set value = 'true' where key = 'mock_mode';
+select t.check(not has_function_privilege('authenticated', 'apply_kyc_result(uuid, text, text, text, text, uuid)', 'EXECUTE')
+           and has_function_privilege('service_role', 'apply_kyc_result(uuid, text, text, text, text, uuid)', 'EXECUTE')
+           and not has_function_privilege('authenticated', '_simulate_kyc(uuid)', 'EXECUTE')
+           and not has_function_privilege('anon', 'resubmit_enrolment_document(uuid, jsonb)', 'EXECUTE')
+           and not has_function_privilege('anon', 'submit_enrolment(text, jsonb, jsonb, jsonb)', 'EXECUTE'),
+  'T6 : adaptateur et simulateur réservés au serveur ; rien pour anon');
+-- Résultat de l’adaptateur réel (rôle service) : pièce à reprendre désignée.
+select apply_kyc_result(((select v from t.res where k = 'pr')->>'id')::uuid, 'RESUBMIT', 'KYC-1', 'Selfie flou',
+                        'PARTENAIRE', (select id from enrolment_documents where case_id = ((select v from t.res where k = 'pr')->>'id')::uuid and kind = 'SELFIE'));
+select t.check((select status from enrolment_cases where id = ((select v from t.res where k = 'pr')->>'id')::uuid) = 'RESUBMIT_REQUESTED'
+           and (select review_reason from enrolment_documents where case_id = ((select v from t.res where k = 'pr')->>'id')::uuid and kind = 'SELFIE') = 'Selfie flou',
+  'T6 : adaptateur réel : RESUBMIT désigne une pièce et son motif');
 
 -- Droits : rien pour anon ni pour authenticated sur les fonctions internes.
 select t.check(not has_function_privilege('anon', '_require_phone(boolean)', 'EXECUTE')

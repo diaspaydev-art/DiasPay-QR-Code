@@ -50,6 +50,9 @@ export interface AlertFormat {
   outcome: (o: DisputeResolvedOutcome) => string;
 }
 
+/** Lot B (T6) : une alerte d’enrôlement ouvre le suivi de la vérification, les autres l’opération. */
+export const isEnrolmentAlert = (n: AppNotification): boolean => n.event.type.startsWith('ENROLMENT_');
+
 export function alertKeys(n: AppNotification, txs: readonly Transaction[], f: AlertFormat): AlertKeys {
   const e = n.event;
   const tx = txs.find((t) => t.id === e.txId);
@@ -81,6 +84,11 @@ export function alertKeys(n: AppNotification, txs: readonly Transaction[], f: Al
     // Lot X version 2 : paiement exécuté (règlement direct ou fonds bloqués), plan accepté par le payeur.
     case 'REQUEST_PAID': return { title: 'alert_REQUEST_PAID_title', body: 'alert_REQUEST_PAID_body', params: base };
     case 'PLAN_ACCEPTED': return { title: 'alert_PLAN_ACCEPTED_title', body: 'alert_PLAN_ACCEPTED_body', params: base };
+    // Lot B (T6) : dossier d’enrôlement (aucune opération).
+    case 'ENROLMENT_SUBMITTED': case 'ENROLMENT_IN_REVIEW': case 'ENROLMENT_APPROVED':
+      return { title: `alert_${e.type}_title`, body: `alert_${e.type}_body`, params: { level: e.level } };
+    case 'ENROLMENT_RESUBMIT': case 'ENROLMENT_REJECTED':
+      return { title: `alert_${e.type}_title`, body: `alert_${e.type}_body`, params: { level: e.level, reason: e.reason } };
   }
 }
 
@@ -88,6 +96,7 @@ export function alertKeys(n: AppNotification, txs: readonly Transaction[], f: Al
 export const ALERT_TYPES = [
   'TX_VALIDATED', 'TX_REJECTED', 'PAYMENT_READY', 'TRANCHE_CONFIRMED', 'TRANCHE_RELEASED', 'DISPUTE_OPENED', 'DISPUTE_RESOLVED',
   'PAYMENT_REQUEST_RECEIVED', 'INFO_REQUESTED', 'INFO_ANSWERED', 'REQUEST_REJECTED', 'REQUEST_PAID', 'PLAN_ACCEPTED',
+  'ENROLMENT_SUBMITTED', 'ENROLMENT_IN_REVIEW', 'ENROLMENT_RESUBMIT', 'ENROLMENT_APPROVED', 'ENROLMENT_REJECTED',
 ] as const satisfies ReadonlyArray<AppNotification['event']['type']>;
 
 /** Toutes les issues d’un litige portées par une alerte (parité des libellés outcome_*). */

@@ -34,6 +34,10 @@ select 'require_phone', coalesce((select value from app_config where key = 'requ
        'doit valoir true (lot B, T2) : sinon un utilisateur sans numéro vérifié agit comme partie ; false seulement sur décision écrite (K3, réponse du Dr)'
  where coalesce((select value from app_config where key = 'require_phone'), '') <> 'true'
 union all
+select 'kyc_simulated_result', (select value from app_config where key = 'kyc_simulated_result'),
+       'réglage dev_only du KYC simulé (lot B, T6) : à supprimer en production (l’adaptateur réel appelle apply_kyc_result)'
+ where exists (select 1 from app_config where key = 'kyc_simulated_result')
+union all
 select 'enrolment_limits', 'table vide',
        'plafonds par niveau à saisir (point ouvert 1) : sans ligne, tout paiement est refusé (LIMITS_NOT_CONFIGURED)'
  where not exists (select 1 from enrolment_limits)

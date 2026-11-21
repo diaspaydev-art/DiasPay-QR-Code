@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  DEV_ENROLMENT_LIMITS, ENROLMENT_DOCUMENT_KINDS, ENROLMENT_LEVELS, ENROLMENT_REQUIREMENTS, SimulatedKycAdapter, applyKycResult, checkEnrolmentSubmission,
+  DEV_ENROLMENT_LIMITS, ENROLMENT_DOCUMENT_KINDS, IDENTITY_CONSENT, sidesFor, ENROLMENT_LEVELS, ENROLMENT_REQUIREMENTS, SimulatedKycAdapter, applyKycResult, checkEnrolmentSubmission,
   checkInitiation, checkLimits, enrolmentRoute, requiredLevelToInitiate,
 } from '../src';
 import type { EnrolmentLevel } from '../src';
@@ -10,7 +10,13 @@ import type { EnrolmentLevel } from '../src';
 // Lot X version 2 (X4) : enrôlement et plafonds, miroir de 0020_lotx2_x4.sql.
 const sql = readFileSync(join(__dirname, '..', '..', '..', 'supabase', 'migrations', '0020_lotx2_x4.sql'), 'utf8');
 const code = (f: () => unknown): string | undefined => { try { f(); return undefined; } catch (e) { return (e as { code?: string }).code; } };
-const doc = (kind: string, uid = 'u1') => ({ kind, path: `${uid}/${kind.toLowerCase()}.jpg` });
+const HASH = 'a'.repeat(64);
+const doc = (kind: string, uid = 'u1') => ({ kind, path: `${uid}/${kind.toLowerCase()}.jpg`, contentHash: HASH });
+// Lot B : carte d’identité recto et verso, selfie, consentement.
+const front = { ...doc('ID_DOCUMENT'), path: 'u1/recto.jpg', documentType: 'ID_CARD' as const, side: 'FRONT' as const };
+const back = { ...front, path: 'u1/verso.jpg', side: 'BACK' as const };
+const consents = [{ purpose: 'IDENTITY_VERIFICATION' as const, version: IDENTITY_CONSENT.version, locale: 'fr' as const }];
+const lotb = readFileSync(join(__dirname, '..', '..', '..', 'supabase', 'migrations', '0038_lotb_t6.sql'), 'utf8');
 
 describe('X4 : niveaux et initiation', () => {
   it('niveau requis : demandeur N1, prestataire N2, payeur N0 (parité avec _required_level)', () => {
@@ -34,7 +40,7 @@ describe('X4 : niveaux et initiation', () => {
     for (const [level, kinds] of Object.entries(ENROLMENT_REQUIREMENTS)) {
       expect(sql).toContain(`when '${level}' then array[${kinds.map((k) => `'${k}'`).join(',')}]`);
     }
-    expect(sql).toContain(`check (kind in (${ENROLMENT_DOCUMENT_KINDS.map((k) => `'${k}'`).join(',')}))`);
+    expect(sql).toContain(`check (kind in (${ENROLMENT_DOCUMENT_KINDS.slice(0, 6).map((k) => `'${k}'`).join(',')}))`);
     expect(enrolmentRoute('N1')).toBe('KYC');
     expect(enrolmentRoute('N2')).toBe('KYC');
     expect(enrolmentRoute('N3')).toBe('MANUAL');
@@ -53,9 +59,39 @@ describe('X4 : soumission d’un dossier', () => {
     expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [{ kind: 'SELFIE', path: 'u1/../u2/x.jpg' }, doc('ID_DOCUMENT')] }))).toBe('VALIDATION');
     expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [{ ...doc('SELFIE'), contentHash: 'abc' }, doc('ID_DOCUMENT')] }))).toBe('HASH_INVALID');
     expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [doc('ID_DOCUMENT')] }))).toBe('DOCUMENT_REQUIRED');
-    expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [doc('ID_DOCUMENT'), doc('SELFIE'), doc('PASSEPORT_VOLE')] }))).toBe('VALIDATION');
-    expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [doc('ID_DOCUMENT'), doc('SELFIE')] }))).toBeUndefined();
+    expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [front, back, doc('SELFIE'), doc('PASSEPORT_VOLE')], consents }))).toBe('VALIDATION');
+    expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [front, back, doc('SELFIE')], consents }))).toBeUndefined();
     expect(code(() => checkEnrolmentSubmission({ ...base, current: 'N1', requested: 'N3', documents: [doc('LEGAL_DOCUMENTS'), doc('REPRESENTATIVE_MANDATE')] }))).toBeUndefined();
+  });
+
+  it('lot B : pièce complète, selfie, empreinte, taille, format et consentement [V-02]', () => {
+    const n1 = (documents: object[], c = consents) => code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: documents as never, consents: c }));
+    expect(n1([front, doc('SELFIE')])).toBe('DOCUMENT_REQUIRED');                       // verso manquant
+    expect(n1([{ ...front, documentType: 'PASSPORT', side: 'PHOTO_PAGE' }, doc('SELFIE')])).toBeUndefined();   // passeport : page avec photo
+    expect(n1([{ ...front, documentType: undefined }, back, doc('SELFIE')])).toBe('VALIDATION');
+    expect(n1([front, back, doc('SELFIE'), { ...doc('SELFIE'), path: 'u1/s2.jpg' }])).toBe('VALIDATION');   // deux selfies
+    expect(n1([front, back, { ...doc('SELFIE'), contentHash: undefined }])).toBe('HASH_REQUIRED');
+    expect(n1([front, back, { ...doc('SELFIE'), sizeBytes: 10 * 1024 * 1024 + 1 }])).toBe('FILE_TOO_LARGE');
+    expect(n1([front, back, { ...doc('SELFIE'), mimeType: 'image/heic' }])).toBe('FILE_TYPE');
+    expect(n1([front, back, doc('SELFIE')], [])).toBe('CONSENT_REQUIRED');
+    expect(n1([front, back, doc('SELFIE')], [{ ...consents[0]!, version: 'ancienne' }])).toBe('CONSENT_REQUIRED');
+    expect(sidesFor('PASSPORT')).toEqual(['PHOTO_PAGE']);
+    expect(sidesFor('RESIDENCE_PERMIT')).toEqual(['FRONT', 'BACK']);
+  });
+
+  it('lot B : textes du consentement identiques à ceux publiés par la migration 0038 [V-03]', () => {
+    expect(lotb).toContain(`'IDENTITY_VERIFICATION', '${IDENTITY_CONSENT.version}', 'fr',\n  '${IDENTITY_CONSENT.text.fr}'`);
+    expect(lotb).toContain(`'IDENTITY_VERIFICATION', '${IDENTITY_CONSENT.version}', 'en',\n  '${IDENTITY_CONSENT.text.en}'`);
+  });
+
+  it('lot B : KYC simulé « verso à reprendre », puis accepté après la reprise', async () => {
+    const kyc = new SimulatedKycAdapter({ result: 'RESUBMIT_BACK' });
+    const documents = [front, back, doc('SELFIE')];
+    const r = await kyc.check({ caseId: 'c', userId: 'u1', level: 'N1', documents });
+    expect(r).toMatchObject({ result: 'RESUBMIT', documentIndex: 1 });
+    expect(r.reason?.length).toBeGreaterThan(3);
+    expect((await kyc.check({ caseId: 'c', userId: 'u1', level: 'N1', documents, resubmission: true })).result).toBe('APPROVED');
+    expect(applyKycResult('SUBMITTED', 'RESUBMIT')).toBe('RESUBMIT_REQUESTED');
   });
 
   it('adaptateur KYC simulé : résultat configurable ; un dossier tranché ne change plus', async () => {

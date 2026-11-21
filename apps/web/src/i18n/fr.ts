@@ -613,6 +613,8 @@ export const frErrors: Record<ErrorCode, string> = {
   EMAIL_UNAVAILABLE: 'Impossible d’envoyer un e-mail pour le moment.',
   ACCOUNT_CONFLICT: 'Identité déjà rattachée à un autre compte.',
   PHONE_REQUIRED: 'Un numéro de téléphone vérifié est requis pour cette action.',
+  CONSENT_REQUIRED: 'Consentement au traitement des pièces requis.',
+  DOCUMENT_NOT_RESUBMITTABLE: 'Cette pièce n’est pas à reprendre.',
   PHONE_UNAVAILABLE: 'Ce numéro ne peut pas être ajouté à ce compte.',
   PROVIDER_UNAVAILABLE: 'Ce mode de connexion n’est pas disponible.',
   ID_TOKEN_INVALID: 'La connexion n’a pas pu être vérifiée.',

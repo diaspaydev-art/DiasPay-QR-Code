@@ -23,5 +23,11 @@ contractSuite({
   phones: PHONES,
   userId: async (who) => USERS[who].id,
   withoutPhone: async () => { api.setUser({ id: 'u-contrat-email', role: 'PAYER' }); return api; },
+  enrolee: async () => {
+    api.setUser({ id: `u-contrat-n1-${Date.now()}`, role: 'PAYER', phone: '+33639980023' });
+    api.setKycOutcome('RESUBMIT_BACK');
+    return { api, kyc: 'RESUBMIT_BACK' };
+  },
+  identityFile: (name) => ({ uri: `file:///${name}.jpg`, mimeType: 'image/jpeg', sizeBytes: 2_000 }),
   timeout: 5_000,
 });

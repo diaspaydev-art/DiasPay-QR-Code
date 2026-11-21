@@ -1,13 +1,13 @@
-import { checkContentHash, checkFile, checkFileCount, emptyDraft, normalizeReference } from '@diaspay/domain';
+import { IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, emptyDraft, normalizeReference } from '@diaspay/domain';
 import type {
-  CreatorRole, Currency, DisputeOutcome, DraftDocument, DraftDocumentInput, EnrolmentDocumentInput, EnrolmentLevel, ModuleCode, NeedDraft, PaymentMethod,
+  ConsentInput, CreatorRole, Currency, DisputeOutcome, DraftDocument, DraftDocumentInput, EnrolmentDocumentInput, EnrolmentLevel, ModuleCode, NeedDraft, PaymentMethod,
   RequestModule,
 } from '@diaspay/domain';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
 import type { FileHasher, ProviderSummary } from '../need';
 import type {
-  AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentView, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
   TransactionApi,
 } from '../types';
 import type { Database, Json } from './database.types';
@@ -22,6 +22,8 @@ export type DiasPayClient = SupabaseClient<Database>;
 export const REALTIME_TABLES = ['transactions', 'tranches', 'disputes', 'notifications'] as const;
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];
 export const BUCKET = 'dossiers';
+/** Lot X v2 (X4) : pièces d’identité (bucket privé, lecture après consultation journalisée). */
+export const IDENTITY_BUCKET = 'identity';
 /** Durée de validité des URL signées de consultation d’une pièce (secondes). */
 export const VIEW_URL_TTL_S = 60;
 
@@ -410,11 +412,42 @@ export class SupabaseApi implements TransactionApi {
     return toEnrolment(unwrap(await this.sb.rpc('my_enrolment'), 'getEnrolment'));
   }
 
-  async submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string> }): Promise<EnrolmentCaseView> {
+  async submitEnrolment(input: { level: EnrolmentLevel; documents: EnrolmentDocumentInput[]; data?: Record<string, string>; consents?: ConsentInput[] }): Promise<EnrolmentCaseView> {
     const o = unwrap(await this.sb.rpc('submit_enrolment', {
       p_level: input.level, p_documents: input.documents as unknown as Json, p_data: (input.data ?? {}) as Json,
+      p_consents: (input.consents ?? []) as unknown as Json,
     }), 'submitEnrolment');
     return toEnrolmentCase(o);
+  }
+
+  // ——— Lot B (T6) : pièces d’identité (bucket privé « identity », sous <uid>/) ———
+
+  async uploadIdentityFile(file: { uri: string; mimeType: string; sizeBytes: number; contentHash?: string }, onProgress?: (p: number) => void): Promise<IdentityFile> {
+    if (!IDENTITY_MIME_TYPES.includes(file.mimeType)) throw new ApiError('FILE_TYPE', 'Format attendu : JPEG, PNG ou PDF');
+    if (file.sizeBytes <= 0 || file.sizeBytes > IDENTITY_MAX_BYTES) throw new ApiError('FILE_TOO_LARGE', 'Pièce vide ou de plus de 10 Mo');
+    let contentHash: string;
+    try {
+      contentHash = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType: file.mimeType, sizeBytes: file.sizeBytes }))!;
+    } catch (e) {
+      throw (e as { code?: string }).code === 'HASH_INVALID' ? e : new ApiError('UPLOAD_FAILED', 'Lecture du fichier impossible');
+    }
+    const uid = await this.userId();
+    const ext = file.mimeType === 'application/pdf' ? 'pdf' : file.mimeType === 'image/png' ? 'png' : 'jpg';
+    const path = `${uid}/${newUuid()}.${ext}`;
+    const signed = unwrap(await this.sb.storage.from(IDENTITY_BUCKET).createSignedUploadUrl(path), 'identityUploadUrl');
+    onProgress?.(0);
+    try {
+      await this.uploader({ url: signed.signedUrl, headers: { 'content-type': file.mimeType, apikey: this.opts.anonKey } },
+        { uri: file.uri, mimeType: file.mimeType, sizeBytes: file.sizeBytes }, onProgress);
+    } catch (e) {
+      throw e instanceof ApiError ? e : new ApiError('UPLOAD_FAILED', 'L’envoi a échoué');
+    }
+    onProgress?.(1);
+    return { path, contentHash, mimeType: file.mimeType, sizeBytes: file.sizeBytes };
+  }
+
+  async resubmitEnrolmentDocument(documentId: string, file: IdentityFile): Promise<EnrolmentView> {
+    return toEnrolment(unwrap(await this.sb.rpc('resubmit_enrolment_document', { p_document: documentId, p_file: file as unknown as Json }), 'resubmitEnrolmentDocument'));
   }
 
   // ——— Temps réel ———

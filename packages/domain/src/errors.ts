@@ -144,6 +144,9 @@ export const ERROR_CODES = {
   INVALID_CREDENTIALS: 'C — adresse inconnue ou mot de passe erroné (même réponse)',
   EMAIL_NOT_CONFIRMED: 'C — bon mot de passe, adresse jamais confirmée : saisie du code',
   EMAIL_UNAVAILABLE: 'C — envoi d’e-mail impossible (service de développement ou fournisseur désactivé)',
+  // Lot B (T6) : enrôlement N1
+  CONSENT_REQUIRED: 'D S — consentement au traitement des pièces absent, ou version non publiée (consent_texts)',
+  DOCUMENT_NOT_RESUBMITTABLE: 'S — la pièce n’est pas à reprendre (statut RESUBMIT et dossier RESUBMIT_REQUESTED requis)',
   // Lot B (T5) : numéro vérifié exigé (require_phone)
   PHONE_REQUIRED: 'S, C — numéro de téléphone vérifié requis pour agir comme partie (require_phone)',
   PHONE_UNAVAILABLE: 'S, C — numéro déjà vérifié sur un autre compte (rien n’est révélé de ce compte)',

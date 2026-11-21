@@ -88,6 +88,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"consent_texts": {
+                  Row: {
+                    "body": string,"locale": string,"published_at": string,"purpose": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"locale": string,"published_at"?: string,"purpose": string,"version": string
+                  }
+                  Update: {
+                    "body"?: string,"locale"?: string,"published_at"?: string,"purpose"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"consents": {
+                  Row: {
+                    "accepted_at": string,"case_id": string | null,"id": string,"locale": string,"profile_id": string,"purpose": string,"text_version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string,"case_id"?: string | null,"id"?: string,"locale": string,"profile_id": string,"purpose": string,"text_version": string
+                  }
+                  Update: {
+                    "accepted_at"?: string,"case_id"?: string | null,"id"?: string,"locale"?: string,"profile_id"?: string,"purpose"?: string,"text_version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "consents_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "enrolment_cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "consents_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "consents_purpose_text_version_locale_fkey"
+      columns: ["purpose","text_version","locale"]
+isOneToOne: false
+      referencedRelation: "consent_texts"
+      referencedColumns: ["purpose","version","locale"]
+    }
+                  ]
                 },"contributions": {
                   Row: {
                     "amount_minor": number,"confirmed_at": string | null,"created_at": string,"currency": Database["public"]['Enums']["currency"],"id": string,"invited_phone": string | null,"payer_id": string | null,"status": string,"tranche_id": string,"tx_id": string
@@ -342,14 +388,14 @@ isOneToOne: false
                   ]
                 },"enrolment_documents": {
                   Row: {
-                    "case_id": string,"content_hash": string | null,"id": string,"kind": string,"mime_type": string | null,"profile_id": string,"size_bytes": number | null,"storage_path": string,"uploaded_at": string
+                    "case_id": string,"content_hash": string | null,"document_type": string | null,"id": string,"kind": string,"mime_type": string | null,"profile_id": string,"replaces_id": string | null,"review_reason": string | null,"reviewed_at": string | null,"side": string | null,"size_bytes": number | null,"status": string,"storage_path": string,"uploaded_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "case_id": string,"content_hash"?: string | null,"id"?: string,"kind": string,"mime_type"?: string | null,"profile_id": string,"size_bytes"?: number | null,"storage_path": string,"uploaded_at"?: string
+                    "case_id": string,"content_hash"?: string | null,"document_type"?: string | null,"id"?: string,"kind": string,"mime_type"?: string | null,"profile_id": string,"replaces_id"?: string | null,"review_reason"?: string | null,"reviewed_at"?: string | null,"side"?: string | null,"size_bytes"?: number | null,"status"?: string,"storage_path": string,"uploaded_at"?: string
                   }
                   Update: {
-                    "case_id"?: string,"content_hash"?: string | null,"id"?: string,"kind"?: string,"mime_type"?: string | null,"profile_id"?: string,"size_bytes"?: number | null,"storage_path"?: string,"uploaded_at"?: string
+                    "case_id"?: string,"content_hash"?: string | null,"document_type"?: string | null,"id"?: string,"kind"?: string,"mime_type"?: string | null,"profile_id"?: string,"replaces_id"?: string | null,"review_reason"?: string | null,"reviewed_at"?: string | null,"side"?: string | null,"size_bytes"?: number | null,"status"?: string,"storage_path"?: string,"uploaded_at"?: string
                   }
                   Relationships: [
                     {
@@ -363,6 +409,12 @@ isOneToOne: false
       columns: ["profile_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "enrolment_documents_replaces_id_fkey"
+      columns: ["replaces_id"]
+isOneToOne: false
+      referencedRelation: "enrolment_documents"
       referencedColumns: ["id"]
     }
                   ]
@@ -1561,7 +1613,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "_apply_kyc":
-{ Args: { "p_case": string,"p_provider": string,"p_reason": string,"p_reference": string,"p_result": string }; Returns: {
+{ Args: { "p_case": string,"p_document"?: string,"p_provider": string,"p_reason": string,"p_reference": string,"p_result": string }; Returns: {
               "data": NonNullable<Json>,
 "id": string,
 "kyc_provider": string | null,
@@ -1604,8 +1656,17 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_attach_phone":
+{ Args: { "p_phone": string,"p_uid": string }; Returns: undefined
+                           },
 "_attempt_json":
 { Args: { "a": Omit<Database["public"]['Tables']["payment_attempts"]['Row'], Database["public"]['Tables']["payment_attempts"]['ComputedFields']> }; Returns: Json
+                           },
+"_check_enrolment_documents":
+{ Args: { "p_documents": Json,"p_level": string }; Returns: undefined
+                           },
+"_check_enrolment_file":
+{ Args: { "d": Json,"p_uid": string }; Returns: undefined
                            },
 "_check_initiator_level":
 { Args: { "p_tx": string }; Returns: undefined
@@ -1823,6 +1884,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_phone_verified":
+{ Args: { "p_uid": string }; Returns: boolean
+                           },
 "_platform_review":
 { Args: { "p_tx": string }; Returns: Json
                            },
@@ -1899,6 +1963,28 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_request_document":
+{ Args: { "p_actor": string,"p_case": string,"p_document": string,"p_reason": string,"p_via": string }; Returns: {
+              "data": NonNullable<Json>,
+"id": string,
+"kyc_provider": string | null,
+"kyc_reference": string | null,
+"kyc_result": string | null,
+"profile_id": string,
+"rejection_reason": string | null,
+"requested_level": string,
+"reviewed_at": string | null,
+"reviewer_id": string | null,
+"route": string,
+"status": string,
+"submitted_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "enrolment_cases"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "_request_final":
 { Args: { "tr": Omit<Database["public"]['Tables']["tranches"]['Row'], Database["public"]['Tables']["tranches"]['ComputedFields']> }; Returns: boolean
                            },
@@ -1937,6 +2023,9 @@ isOneToOne: false
       } },
 "_require_enrolment":
 { Args: { "p_me": Omit<Database["public"]['Tables']["profiles"]['Row'], Database["public"]['Tables']["profiles"]['ComputedFields']>,"p_role": string }; Returns: undefined
+                           },
+"_require_phone":
+{ Args: { "p_staff_exempt"?: boolean }; Returns: undefined
                            },
 "_require_user":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -2114,6 +2203,28 @@ isOneToOne: false
 "_sim_sign":
 { Args: { "p_raw_body": string }; Returns: string
                            },
+"_simulate_kyc":
+{ Args: { "p_case": string }; Returns: {
+              "data": NonNullable<Json>,
+"id": string,
+"kyc_provider": string | null,
+"kyc_reference": string | null,
+"kyc_result": string | null,
+"profile_id": string,
+"rejection_reason": string | null,
+"requested_level": string,
+"reviewed_at": string | null,
+"reviewer_id": string | null,
+"route": string,
+"status": string,
+"submitted_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "enrolment_cases"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "_staff_aal_ok":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -2273,7 +2384,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "apply_kyc_result":
-{ Args: { "p_case": string,"p_provider"?: string,"p_reason"?: string,"p_reference": string,"p_result": string }; Returns: Json
+{ Args: { "p_case": string,"p_document"?: string,"p_provider"?: string,"p_reason"?: string,"p_reference": string,"p_result": string }; Returns: Json
                            },
 "apply_payment_event":
 { Args: { "p_event_id": string,"p_payload": Json,"p_provider": string,"p_signature_valid": boolean }; Returns: Json
@@ -2984,6 +3095,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"resubmit_enrolment_document":
+{ Args: { "p_document": string,"p_file": Json }; Returns: Json
+                           },
 "revoke_presentation_tokens":
 { Args: { "p_request": string }; Returns: number
                            },
@@ -3073,7 +3187,7 @@ isOneToOne: false
 { Args: { "p_tx": string }; Returns: boolean
                            },
 "submit_enrolment":
-{ Args: { "p_data"?: Json,"p_documents": Json,"p_level": string }; Returns: Json
+{ Args: { "p_consents"?: Json,"p_data"?: Json,"p_documents": Json,"p_level": string }; Returns: Json
                            },
 "submit_evidence":
 { Args: { "p_tranche": string }; Returns: {

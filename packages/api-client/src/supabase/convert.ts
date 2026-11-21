@@ -2,15 +2,16 @@
  * Conversion entre les lignes du serveur (snake_case, bigint, NULL) et les types du domaine.
  * Aucune valeur inattendue ne traverse : un statut ou un montant hors domaine lève UNEXPECTED.
  */
-import { BENEFICIARY_MODES, DISPUTE_OUTCOMES, DISPUTE_STATUSES, ENROLMENT_LEVELS, PAYMENT_METHODS, MODULE_CODE_RE, PLATFORM_REVIEWS, TRANCHE_STATUSES, TX_STATUSES } from '@diaspay/domain';
+import { BENEFICIARY_MODES, DISPUTE_OUTCOMES, DISPUTE_STATUSES, ENROLMENT_CASE_STATUSES, ENROLMENT_DOCUMENT_STATUSES, ENROLMENT_LEVELS, KYC_RESULTS, PAYMENT_METHODS, MODULE_CODE_RE, PLATFORM_REVIEWS, TRANCHE_STATUSES, TX_STATUSES } from '@diaspay/domain';
 import type {
   Currency, DisputeOutcome, DisputeStatus, DocumentKind, DraftDocument, FundsState, ModuleCode, ModuleDocument, SettlementMode, NeedDraft, PlanType, PlatformReview, ReleaseMode, RequestMessageKind, RequestModule, TrancheStatus,
   TxRole, TxStatus, EnrolmentCaseStatus, EnrolmentLevel, KycResult, PaymentMethod, BeneficiaryMode,
+  DocumentSide, EnrolmentDocumentStatus, IdDocumentType,
 } from '@diaspay/domain';
 import { ApiError } from '../need';
 import type { ProviderSummary } from '../need';
 import type {
-  AppNotification, AuditEntry, DisputeView, EnrolmentCaseView, EnrolmentView, NotificationEvent, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, AuditEntry, DisputeView, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, NotificationEvent, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
 } from '../types';
 import type { Database, Json } from './database.types';
 
@@ -178,6 +179,8 @@ export function toToken(row: TokenRow): TrancheToken {
 const NOTIFICATION_TYPES = [
   'TX_VALIDATED', 'TX_REJECTED', 'PAYMENT_READY', 'TRANCHE_CONFIRMED', 'TRANCHE_RELEASED', 'DISPUTE_OPENED', 'DISPUTE_RESOLVED',
   'PAYMENT_REQUEST_RECEIVED', 'INFO_REQUESTED', 'INFO_ANSWERED', 'REQUEST_REJECTED', 'REQUEST_PAID', 'PLAN_ACCEPTED',
+  // Lot B (T6) : alertes d’enrôlement.
+  'ENROLMENT_SUBMITTED', 'ENROLMENT_IN_REVIEW', 'ENROLMENT_RESUBMIT', 'ENROLMENT_APPROVED', 'ENROLMENT_REJECTED',
 ];
 
 /** Le serveur écrit l’événement dans payload (déclencheur sur audit_log) ; jamais de texte affiché. */
@@ -303,8 +306,21 @@ export function storagePath(txId: string, kind: string, fileId: string, mimeType
 
 // ——— Lot X v2 (X4) : enrôlement ———
 
-const ENROLMENT_CASE_STATUSES: readonly EnrolmentCaseStatus[] = ['SUBMITTED', 'IN_REVIEW', 'APPROVED', 'REJECTED'];
-const KYC_RESULTS: readonly KycResult[] = ['APPROVED', 'REJECTED', 'REVIEW'];
+// Lot B : listes du domaine (RESUBMIT_REQUESTED, RESUBMIT).
+const ID_TYPES: readonly string[] = ['ID_CARD', 'PASSPORT', 'RESIDENCE_PERMIT'];
+const SIDES: readonly string[] = ['FRONT', 'BACK', 'PHOTO_PAGE'];
+
+/** Lot B : pièce d’un dossier vue par son titulaire. */
+export function toEnrolmentDocument(v: Json): EnrolmentDocumentView {
+  const o = asObject(v, 'pièce d’enrôlement');
+  return {
+    id: String(o.id), kind: String(o.kind),
+    ...(typeof o.documentType === 'string' && ID_TYPES.includes(o.documentType) ? { documentType: o.documentType as IdDocumentType } : {}),
+    ...(typeof o.side === 'string' && SIDES.includes(o.side) ? { side: o.side as DocumentSide } : {}),
+    status: oneOf<EnrolmentDocumentStatus>(o.status, ENROLMENT_DOCUMENT_STATUSES, 'statut de pièce'),
+    ...(typeof o.reason === 'string' ? { reason: o.reason } : {}),
+  };
+}
 
 export function toEnrolmentCase(v: Json): EnrolmentCaseView {
   const o = asObject(v, 'dossier d’enrôlement');
@@ -317,6 +333,7 @@ export function toEnrolmentCase(v: Json): EnrolmentCaseView {
     rejectionReason: typeof o.rejectionReason === 'string' ? o.rejectionReason : undefined,
     submittedAt: toIso(String(o.submittedAt)),
     reviewedAt: typeof o.reviewedAt === 'string' ? toIso(o.reviewedAt) : undefined,
+    ...(Array.isArray(o.documents) ? { documents: (o.documents as Json[]).map(toEnrolmentDocument) } : {}),
   };
 }
 
