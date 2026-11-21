@@ -41,17 +41,33 @@ export const IDENTITY_CONSENT = {
 } as const;
 export interface ConsentInput { purpose: 'IDENTITY_VERIFICATION'; version: string; locale: 'fr' | 'en' }
 export type EnrolmentDocumentKind =
-  | 'ID_DOCUMENT' | 'SELFIE' | 'BUSINESS_REGISTRATION' | 'ACTIVITY_PROOF' | 'LEGAL_DOCUMENTS' | 'REPRESENTATIVE_MANDATE';
+  | 'ID_DOCUMENT' | 'SELFIE' | 'BUSINESS_REGISTRATION' | 'NIU_CERTIFICATE' | 'ACTIVITY_PROOF' | 'LEGAL_DOCUMENTS' | 'REPRESENTATIVE_MANDATE';
 
 /** Pièces exigées par niveau demandé (miroir de _enrolment_required_kinds). */
 export const ENROLMENT_REQUIREMENTS: Record<Exclude<EnrolmentLevel, 'N0'>, readonly EnrolmentDocumentKind[]> = {
   N1: ['ID_DOCUMENT', 'SELFIE'],
-  N2: ['BUSINESS_REGISTRATION', 'ACTIVITY_PROOF'],
+  N2: ['BUSINESS_REGISTRATION', 'NIU_CERTIFICATE', 'ACTIVITY_PROOF'],   // lot B (0040) : extrait RCCM, attestation NIU, justificatif
   N3: ['LEGAL_DOCUMENTS', 'REPRESENTATIVE_MANDATE'],
 };
 export const ENROLMENT_DOCUMENT_KINDS: readonly EnrolmentDocumentKind[] = [
-  'ID_DOCUMENT', 'SELFIE', 'BUSINESS_REGISTRATION', 'ACTIVITY_PROOF', 'LEGAL_DOCUMENTS', 'REPRESENTATIVE_MANDATE',
+  'ID_DOCUMENT', 'SELFIE', 'BUSINESS_REGISTRATION', 'ACTIVITY_PROOF', 'LEGAL_DOCUMENTS', 'REPRESENTATIVE_MANDATE', 'NIU_CERTIFICATE',
 ];
+
+/** Lot B (T7) : informations de l’activité d’un dossier N2 (miroir de _check_enrolment_data). */
+export type BusinessType = 'COMMERCE' | 'SERVICE_PROVIDER';
+export const BUSINESS_TYPES: readonly BusinessType[] = ['COMMERCE', 'SERVICE_PROVIDER'];
+export interface BusinessData { legalName: string; businessType: BusinessType; rccm: string; niu: string }
+/** Aucun format officiel fourni : forme prudente seulement (3 à 40 caractères, lettres, chiffres, espace, « / », « . », « - »). */
+const REGISTRY_RE = /^[A-Za-z0-9/. -]{3,40}$/;
+export function checkBusinessData(data: Record<string, string> | undefined): void {
+  const d = data ?? {};
+  const name = (d.legalName ?? '').trim();
+  if (name.length < 2 || name.length > 120) throw new DomainError('VALIDATION', 'Raison sociale manquante');
+  if (!(BUSINESS_TYPES as readonly string[]).includes(d.businessType ?? '')) throw new DomainError('VALIDATION', 'Type d’activité inconnu');
+  for (const k of ['rccm', 'niu'] as const) {
+    if (!REGISTRY_RE.test((d[k] ?? '').trim())) throw new DomainError('VALIDATION', `Numéro ${k.toUpperCase()} manquant ou mal formé`);
+  }
+}
 
 export const levelRank = (l: EnrolmentLevel | undefined): number => ENROLMENT_LEVELS.indexOf(l ?? 'N0');
 
@@ -69,8 +85,8 @@ export function checkInitiation(level: EnrolmentLevel | undefined, role: Initiat
   }
 }
 
-/** Route d’un dossier : N1 et N2 passent par l’adaptateur KYC, N3 par la revue manuelle. */
-export const enrolmentRoute = (level: EnrolmentLevel): EnrolmentRoute => (level === 'N3' ? 'MANUAL' : 'KYC');
+/** Route d’un dossier : N1 passe par l’adaptateur KYC ; lot B (décision B-4) : N2 et N3 par la revue interne. */
+export const enrolmentRoute = (level: EnrolmentLevel): EnrolmentRoute => (level === 'N1' ? 'KYC' : 'MANUAL');
 
 export interface EnrolmentDocumentInput {
   kind: string; path: string; contentHash?: string; mimeType?: string; sizeBytes?: number;
@@ -91,7 +107,7 @@ export function checkIdentityFile(userId: string, d: Pick<EnrolmentDocumentInput
 /** Contrôle d’une soumission (miroir de submit_enrolment, dans le même ordre ; lot B : pièce complète et consentement). */
 export function checkEnrolmentSubmission(input: {
   userId: string; current: EnrolmentLevel | undefined; requested: string; hasOpenCase: boolean; documents: readonly EnrolmentDocumentInput[];
-  consents?: readonly ConsentInput[];
+  consents?: readonly ConsentInput[]; data?: Record<string, string>;
 }): void {
   const req = input.requested as EnrolmentLevel;
   if (!['N1', 'N2', 'N3'].includes(req)) throw new DomainError('VALIDATION', 'Niveau demandé invalide');
@@ -116,6 +132,7 @@ export function checkEnrolmentSubmission(input: {
     if (sides.length !== need.length) throw new DomainError('VALIDATION', 'Une photo par face attendue');
     if (kinds.filter((k) => k === 'SELFIE').length !== 1) throw new DomainError('VALIDATION', 'Un selfie est attendu');
   }
+  if (req === 'N2') checkBusinessData(input.data);
   if ((req === 'N1' || req === 'N2') && !(input.consents ?? []).some((c) => c.purpose === IDENTITY_CONSENT.purpose && c.version === IDENTITY_CONSENT.version)) {
     throw new DomainError('CONSENT_REQUIRED', 'Consentement au traitement des pièces requis');
   }

@@ -26,7 +26,8 @@ export default function VerifyStatus() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const c = q.data?.case;
-  const label = (d: EnrolmentDocumentView) => (d.kind === 'SELFIE' ? t('selfieLabel') : d.side ? t(`side_${d.side}`) : d.kind);
+  const label = (d: EnrolmentDocumentView) => (d.kind === 'SELFIE' ? t('selfieLabel') : d.side ? t(`side_${d.side}`)
+    : d.kind === 'BUSINESS_REGISTRATION' || d.kind === 'NIU_CERTIFICATE' || d.kind === 'ACTIVITY_PROOF' ? t(`kind_${d.kind}`) : d.kind);
 
   async function retake(d: EnrolmentDocumentView, simulated = false) {
     setError(null);
@@ -63,8 +64,8 @@ export default function VerifyStatus() {
           </>
         )}>
           <View style={st.seal}><Logo size={96} /></View>
-          <Text style={st.title} accessibilityRole="header">{t('verifiedTitle')}</Text>
-          <Text style={st.text}>{t('verifiedText', { name: session?.profile?.fullName ?? '' })}</Text>
+          <Text style={st.title} accessibilityRole="header">{c.requestedLevel === 'N2' ? t('verifiedN2Title') : t('verifiedTitle')}</Text>
+          <Text style={st.text}>{c.requestedLevel === 'N2' ? t('verifiedN2Text') : t('verifiedText', { name: session?.profile?.fullName ?? '' })}</Text>
         </Screen>
       ) : c.status === 'RESUBMIT_REQUESTED' ? (() => {
         const todo = c.documents?.find((d) => d.status === 'RESUBMIT');
@@ -106,7 +107,7 @@ export default function VerifyStatus() {
           <Text style={st.text}>{t('sentText')}</Text>
           <View style={st.steps}>
             <Step done label={t('stepSent')} sub={shortDate(c.submittedAt)} />
-            <Step current label={t('stepReview')} sub={t('stepReviewSub')} />
+            <Step current label={t('stepReview')} sub={c.route === 'MANUAL' ? t('reviewByTeam') : t('stepReviewSub')} />
             <Step label={t('stepResult')} last />
           </View>
         </Screen>

@@ -622,6 +622,13 @@ export const fr = {
   alert_ENROLMENT_REJECTED_title: 'Vérification refusée', alert_ENROLMENT_REJECTED_body: 'Motif : {reason}',
   err_CONSENT_REQUIRED: 'Cochez le consentement pour envoyer votre demande.',
   err_DOCUMENT_NOT_RESUBMITTABLE: 'Cette pièce n’est pas à reprendre.',
+  // Lot B (T7) : niveau N2 (F2-08).
+  businessTitle: 'Commerçant ou prestataire', representative: 'Représentant : {name}, identité vérifiée (N1).',
+  legalName: 'Raison sociale', legalNamePlaceholder: 'Nom de l’entreprise', businessType: 'Type d’activité',
+  biz_COMMERCE: 'Commerce', biz_SERVICE_PROVIDER: 'Prestataire de services', rccm: 'Numéro RCCM', niu: 'NIU',
+  kind_BUSINESS_REGISTRATION: 'Extrait RCCM', kind_NIU_CERTIFICATE: 'Attestation NIU', kind_ACTIVITY_PROOF: 'Justificatif d’activité',
+  addFile: 'Ajouter', fileAdded: 'Ajouté', sendN2: 'Envoyer la demande', reviewByTeam: 'Par l’équipe DiasPay',
+  verifiedN2Title: 'Niveau N2 accordé', verifiedN2Text: 'Vous pouvez maintenant recevoir des paiements pour votre activité.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1243,6 +1250,12 @@ export const en: Record<Key, string> = {
   alert_ENROLMENT_REJECTED_title: 'Verification refused', alert_ENROLMENT_REJECTED_body: 'Reason: {reason}',
   err_CONSENT_REQUIRED: 'Tick the consent box to send your request.',
   err_DOCUMENT_NOT_RESUBMITTABLE: 'This document does not need to be retaken.',
+  businessTitle: 'Merchant or provider', representative: 'Representative: {name}, identity verified (N1).',
+  legalName: 'Company name', legalNamePlaceholder: 'Name of the company', businessType: 'Type of business',
+  biz_COMMERCE: 'Retail', biz_SERVICE_PROVIDER: 'Service provider', rccm: 'RCCM number', niu: 'NIU',
+  kind_BUSINESS_REGISTRATION: 'RCCM extract', kind_NIU_CERTIFICATE: 'NIU certificate', kind_ACTIVITY_PROOF: 'Proof of activity',
+  addFile: 'Add', fileAdded: 'Added', sendN2: 'Send the request', reviewByTeam: 'By the DiasPay team',
+  verifiedN2Title: 'Level N2 granted', verifiedN2Text: 'You can now receive payments for your business.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

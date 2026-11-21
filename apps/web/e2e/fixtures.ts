@@ -206,3 +206,15 @@ export async function openedDispute(purpose: string, opts: { by: 'PAYER' | 'PROV
   }
   return { txId: tx.id, trancheId, disputeId };
 }
+
+/**
+ * Lot B (T7) : demande N2 en revue interne (supabase/seed-enrolment.sql par scripts/db.sh seed-enrolment) ; owner :
+ * adresse du compte demandeur (défaut : lotb.bureau@diaspay.test). Renvoie l’identifiant du dossier.
+ */
+export function seedEnrolment(legalName: string, owner?: string): string {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const out = execFileSync(join(root, 'scripts', 'db.sh'), ['seed-enrolment', legalName, ...(owner ? [owner] : [])], { cwd: root, stdio: 'pipe' }).toString();
+  const id = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.exec(out)?.[0];
+  if (!id) throw new Error('seed-enrolment : identifiant du dossier introuvable');
+  return id;
+}

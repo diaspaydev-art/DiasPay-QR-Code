@@ -5,6 +5,7 @@
 #   scripts/db.sh test-editor     # exécute leurs variantes pour l’éditeur SQL (NN_*_editor.sql) : attend « RESULTAT »
 #   scripts/db.sh seed-staff      # comptes du personnel de test (e-mail, mot de passe E2E_STAFF_PASSWORD) : développement seulement
 #   scripts/db.sh seed-evidence [tx] # dossier terrain avec une preuve de jalon en attente (écran Preuves) : développement seulement
+#   scripts/db.sh seed-enrolment "Nom" [adresse] # lot B : demande N2 en revue interne (bureau de contrôle) : développement seulement
 #   scripts/db.sh push            # applique les nouvelles migrations (supabase db push)
 #   scripts/db.sh seed            # comptes et prestataires de démonstration (refusé si mock_mode <> 'true')
 #   scripts/db.sh psql [args…]    # console psql sur le projet lié
@@ -63,6 +64,9 @@ case "${1:-}" in
     exit "${PIPESTATUS[0]}" ;;
   seed-evidence)
     if [ -n "${2:-}" ]; then run_sql supabase/seed-evidence.sql -v tx="$2"; else run_sql supabase/seed-evidence.sql; fi ;;
+  seed-enrolment)
+    : "${2:?raison sociale attendue}"
+    run_sql supabase/seed-enrolment.sql -v legal_name="$2" -v owner="${3:-lotb.bureau@diaspay.test}" ;;
   push) supabase db push --db-url "$DB_URL" ;;
   seed) run_sql supabase/seed.sql ;;
   types)
@@ -71,5 +75,5 @@ case "${1:-}" in
     { echo "// Fichier généré par \`pnpm db:types\` (supabase gen types) : ne pas modifier à la main."; supabase gen types typescript --db-url "$DB_URL" --schema public; } > "$out.tmp" && mv "$out.tmp" "$out"
     echo "Types écrits dans $out" ;;
   psql) shift; exec "$PSQL" "$POOLER" "$@" ;;
-  *) sed -n '2,14p' "$0"; exit 2 ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

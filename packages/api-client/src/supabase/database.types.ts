@@ -1662,6 +1662,9 @@ isOneToOne: false
 "_attempt_json":
 { Args: { "a": Omit<Database["public"]['Tables']["payment_attempts"]['Row'], Database["public"]['Tables']["payment_attempts"]['ComputedFields']> }; Returns: Json
                            },
+"_check_enrolment_data":
+{ Args: { "p_data": Json,"p_level": string }; Returns: undefined
+                           },
 "_check_enrolment_documents":
 { Args: { "p_documents": Json,"p_level": string }; Returns: undefined
                            },
@@ -2727,6 +2730,12 @@ isOneToOne: false
 "dossier_documents":
 { Args: { "p_tx": string }; Returns: Json
                            },
+"enrolment_case_detail":
+{ Args: { "p_case": string }; Returns: Json
+                           },
+"enrolment_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "evidence_checks":
 { Args: { "p_tranche": string }; Returns: {
               "code": string,"detail": Json,"result": string
@@ -2989,6 +2998,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"request_enrolment_document":
+{ Args: { "p_case": string,"p_document": string,"p_reason": string }; Returns: Json
+                           },
 "request_info":
 { Args: { "p_message": string,"p_tranche": string }; Returns: {
               "amount_minor": number,

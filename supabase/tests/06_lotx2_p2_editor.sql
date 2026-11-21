@@ -196,8 +196,15 @@ update app_config set value = 'APPROVED' where key = 'kyc_simulated_result';
 select t.login('fd000000-0000-4000-8000-000000000003');
 select submit_enrolment('N1', t.docs(auth.uid(), 'ID_DOCUMENT', 'SELFIE'), '{}', t.consent());
 select t.hint($$select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION'), '{}', t.consent())$$, 'DOCUMENT_REQUIRED', 'X4 : N2 sans justificatif d’activité refusé');
-select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION', 'ACTIVITY_PROOF'), '{"registrationNumber":"RC/YAO/2026/B/0001"}', t.consent());
-select t.check((select enrolment_level from profiles where id = auth.uid()) = 'N2', 'X4 : commerçant : N1 puis N2 par l’adaptateur KYC');
+-- Lot B (0040, décision B-4) : N2 = extrait RCCM, attestation NIU, justificatif d’activité et informations de l’activité ;
+-- revue interne par un validateur non partie (plus de vérification automatique).
+insert into t.res values ('n2', (select submit_enrolment('N2', t.docs(auth.uid(), 'BUSINESS_REGISTRATION', 'NIU_CERTIFICATE', 'ACTIVITY_PROOF'),
+  '{"legalName":"Commerce test X4","businessType":"COMMERCE","rccm":"RC/YAO/2026/B/0001","niu":"M012345678901A"}', t.consent())));
+select t.login('fd000000-0000-4000-8000-000000000005');
+select claim_enrolment_case(((select v->>'id' from t.res where k = 'n2'))::uuid);
+select decide_enrolment(((select v->>'id' from t.res where k = 'n2'))::uuid, true);
+select t.login('fd000000-0000-4000-8000-000000000003');
+select t.check((select enrolment_level from profiles where id = auth.uid()) = 'N2', 'X4 : commerçant : N1 puis N2 accordé en revue interne (lot B)');
 select save_draft('{"id":"fd100000-0000-4000-8000-000000000003","vertical":"EDUCATION","creatorRole":"PROVIDER","counterpartyPhone":"+33625550001"}');
 select t.check(exists (select 1 from transactions where id = 'fd100000-0000-4000-8000-000000000003'), 'X4 : N2 : initier en prestataire accepté');
 insert into t.res values ('n3', (select submit_enrolment('N3', t.docs(auth.uid(), 'LEGAL_DOCUMENTS', 'REPRESENTATIVE_MANDATE'))));

@@ -184,6 +184,7 @@ export default function RootLayout() {
           <Stack.Screen name="verify/selfie" />
           <Stack.Screen name="verify/recap" />
           <Stack.Screen name="verify/status" />
+          <Stack.Screen name="verify/business" />
           <Stack.Screen name="need-done/[txId]" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack.Protected>
       </Stack>

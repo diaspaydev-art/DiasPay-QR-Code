@@ -22,12 +22,12 @@ export default function Levels() {
   const level = q.data?.level ?? 'N0';
   const open = q.data?.case && OPEN.includes(q.data.case.status) ? q.data.case : undefined;
   const next = LEVELS[levelRank(level) + 1];
-  const actionable = next === 'N1';   // N2 : écran de l’activité (T7)
+  const actionable = next === 'N1' || next === 'N2';
 
   function go() {
     if (open) { router.push('/verify/status'); return; }
     resetEnrolmentDraft();
-    router.push('/verify/document');
+    router.push(next === 'N2' ? '/verify/business' : '/verify/document');
   }
 
   return (

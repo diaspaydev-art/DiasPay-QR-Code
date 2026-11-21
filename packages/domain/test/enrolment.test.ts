@@ -37,12 +37,14 @@ describe('X4 : niveaux et initiation', () => {
   });
 
   it('pièces exigées par niveau (parité avec _enrolment_required_kinds) et types connus du SQL', () => {
+    // Lot B (0040) : liste en vigueur (attestation NIU ajoutée à N2).
+    const t7 = readFileSync(join(__dirname, '..', '..', '..', 'supabase', 'migrations', '0040_lotb_t7.sql'), 'utf8');
     for (const [level, kinds] of Object.entries(ENROLMENT_REQUIREMENTS)) {
-      expect(sql).toContain(`when '${level}' then array[${kinds.map((k) => `'${k}'`).join(',')}]`);
+      expect(t7).toContain(`when '${level}' then array[${kinds.map((k) => `'${k}'`).join(',')}]`);
     }
-    expect(sql).toContain(`check (kind in (${ENROLMENT_DOCUMENT_KINDS.slice(0, 6).map((k) => `'${k}'`).join(',')}))`);
+    for (const k of ENROLMENT_DOCUMENT_KINDS) expect(t7).toContain(`'${k}'`);
     expect(enrolmentRoute('N1')).toBe('KYC');
-    expect(enrolmentRoute('N2')).toBe('KYC');
+    expect(enrolmentRoute('N2')).toBe('MANUAL');   // lot B, décision B-4 : revue interne
     expect(enrolmentRoute('N3')).toBe('MANUAL');
   });
 });
@@ -62,6 +64,18 @@ describe('X4 : soumission d’un dossier', () => {
     expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [front, back, doc('SELFIE'), doc('PASSEPORT_VOLE')], consents }))).toBe('VALIDATION');
     expect(code(() => checkEnrolmentSubmission({ ...base, requested: 'N1', documents: [front, back, doc('SELFIE')], consents }))).toBeUndefined();
     expect(code(() => checkEnrolmentSubmission({ ...base, current: 'N1', requested: 'N3', documents: [doc('LEGAL_DOCUMENTS'), doc('REPRESENTATIVE_MANDATE')] }))).toBeUndefined();
+  });
+
+  it('lot B (T7) : N2 : extrait RCCM, attestation NIU, justificatif, informations de l’activité', () => {
+    const docs = [doc('BUSINESS_REGISTRATION'), doc('NIU_CERTIFICATE'), doc('ACTIVITY_PROOF')];
+    const data = { legalName: 'Pharmacie du Littoral', businessType: 'COMMERCE', rccm: 'RC/DLA/2026/B/0042', niu: 'M042026000042A' };
+    const n2 = (documents: object[], d: Record<string, string> = data) =>
+      code(() => checkEnrolmentSubmission({ ...base, current: 'N1', requested: 'N2', documents: documents as never, consents, data: d }));
+    expect(n2(docs)).toBeUndefined();
+    expect(n2(docs.slice(0, 2))).toBe('DOCUMENT_REQUIRED');
+    expect(n2(docs, { ...data, niu: '' })).toBe('VALIDATION');
+    expect(n2(docs, { ...data, businessType: 'AUTRE' })).toBe('VALIDATION');
+    expect(n2(docs, { ...data, rccm: '<script>' })).toBe('VALIDATION');
   });
 
   it('lot B : pièce complète, selfie, empreinte, taille, format et consentement [V-02]', () => {

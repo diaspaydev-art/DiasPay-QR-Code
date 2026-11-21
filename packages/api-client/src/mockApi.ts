@@ -1093,7 +1093,7 @@ export class MockApi implements TransactionApi {
     const user = this.requireUser();
     const entry = (this.enrolments[user.id] ??= { cases: [] });
     checkEnrolmentSubmission({
-      userId: user.id, current: this.levelOf(user), requested: input.level, documents: input.documents, consents: input.consents,
+      userId: user.id, current: this.levelOf(user), requested: input.level, documents: input.documents, consents: input.consents, data: input.data,
       hasOpenCase: entry.cases.some((c) => c.status === 'SUBMITTED' || c.status === 'IN_REVIEW' || c.status === 'RESUBMIT_REQUESTED'),
     });
     const documents: EnrolmentDocumentView[] = input.documents.map((d) => ({

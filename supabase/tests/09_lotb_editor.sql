@@ -55,7 +55,8 @@ insert into auth.users(id, phone) values
  ('fdb00000-0000-4000-8000-000000000001','33625580001'),   -- payeur, numéro vérifié
  ('fdb00000-0000-4000-8000-000000000006','33625580006'),   -- demandeur N1 (initiateur)
  ('fdb00000-0000-4000-8000-000000000007','33625580007'),   -- validateur non partie
- ('fdb00000-0000-4000-8000-000000000008','33625580008');   -- particulier N0 (dossier refusé, hors mock_mode)
+ ('fdb00000-0000-4000-8000-000000000008','33625580008'),   -- particulier N0 (dossier refusé, hors mock_mode)
+ ('fdb00000-0000-4000-8000-000000000009','33625580009');   -- validateur N1 qui demande lui-même le niveau N2
 insert into auth.users(id, email) values
  ('fdb00000-0000-4000-8000-000000000011','lotb-mail-1@example.test'),   -- compte e-mail sans numéro
  ('fdb00000-0000-4000-8000-000000000012','lotb-mail-2@example.test'),   -- compte e-mail, numéro ajouté après coup
@@ -64,6 +65,7 @@ update profiles set primary_role = 'REQUESTER', enrolment_level = 'N1', full_nam
 update profiles set platform_role = 'VALIDATOR', full_name = 'Validateur B (test)' where id = 'fdb00000-0000-4000-8000-000000000007';
 update profiles set full_name = 'Payeur B (test)' where id = 'fdb00000-0000-4000-8000-000000000001';
 update profiles set platform_role = 'VALIDATOR', full_name = 'Validateur e-mail (test)' where id = 'fdb00000-0000-4000-8000-000000000013';
+update profiles set platform_role = 'VALIDATOR', enrolment_level = 'N1', full_name = 'Validateur demandeur (test)' where id = 'fdb00000-0000-4000-8000-000000000009';
 -- Demande santé d’un demandeur N1, payeur désigné par son numéro (p_payer).
 create function t.health_request(p_id uuid, p_payer text) returns jsonb language sql as $$
   select jsonb_build_object('id', p_id, 'vertical', 'HEALTH', 'creatorRole', 'REQUESTER', 'counterpartyPhone', p_payer,
@@ -90,6 +92,17 @@ create function t.file(p_uid uuid, p_name text) returns jsonb language sql as $$
                             'mimeType', 'image/jpeg', 'sizeBytes', 240000)
 $$;
 grant execute on function t.n1(uuid, text), t.consent(text), t.file(uuid, text) to authenticated;
+-- Pièces d’un dossier N2 (lot B, T7) et informations de l’activité.
+create function t.n2(p_uid uuid, variadic p_kinds text[] default array['BUSINESS_REGISTRATION','NIU_CERTIFICATE','ACTIVITY_PROOF']) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('kind', k, 'path', p_uid::text || '/n2-' || lower(k) || '-' || substr(md5(random()::text), 1, 8) || '.pdf',
+    'contentHash', encode(extensions.digest(k || random()::text, 'sha256'), 'hex'), 'mimeType', 'application/pdf', 'sizeBytes', 90000))
+  from unnest(p_kinds) k
+$$;
+create function t.biz(p_name text default 'Pharmacie du Littoral (test)') returns jsonb language sql as $$
+  select jsonb_build_object('legalName', p_name, 'businessType', 'COMMERCE', 'rccm', 'RC/DLA/2026/B/0042', 'niu', 'M042026000042A')
+$$;
+grant execute on function t.n2(uuid, text[]), t.biz(text) to authenticated;
+
 
 select t.check((select value from app_config where key = 'mock_mode') = 'true', 'prérequis : mock_mode = true');
 
@@ -277,6 +290,80 @@ select apply_kyc_result(((select v from t.res where k = 'pr')->>'id')::uuid, 'RE
 select t.check((select status from enrolment_cases where id = ((select v from t.res where k = 'pr')->>'id')::uuid) = 'RESUBMIT_REQUESTED'
            and (select review_reason from enrolment_documents where case_id = ((select v from t.res where k = 'pr')->>'id')::uuid and kind = 'SELFIE') = 'Selfie flou',
   'T6 : adaptateur réel : RESUBMIT désigne une pièce et son motif');
+
+-- ===================== T7 : enrôlement N2 et revue interne (0040) =====================
+select t.login('fdb00000-0000-4000-8000-000000000006');   -- demandeur N1
+select t.hint($$select submit_enrolment('N2', t.n2(auth.uid(), 'BUSINESS_REGISTRATION', 'ACTIVITY_PROOF'), t.biz(), t.consent())$$,
+  'DOCUMENT_REQUIRED', 'T7 : N2 sans attestation NIU : refusé');
+select t.hint($$select submit_enrolment('N2', t.n2(auth.uid()), t.biz() - 'niu', t.consent())$$, 'VALIDATION', 'T7 : N2 sans NIU : refusé');
+select t.hint($$select submit_enrolment('N2', t.n2(auth.uid()), t.biz() || '{"businessType":"AUTRE"}', t.consent())$$, 'VALIDATION', 'T7 : type d’activité inconnu : refusé');
+select t.hint($$select submit_enrolment('N2', t.n2(auth.uid()), t.biz() || '{"rccm":"<script>"}', t.consent())$$, 'VALIDATION', 'T7 : RCCM mal formé : refusé');
+insert into t.res values ('b2', (select submit_enrolment('N2', t.n2(auth.uid()), t.biz(), t.consent())));
+select t.check((select v->>'status' from t.res where k = 'b2') = 'SUBMITTED' and (select v->>'route' from t.res where k = 'b2') = 'MANUAL'
+           and not ((select v from t.res where k = 'b2') ? 'kycResult'), 'T7 : N2 en revue interne (décision B-4), sans vérification automatique');
+select t.hint($$select enrolment_queue()$$, 'VALIDATOR_ONLY', 'T7 : la file des enrôlements est réservée au personnel');
+select t.login('fdb00000-0000-4000-8000-000000000009');   -- validateur qui demande lui-même N2
+insert into t.res values ('own', (select submit_enrolment('N2', t.n2(auth.uid()), t.biz('Ets du validateur (test)'), t.consent())));
+select t.check(not exists (select 1 from jsonb_array_elements(enrolment_queue()) x where x->>'id' = (select v->>'id' from t.res where k = 'own')),
+  'T7 : la file d’un validateur ne montre pas son propre dossier');
+select t.check(exists (select 1 from jsonb_array_elements(enrolment_queue()) x where x->>'id' = (select v->>'id' from t.res where k = 'b2')),
+  'T7 : la file montre le dossier d’un autre');
+select t.hint($$select claim_enrolment_case(((select v->>'id' from t.res where k = 'own'))::uuid)$$, 'SELF_REVIEW', 'T7 : un validateur partie ne prend pas son dossier en charge [V-07]');
+select t.hint($$select enrolment_case_detail(((select v->>'id' from t.res where k = 'own'))::uuid)$$, 'SELF_REVIEW', 'T7 : ni n’en ouvre le détail');
+select t.hint($$select decide_enrolment(((select v->>'id' from t.res where k = 'own'))::uuid, true)$$, 'SELF_REVIEW', 'T7 : ni ne décide [V-07]');
+
+select t.login('fdb00000-0000-4000-8000-000000000007');   -- validateur non partie
+select t.check((select (x->>'documents')::int = 3 and (x->>'documentsRequired')::int = 3 and x->>'legalName' = 'Pharmacie du Littoral (test)'
+                  and x->>'businessType' = 'COMMERCE' and x->>'level' = 'N2' and x->>'applicantName' = 'Demandeur B (test)'
+                  from jsonb_array_elements(enrolment_queue()) x where x->>'id' = (select v->>'id' from t.res where k = 'b2')),
+  'T7 : file : demandeur, niveau, type, pièces 3 sur 3');
+select t.hint($$select decide_enrolment(((select v->>'id' from t.res where k = 'b2'))::uuid, true)$$, 'NOT_CLAIMED', 'T7 : décision sans prise en charge refusée');
+select t.hint($$select request_enrolment_document(((select v->>'id' from t.res where k = 'b2'))::uuid, gen_random_uuid(), 'motif')$$, 'NOT_CLAIMED',
+  'T7 : demande de pièce sans prise en charge refusée');
+select claim_enrolment_case(((select v->>'id' from t.res where k = 'b2'))::uuid);
+insert into t.res values ('b2d', (select enrolment_case_detail(((select v->>'id' from t.res where k = 'b2'))::uuid)));
+select t.check(jsonb_array_length((select v from t.res where k = 'b2d')->'documents') = 3 and position('n2-' in (select v::text from t.res where k = 'b2d')) = 0
+           and (select v->'data'->>'rccm' from t.res where k = 'b2d') = 'RC/DLA/2026/B/0042',
+  'T7 : détail : informations et pièces, sans chemin de stockage');
+insert into t.ids select 'niu', id from enrolment_documents where case_id = ((select v->>'id' from t.res where k = 'b2'))::uuid and kind = 'NIU_CERTIFICATE';
+select t.ok($$select get_enrolment_document_access((select v from t.ids where k = 'niu'))$$, 'T7 : le relecteur ouvre la pièce');
+select t.login('fdb00000-0000-4000-8000-000000000009');
+select t.hint($$select get_enrolment_document_access((select v from t.ids where k = 'niu'))$$, 'NOT_FOUND', 'T7 : un validateur qui n’est pas le relecteur n’ouvre pas la pièce');
+select t.hint($$select request_enrolment_document(((select v->>'id' from t.res where k = 'b2'))::uuid, (select v from t.ids where k = 'niu'), 'Attestation illisible')$$,
+  'ALREADY_CLAIMED', 'T7 : un autre validateur ne décide pas à la place du relecteur');
+select t.login('fdb00000-0000-4000-8000-000000000007');
+select t.check((select count(*) from enrolment_events where event = 'DOCUMENT_VIEWED' and actor_id = auth.uid()
+                 and payload->>'document_id' = (select v::text from t.ids where k = 'niu') and payload->>'role' = 'REVIEWER') = 1,
+  'T7 : ouverture de la pièce journalisée (relecteur) [V-04]');
+select t.hint($$select request_enrolment_document(((select v->>'id' from t.res where k = 'b2'))::uuid, (select v from t.ids where k = 'niu'), 'x')$$,
+  'REASON_REQUIRED', 'T7 : demande de pièce sans motif refusée');
+select request_enrolment_document(((select v->>'id' from t.res where k = 'b2'))::uuid, (select v from t.ids where k = 'niu'), 'Attestation NIU illisible : renvoyez un scan net');
+select t.check((select status from enrolment_cases where id = ((select v->>'id' from t.res where k = 'b2'))::uuid) = 'RESUBMIT_REQUESTED'
+           and (select count(*) from enrolment_documents where case_id = ((select v->>'id' from t.res where k = 'b2'))::uuid and status = 'ACCEPTED') = 2,
+  'T7 : pièce demandée : les deux autres conservées [V-07]');
+select t.login('fdb00000-0000-4000-8000-000000000006');
+select t.check((select count(*) from notifications where user_id = auth.uid() and event = 'ENROLMENT_RESUBMIT'
+                 and payload->>'reason' = 'Attestation NIU illisible : renvoyez un scan net') = 1, 'T7 : alerte au demandeur avec le motif');
+select resubmit_enrolment_document((select v from t.ids where k = 'niu'), t.file(auth.uid(), 'niu-net.pdf') || '{"mimeType":"application/pdf"}');
+select t.check((select status from enrolment_cases where id = ((select v->>'id' from t.res where k = 'b2'))::uuid) = 'IN_REVIEW',
+  'T7 : pièce renvoyée : le dossier revient au même relecteur');
+select t.login('fdb00000-0000-4000-8000-000000000007');
+select decide_enrolment(((select v->>'id' from t.res where k = 'b2'))::uuid, true);
+select t.check((select enrolment_level from profiles where id = 'fdb00000-0000-4000-8000-000000000006') = 'N2'
+           and exists (select 1 from enrolment_events where case_id = ((select v->>'id' from t.res where k = 'b2'))::uuid and event = 'CASE_APPROVED' and actor_id = auth.uid()),
+  'T7 : N2 accordé par un validateur non partie, décision consignée [V-07]');
+-- Refus avec motif (dossier du validateur demandeur, examiné par un autre).
+select claim_enrolment_case(((select v->>'id' from t.res where k = 'own'))::uuid);
+select t.hint($$select decide_enrolment(((select v->>'id' from t.res where k = 'own'))::uuid, false, '')$$, 'REASON_REQUIRED', 'T7 : refus sans motif refusé');
+select decide_enrolment(((select v->>'id' from t.res where k = 'own'))::uuid, false, 'Activité sans rapport avec les pièces fournies');
+select t.check((select status from enrolment_cases where id = ((select v->>'id' from t.res where k = 'own'))::uuid) = 'REJECTED'
+           and (select enrolment_level from profiles where id = 'fdb00000-0000-4000-8000-000000000009') = 'N1',
+  'T7 : N2 refusé avec motif : niveau inchangé [V-07]');
+select t.admin();
+select t.check(not has_function_privilege('anon', 'enrolment_queue()', 'EXECUTE') and not has_function_privilege('anon', 'enrolment_case_detail(uuid)', 'EXECUTE')
+           and not has_function_privilege('anon', 'request_enrolment_document(uuid, uuid, text)', 'EXECUTE')
+           and not has_function_privilege('authenticated', '_check_enrolment_data(text, jsonb)', 'EXECUTE'),
+  'T7 : rien pour anon ; contrôle interne non exécutable');
 
 -- Droits : rien pour anon ni pour authenticated sur les fonctions internes.
 select t.check(not has_function_privilege('anon', '_require_phone(boolean)', 'EXECUTE')
