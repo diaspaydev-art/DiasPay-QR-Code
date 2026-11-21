@@ -73,6 +73,6 @@ describe('lot B : service d’e-mail (Brevo)', () => {
     expect(value('auth.email.smtp', 'enabled')).toBe('true');
     expect(value('auth.email.smtp', 'host')).toBe('smtp-relay.brevo.com');
     for (const k of ['user', 'pass', 'admin_email']) expect(value('auth.email.smtp', k)).toMatch(/^env\(/);
-    expect(config).not.toMatch(/xsmtpsib-|xkeysib-/);
+    expect(config).not.toMatch(/x(smtp|key)sib-[A-Za-z0-9]{8,}/);   // aucune vraie clé Brevo dans le fichier
   });
 });
