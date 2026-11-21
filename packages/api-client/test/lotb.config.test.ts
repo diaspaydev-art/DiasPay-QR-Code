@@ -60,3 +60,10 @@ describe('lot B : configuration d’authentification', () => {
     expect(value('auth.external.apple', 'client_id')).toMatch(/^env\(/);
   });
 });
+
+describe('lot B : réglages à ne pas écraser par `supabase config push`', () => {
+  it('second facteur TOTP du personnel activé (décision D7)', () => {
+    expect(value('auth.mfa.totp', 'enroll_enabled')).toBe('true');
+    expect(value('auth.mfa.totp', 'verify_enabled')).toBe('true');
+  });
+});
