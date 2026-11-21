@@ -1,6 +1,7 @@
 -- Lot X-C (T9) : réglages dangereux pour une production. LECTURE SEULE (transaction en lecture seule, annulée).
 -- Usage : scripts/db.sh psql -f scripts/prod-readiness.sql   (ou coller dans l’éditeur SQL de Supabase)
--- Chaque ligne renvoyée est un point à corriger, ou à accepter par écrit (docs/release-checklist.md, point 44).
+-- Chaque ligne renvoyée est un point à corriger, ou à accepter par écrit (docs/release-checklist.md, points 44 et 50).
+-- Les réglages d’authentification (modèles d’e-mail, fournisseurs) ne sont pas en base : points 51 à 54 de la liste.
 -- Aucune ligne : rien de dangereux parmi ces contrôles (ils ne remplacent pas la liste de contrôle complète).
 begin transaction read only;
 
@@ -28,6 +29,10 @@ union all
 select 'require_staff_mfa', coalesce((select value from app_config where key = 'require_staff_mfa'), '(absent)'),
        'doit valoir true en production (second facteur du personnel, D7)'
  where coalesce((select value from app_config where key = 'require_staff_mfa'), '') <> 'true'
+union all
+select 'require_phone', coalesce((select value from app_config where key = 'require_phone'), '(absent)'),
+       'doit valoir true (lot B, T2) : sinon un utilisateur sans numéro vérifié agit comme partie ; false seulement sur décision écrite (K3, réponse du Dr)'
+ where coalesce((select value from app_config where key = 'require_phone'), '') <> 'true'
 union all
 select 'enrolment_limits', 'table vide',
        'plafonds par niveau à saisir (point ouvert 1) : sans ligne, tout paiement est refusé (LIMITS_NOT_CONFIGURED)'
