@@ -26,3 +26,17 @@ export function readerError(code: string | undefined): ReaderError {
 export function shouldHandle(last: { text: string; at: number } | null, text: string, at: number, ms = 2000): boolean {
   return !last || last.text !== text || at - last.at >= ms;
 }
+
+/**
+ * Lot E (T7) : état de l’écran de décision F9-03. Après « Refuser », l’écran reste affiché avec la confirmation
+ * (« Vente refusée. Le commerçant en est informé. ») jusqu’à ce que le client le quitte : `refusedHere` la montre dès la
+ * réponse du serveur, avant même la relecture de la demande ; une demande déjà refusée la montre aussi à la réouverture.
+ */
+export type StoreDecisionState = 'OPEN' | 'REFUSED' | 'PAID' | 'PAYING' | 'CLOSED';
+export function storeDecisionState(status: string | undefined, refusedHere: boolean): StoreDecisionState {
+  if (refusedHere || status === 'REJECTED') return 'REFUSED';
+  if (status === 'SUBMITTED') return 'OPEN';
+  if (status === 'PAID' || status === 'REFUNDED') return 'PAID';
+  if (status === 'ACCEPTED') return 'PAYING';
+  return 'CLOSED';
+}

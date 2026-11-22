@@ -6,8 +6,8 @@ import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { invalidateAll, useRequestViewQuery } from '@/state/queries';
 import { initials } from '@/lib/format';
+import { storeDecisionState } from '@/features/store/reader';
 import { QueryGate } from '@/ui/states';
-import { showToast } from '@/ui/Toast';
 import { Banner, Button, Icon, Row, Screen, TopBar } from '@/ui';
 import { Text } from '@/ui/text';
 
@@ -15,7 +15,8 @@ import { Text } from '@/ui/text';
  * F9-03 (lot E, T4) — Le client décide, après une prise en charge valide. Commerçant (nom, identité vérifiée), montant et
  * détail viennent de l’espace de vérification du payeur (lot C, getRequestView), jamais du QR. « Payer » ouvre le parcours
  * de paiement du lot C (moyen, devis, autorisation, reçu) ; « Refuser » = rejectRequest avec le motif OTHER, sans
- * précision (décision 4) : le commerçant voit « Refusée par le client ». Critères M-02, M-03, M-05.
+ * précision (décision 4) : le commerçant voit « Refusée par le client » ; le client garde l’écran avec la confirmation du
+ * refus, jusqu’à « Retour à l’accueil ». Critères M-02, M-03, M-05.
  */
 export default function StoreDecision() {
   const { trancheId } = useLocalSearchParams<{ trancheId: string }>();
@@ -24,6 +25,7 @@ export default function StoreDecision() {
   const v = q.data;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refusedHere, setRefusedHere] = useState(false);
   const marked = useRef(false);
 
   useEffect(() => {
@@ -37,9 +39,9 @@ export default function StoreDecision() {
     setBusy(true); setError(null);
     try {
       await api.rejectRequest(v.trancheId, 'OTHER');
+      // Confirmation durable : l’écran reste affiché avec le refus, jusqu’à « Retour à l’accueil ».
+      setRefusedHere(true);
       invalidateAll();
-      showToast(t('storeRefused'));
-      router.replace('/home');
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -50,7 +52,8 @@ export default function StoreDecision() {
   const amount = v ? money({ amountMinor: v.amountMinor, currency: v.currency }) : '';
   const name = v?.requester.name ?? '';
   const verified = v?.requester.level === 'N2' || v?.requester.level === 'N3';
-  const open = v?.status === 'SUBMITTED';
+  const state = storeDecisionState(v?.status, refusedHere);
+  const open = state === 'OPEN';
   return (
     <Screen footer={v ? (
       open ? (
@@ -58,8 +61,8 @@ export default function StoreDecision() {
           <Button label={t('payAmount', { amount })} onPress={() => router.push(`/pay/${v.trancheId}`)} disabled={busy} />
           <Button tone="text" label={busy ? t('loading') : t('storeRefuse')} onPress={() => void refuse()} disabled={busy} />
         </View>
-      ) : v.status === 'PAID' ? <Button label={t('viewReceipt')} onPress={() => router.push(`/receipt/${v.trancheId}`)} />
-        : v.status === 'ACCEPTED' ? <Button label={t('paymentPendingTitle')} onPress={() => router.push(`/pay/status/${v.trancheId}`)} />
+      ) : state === 'PAID' ? <Button label={t('viewReceipt')} onPress={() => router.push(`/receipt/${v.trancheId}`)} />
+        : state === 'PAYING' ? <Button label={t('paymentPendingTitle')} onPress={() => router.push(`/pay/status/${v.trancheId}`)} />
         : <Button tone="secondary" label={t('backHome')} onPress={() => router.replace('/home')} />
     ) : undefined}>
       <TopBar title={t('storePayTitle')} onBack={() => router.replace('/home')} />
@@ -89,7 +92,8 @@ export default function StoreDecision() {
                 <Icon name="shield" size={18} color={palette.green} />
                 <Text style={st.noteText}>{t('storeServerNote')}</Text>
               </View>
-            ) : <Banner tone="pending" text={t('storeNotOpen')} />}
+            ) : state === 'REFUSED' ? <Banner tone="active" text={t('storeRefused')} />
+              : <Banner tone="pending" text={t('storeNotOpen')} />}
           </>
         ) : null}
       </QueryGate>

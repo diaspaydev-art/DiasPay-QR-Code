@@ -74,3 +74,20 @@ describe('lot E : garde de publication et injection de QR des tests', () => {
     expect(e2eScanReleaseViolation({ dev: false, e2eScan: ' ' })).toBe(false);
   });
 });
+
+import { storeDecisionState } from '../src/features/store/reader';
+
+// Lot E (T7) : le client voit une confirmation durable de son refus (F9-03).
+describe('lot E : écran de décision du client', () => {
+  it('refus : confirmation dès la réponse du serveur, et à la réouverture d’une vente refusée', () => {
+    expect(storeDecisionState('SUBMITTED', false)).toBe('OPEN');
+    expect(storeDecisionState('SUBMITTED', true)).toBe('REFUSED');
+    expect(storeDecisionState('REJECTED', false)).toBe('REFUSED');
+  });
+  it('payée, paiement en cours, autre état', () => {
+    expect(storeDecisionState('PAID', false)).toBe('PAID');
+    expect(storeDecisionState('ACCEPTED', false)).toBe('PAYING');
+    expect(storeDecisionState('CANCELLED', false)).toBe('CLOSED');
+    expect(storeDecisionState(undefined, false)).toBe('CLOSED');
+  });
+});
