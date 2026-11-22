@@ -50,6 +50,8 @@ export interface Harness {
   identityFile(name: string): { uri: string; mimeType: string; sizeBytes: number };
   /** Lot C (T5) : fait expirer un devis (simulateur seulement ; côté serveur, contrôlé par 10_lotc.sql). */
   expireQuote?(quoteId: string): Promise<void>;
+  /** Lot C (T6) : issue du partenaire simulé (simulateur seulement ; côté serveur, sim_payment_scenario dans 10_lotc.sql). */
+  paymentScenario?(s: 'SUCCESS' | 'FAILURE'): Promise<void>;
   timeout: number;
 }
 
@@ -672,6 +674,30 @@ export function contractSuite(h: Harness): void {
       const paid = await payer.acceptAndPay(tr.id, fresh.id, newUuid());
       expect(paid.tranches[0]!.status).toBe('PAID');
       expect(await code(payer.acceptAndPay(tr.id, fresh.id, newUuid()))).not.toBe('OK');   // devis à usage unique
+    }, h.timeout);
+
+    it('lot C (T6) : référence révoquée : refus avec sa raison ; échec du partenaire : demande de nouveau soumise, nouvel essai avec un nouveau devis [P-05, P-08]', async () => {
+      const requester = await h.as('REQUESTER');
+      const revoked = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const r = revoked.tranches[0]!;
+      const payer = await h.as('PAYER');
+      const q0 = await payer.getQuote(r.id, undefined, 'CARD');
+      await (await h.as('REQUESTER')).revokeToken(r.id, 'Erreur de montant');
+      const err = await (await h.as('PAYER')).acceptAndPay(r.id, q0.id, newUuid()).then(() => null, (e: { code?: string; details?: { reason?: string } }) => e);
+      expect(err?.code).toBe('TOKEN_REVOKED');
+      expect(err?.details?.reason).toBe('Erreur de montant');
+      if (!h.paymentScenario) return;
+      const tx0 = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      const p = await h.as('PAYER');
+      await h.paymentScenario('FAILURE');
+      try {
+        const failed = await p.acceptAndPay(tr.id, (await p.getQuote(tr.id, undefined, 'CARD')).id, newUuid());
+        expect(failed.tranches[0]!.status).toBe('SUBMITTED');
+      } finally { await h.paymentScenario('SUCCESS'); }
+      expect((await p.getRequestView(tr.id)).timeline.map((e) => e.event)).toContain('PAYMENT_FAILED');
+      const ok = await p.acceptAndPay(tr.id, (await p.getQuote(tr.id, undefined, 'CARD')).id, newUuid());
+      expect(ok.tranches[0]!.status).toBe('PAID');
     }, h.timeout);
   });
 }

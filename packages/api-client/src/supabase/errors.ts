@@ -23,7 +23,8 @@ function isNetworkError(e: RawError): boolean {
 function detailsFor(code: string, detail: string | null | undefined): Record<string, unknown> {
   if (!detail) return {};
   if (code === 'DOCUMENT_REQUIRED') return { kind: detail };
-  if (code === 'PLAN_SUM_MISMATCH') {
+  // Lot C (T6) : raison précise d’un refus de paiement (statut de la demande, motif de révocation).
+  if (code === 'PLAN_SUM_MISMATCH' || code === 'NOT_PAYABLE' || code === 'TOKEN_REVOKED') {
     try { return JSON.parse(detail) as Record<string, unknown>; } catch { return {}; }
   }
   return {};

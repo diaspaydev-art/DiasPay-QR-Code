@@ -8,6 +8,9 @@
  * Parcours principal : connexion par téléphone et code, création d’un besoin en six étapes (pièce envoyée avec son
  * empreinte), soumission, détail (« Reçue par le payeur »), paiement (« Paiement en cours »), demande « Payée » par le
  * simulateur du partenaire côté serveur (tâche planifiée, mock_mode du projet), reçu. Sans aucun mode démonstration.
+ * Lot C : alerte → espace de vérification → pièce consultée ; devis (frais « À fixer »), confirmation, « Paiement en cours »,
+ * « Demande payée », reçu « Demandé par » ; demande d’un autre compte (+33 6 39 98 00 12) : question puis refus motivé ;
+ * scénario « échec » du simulateur (posé par scripts/db.sh) avec double appui, puis nouvel essai réussi.
  * Puis : écran « Configuration manquante » d’un export sans configuration.
  *
  * - Compte de test réservé aux tests automatisés : +33 6 39 98 00 11 (code fixe), données effacées avant et après
@@ -104,6 +107,20 @@ async function requesterLastMessage(trancheId) {
   const { data } = await sb.from('request_messages').select('kind, reason_code, body').eq('tranche_id', trancheId).order('created_at', { ascending: false }).limit(1);
   await sb.auth.signOut();
   return data?.[0];
+}
+
+/** Lot C (T6) : scénario du partenaire simulé côté serveur (app_config.sim_payment_scenario, mock_mode), par scripts/db.sh. */
+function simulatorScenario(scenario) {
+  const r = spawnSync(path.join(ROOT, 'scripts/db.sh'), ['psql', '-q', '-c', `update app_config set value = '${scenario === 'FAILURE' ? 'FAILURE' : 'SUCCESS'}' where key = 'sim_payment_scenario'`],
+    { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (r.status !== 0) throw new Error(`scénario du simulateur (${scenario}) non posé`);
+}
+/** Nombre de tentatives de paiement d’une demande, vues par le payeur (lecture permise aux parties). */
+async function payerAttempts(trancheId) {
+  const { sb } = await testSession();
+  const { data } = await sb.from('payment_attempts').select('id').eq('tranche_id', trancheId);
+  await sb.auth.signOut();
+  return (data ?? []).length;
 }
 
 function exportWeb(outDir, env) {
@@ -279,20 +296,30 @@ try {
   await see('Pièce consultée par vous : Devis ou facture proforma', 20_000);
   step('pièce ouverte (journalisée) : « Consultée », « En cours de vérification », historique');
 
-  // Paiement, puis « Payée » par le simulateur du partenaire côté serveur (aucune démonstration).
+  // Lot C (T5, T6) : devis détaillé, confirmation, paiement en cours, payée par le simulateur du serveur, reçu [P-03, P-04, P-07, P-11].
   await tap('Accepter et payer');
-  await tap('Payer avec Face ID');
-  await see('Paiement en cours', 20_000, false);
-  step('paiement lancé : « Paiement en cours »');
-  await see('Payée', 90_000, false);
-  step('demande « Payée » par le simulateur du serveur (événement signé, temps réel)');
-
+  await see('Total débité', 20_000);
+  await see('Frais de service', 5_000);
+  if (!(await topmost(page.getByText('À fixer', { exact: true })))) throw new Error('frais sans barème : « À fixer » attendu');
+  await see('Carte bancaire', 10_000);
+  await see('Devis valable encore', 10_000, false);
+  step('devis : frais « À fixer », moyens déclarés par le serveur, durée de validité');
+  await click(page.getByRole('button', { name: /^Payer / }));
+  await see('Confirmez le paiement', 10_000);
+  await see('Clinique Sainte-Élise', 5_000);
+  await tap('Confirmer (Face ID, empreinte ou code)');
+  await see('Paiement en cours de confirmation', 20_000);
+  step('confirmation (montant, bénéficiaire), puis « Paiement en cours de confirmation »');
+  await see('Demande payée', 120_000);
+  step('« Demande payée » par l’événement signé du simulateur du serveur (temps réel)');
   await tap('Voir le reçu');
   await see(purpose, 20_000, false);
-  step('reçu');
+  await see('Demandé par', 20_000);
+  step('reçu (« Demandé par »)');
 
   // Litige après paiement : ouverture, libellé « Contestée », suivi.
   await click(page.locator('[aria-label="Retour"]'));
+  await tap('Voir l’opération');
   await tap('Ouvrir un litige');
   await fill('Décrivez le problème', 'Les soins prévus n’ont pas eu lieu (test de bout en bout).');
   await tap('Ouvrir le litige');
@@ -331,6 +358,32 @@ try {
   const motif = await requesterLastMessage(other.trancheId);
   if (motif?.reason_code !== 'AMOUNT_MISMATCH') throw new Error(`motif du refus côté demandeur : ${JSON.stringify(motif)}`);
   step('refus avec motif stable, vu par le demandeur (AMOUNT_MISMATCH)');
+
+  // Lot C (T6) : scénario « échec » du partenaire, double appui sans double paiement, puis nouvel essai réussi [P-06, P-08].
+  for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
+  const failing = await requestFromOther(`Échec E2E ${Date.now()}`);
+  simulatorScenario('FAILURE');
+  try {
+    await tap('Alertes');
+    await tap('Nouvelle demande de paiement', false);
+    await tap('Accepter et payer');
+    await see('Total débité', 20_000);
+    await click(page.getByRole('button', { name: /^Payer / }));
+    const confirm = visible(page.getByText('Confirmer (Face ID, empreinte ou code)', { exact: true }));
+    await confirm.waitFor({ timeout: 10_000 });
+    await Promise.all([confirm.click(), confirm.click({ delay: 30 }).catch(() => undefined)]);   // double appui
+    await see('Le paiement n’a pas abouti', 120_000);
+    if ((await payerAttempts(failing.trancheId)) !== 1) throw new Error('double appui : plus d’une tentative');
+    step('échec du partenaire : « Le paiement n’a pas abouti », aucun débit ; double appui : une seule tentative');
+  } finally {
+    simulatorScenario('SUCCESS');
+  }
+  await tap('Réessayer');
+  await see('Total débité', 20_000);
+  await click(page.getByRole('button', { name: /^Payer / }));
+  await tap('Confirmer (Face ID, empreinte ou code)');
+  await see('Demande payée', 120_000);
+  step('réessayer avec un nouveau devis : « Demande payée »');
   for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
 
   // Profil, langue, sécurité.

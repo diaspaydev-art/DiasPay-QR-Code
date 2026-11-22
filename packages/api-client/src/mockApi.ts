@@ -254,6 +254,9 @@ export class MockApi implements TransactionApi {
   user: MockUser | null = null;
 
   private requirePhoneSetting: boolean;
+  /** Lot C (T6) : issue des paiements du partenaire simulé (miroir de app_config.sim_payment_scenario). */
+  paymentScenario: 'SUCCESS' | 'FAILURE' = 'SUCCESS';
+  setPaymentScenario(s: 'SUCCESS' | 'FAILURE'): void { this.paymentScenario = s; }
   constructor(private readonly clock: () => Date = () => new Date(), seed?: Transaction[], options: MockApiOptions = {}) {
     this.requirePhoneSetting = options.requirePhone ?? true;
     this.txs = seed ?? seedTransactions(clock());
@@ -279,7 +282,11 @@ export class MockApi implements TransactionApi {
     this.devMode = options.devMode ?? true;
     this.payments = new PaymentEngine(clock);
     // Secret du simulateur (pas un secret réel) : les événements sont signés et vérifiés comme ceux d’un partenaire.
-    this.paymentPort = new SimulatedPaymentAdapter({ secret: 'diaspay-simulateur', sink: (w) => this.receiveWebhook(w), clock, newId: () => newId('evt') });
+    this.paymentPort = new SimulatedPaymentAdapter({
+      secret: 'diaspay-simulateur', sink: (w) => this.receiveWebhook(w), clock, newId: () => newId('evt'),
+      // Lot C (T6) : issue du partenaire simulé (sim_payment_scenario côté serveur) ; échec : demande de nouveau soumise.
+      outcome: () => (this.paymentScenario === 'FAILURE' ? 'FAILED' : 'CONFIRMED'),
+    });
     this.initSeed(seed === undefined);
   }
 
@@ -608,6 +615,8 @@ export class MockApi implements TransactionApi {
     if (!this.rolesFor(tx).includes('PAYER')) throw new DomainError('PAYER_ONLY', 'Réservé au payeur');
     // Comme 0018 : la suspension par un litige est annoncée avant l’état de l’opération (qu’elle suspend).
     if (tr.onHold) throw new DomainError('REQUEST_ON_HOLD', 'Demande suspendue par un litige');
+    // Lot C (T6) : opération suspendue : code dédié (miroir de 0044).
+    if (tx.status === 'SUSPENDED') throw new DomainError('OPERATION_SUSPENDED', 'Opération suspendue : paiement impossible pour l’instant');
     if (tx.status !== 'ACTIVE') throw new DomainError('TX_NOT_ACTIVE', 'L’opération n’est pas active');
     return { tx, tr };
   }
@@ -620,7 +629,7 @@ export class MockApi implements TransactionApi {
       throw new DomainError('PAYMENT_IN_PROGRESS', 'Un paiement est déjà en cours pour cette tranche');
     }
     this.checkNotExpired(tr);   // lot X-C (T6) : même ordre que get_quote
-    if (tr.status !== 'SUBMITTED') throw new DomainError('NOT_PAYABLE', 'Cette demande n’est pas à payer');
+    if (tr.status !== 'SUBMITTED') throw new ApiError('NOT_PAYABLE', 'Cette demande n’est pas à payer', { status: tr.status });
     const q = this.payments.createQuote({
       trancheId, payerId: this.payerKey(), amount: { amountMinor: tr.amountMinor, currency: tx.amount.currency }, debitCurrency, method,
       ttlSeconds: this.quoteTtl, rates: this.fxRates, fees: this.feeSchedule, providerQuote: null, methods: this.methods, devMode: this.devMode,
@@ -647,9 +656,12 @@ export class MockApi implements TransactionApi {
     const known = this.payments.attemptsOf(trancheId).some((a) => a.status === 'INITIATED' || a.status === 'PENDING');
     if (known) throw new DomainError('PAYMENT_IN_PROGRESS', 'Un paiement est déjà en cours pour cette tranche');
     this.checkNotExpired(tr);   // lot X-C (T6) : même ordre que accept_and_pay
-    if (tr.status !== 'SUBMITTED') throw new DomainError('NOT_PAYABLE', 'Cette demande n’est pas à payer');
+    if (tr.status !== 'SUBMITTED') throw new ApiError('NOT_PAYABLE', 'Cette demande n’est pas à payer', { status: tr.status });
     // Lot X-C (T7) : tout paiement est associé au TrustToken actif de la demande (exigence 5.1).
-    if (!this.ensureToken(tr)) throw new DomainError('TOKEN_REVOKED', 'Jeton de la demande révoqué : paiement impossible');
+    if (!this.ensureToken(tr)) {
+      const last = [...this.revoked].reverse().find((k) => k.trancheId === tr.id);
+      throw new ApiError('TOKEN_REVOKED', 'Jeton de la demande révoqué : paiement impossible', { reason: last?.reason ?? null });
+    }
     const q = this.payments.quote(quoteId);
     if (!q || q.trancheId !== trancheId || q.payerId !== this.payerKey() || q.requestAmountMinor !== tr.amountMinor) {
       throw new DomainError('QUOTE_INVALID', 'Devis inconnu ou d’une autre demande');
@@ -696,6 +708,7 @@ export class MockApi implements TransactionApi {
       onPaid: (a) => {
         // Règlement direct : payée, versée au prestataire (journal) ; CONDITIONAL : fonds bloqués jusqu’à la libération.
         const { tx, tr } = this.find(a.trancheId);
+        this.record(tx.id, 'PAYMENT_SUCCEEDED', tr.id, undefined, 'system');   // lot C (T6) : comme _process_payment_event
         const outcome = paymentOutcome(tx.settlementMode);
         tr.fundsState = outcome.fundsState;
         // Lot X-C (0031) : en CONDITIONAL, le paiement ouvre la phase de confirmation : le jeton prend la durée validityMs.
@@ -704,7 +717,11 @@ export class MockApi implements TransactionApi {
         this.apply(a.trancheId, 'PAID', SYSTEM, 'REQUEST_PAID');
         if (tx.settlementMode === 'DIRECT') this.payments.release(tr.id);
       },
-      onRetryAllowed: (a) => { this.apply(a.trancheId, 'SUBMITTED', SYSTEM, 'PAYMENT_RETRY_ALLOWED'); },
+      onRetryAllowed: (a) => {
+        // Lot C (T6) : comme le serveur, l’échec est journalisé (PAYMENT_FAILED) avant le retour à « soumise ».
+        this.record(this.find(a.trancheId).tx.id, 'PAYMENT_FAILED', a.trancheId, undefined, 'system');
+        this.apply(a.trancheId, 'SUBMITTED', SYSTEM, 'PAYMENT_RETRY_ALLOWED');
+      },
       onRefunded: (r) => {
         const { tr } = this.find(r.trancheId);
         tr.refundedMinor += r.amountMinor;

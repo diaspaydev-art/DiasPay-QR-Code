@@ -44,6 +44,11 @@ begin
   if m is not null then raise notice '   erreur inattendue : %', m; end if;
   perform t.check(m is null, label);
 end $$;
+create function t.detail(sql text) returns jsonb language plpgsql as $$
+declare d text; begin
+  begin execute sql; exception when others then get stacked diagnostics d = pg_exception_detail; end;
+  return nullif(d, '')::jsonb;
+end $$;
 create table t.ids (k text primary key, v uuid);
 create table t.res (k text primary key, v jsonb);
 grant usage on schema t to anon, authenticated;
@@ -311,6 +316,70 @@ update app_config set value = 'true' where key = 'mock_mode';
 update app_config set value = '{"XAF": ["CARD", "BANK_TRANSFER", "MOBILE_MONEY"], "EUR": ["CARD", "BANK_TRANSFER", "MOBILE_MONEY"], "USD": ["CARD", "BANK_TRANSFER", "MOBILE_MONEY"]}' where key = 'payment_methods';
 select t.check(not has_function_privilege('anon', 'payment_methods(text)', 'execute') and not has_function_privilege('authenticated', '_payment_methods(text)', 'execute')
            and not has_function_privilege('authenticated', '_quote_fees(bigint, text, boolean)', 'execute'), 'T5 : droits : rien pour anon ; fonctions internes non exécutables');
+
+-- ===================== T6 : confirmation, paiement, échec, refus avant paiement (0044, 0045) =====================
+-- Opération suspendue : code dédié pour une demande qui n’est pas elle-même en litige [P-05].
+select t.login('fdc00000-0000-4000-8000-000000000007');
+select suspend_operation('fdc10000-0000-4000-8000-000000000005', 'Vérification du bureau (test C)');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.hint($$select get_quote(t.tr('p1'), null, 'CARD')$$, 'OPERATION_SUSPENDED', 'T6 : opération suspendue : devis refusé avec sa raison [P-05]');
+select t.admin();
+-- Demande déjà payée : NOT_PAYABLE avec le statut (la raison précise) [P-05].
+select simulate_payment_attempt((select id from payment_attempts where idempotency_key = 'lotc-t5-pay-0001'));
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check((select status from tranches where id = t.tr('q1')) = 'PAID', 'T6 : payée par l’événement signé du simulateur [P-07]');
+select t.admin();
+select t.login('fdc00000-0000-4000-8000-000000000006');
+select save_draft(t.plan_request('fdc10000-0000-4000-8000-00000000000a'));
+select add_document('fdc10000-0000-4000-8000-00000000000a', 'QUOTE', 'fdc10000-0000-4000-8000-00000000000a/QUOTE/q.pdf', 'devis.pdf', 'application/pdf', 1000, repeat('e', 64));
+select submit_operation('fdc10000-0000-4000-8000-00000000000a');
+select t.admin();
+insert into t.ids select 'n' || seq, id from tranches where tx_id = 'fdc10000-0000-4000-8000-00000000000a';
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check(t.detail($$select get_quote(t.tr('n2'), null, 'CARD')$$)->>'status' = 'DRAFT',
+  'T6 : NOT_PAYABLE porte le statut de la demande (raison précise) [P-05]');
+select t.hint($$select get_quote(t.tr('d1'), null, 'CARD')$$, 'TX_NOT_ACTIVE', 'T6 : demande refusée (opération close) : TX_NOT_ACTIVE');
+-- Référence révoquée par le demandeur : TOKEN_REVOKED, avec le motif connu du serveur [P-05].
+select t.submit_health('fdc10000-0000-4000-8000-000000000008', 'r1');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+insert into t.res select 'r1q', get_quote(t.tr('r1'), null, 'CARD');
+select t.login('fdc00000-0000-4000-8000-000000000006');
+select revoke_token(t.tr('r1'), 'Erreur de montant');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.hint($$select accept_and_pay(t.tr('r1'), 'lotc-t6-rev-0001', (select (v->>'id')::uuid from t.res where k = 'r1q'))$$, 'TOKEN_REVOKED',
+  'T6 : référence révoquée : paiement refusé [P-05]');
+select t.check(t.detail($$select accept_and_pay(t.tr('r1'), 'lotc-t6-rev-0001', (select (v->>'id')::uuid from t.res where k = 'r1q'))$$)->>'reason' = 'Erreur de montant',
+  'T6 : la raison de la révocation accompagne le refus');
+-- Personne ne déclare une demande payée [P-07].
+select t.check(t.n_updated($$update tranches set status = 'PAID' where id = t.tr('r1')$$) = 0 or (select status from tranches where id = t.tr('r1')) <> 'PAID',
+  'T6 : le payeur ne peut pas déclarer la demande payée [P-07]');
+select t.admin();
+select t.check((select status from tranches where id = t.tr('r1')) = 'SUBMITTED', 'T6 : demande toujours soumise après la tentative de déclaration');
+
+-- Double appui : même clé, même tentative ; seconde clé pendant le paiement : refusée [P-06].
+select t.submit_health('fdc10000-0000-4000-8000-000000000009', 'f1');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+insert into t.res select 'f1q', get_quote(t.tr('f1'), 'EUR', 'MOBILE_MONEY');
+insert into t.res select 'f1a', accept_and_pay(t.tr('f1'), 'lotc-t6-fail-0001', (select (v->>'id')::uuid from t.res where k = 'f1q'));
+select t.check(accept_and_pay(t.tr('f1'), 'lotc-t6-fail-0001', (select (v->>'id')::uuid from t.res where k = 'f1q'))->>'id' = (select v->>'id' from t.res where k = 'f1a'),
+  'T6 : double appui (même clé) : même tentative, aucun second paiement [P-06]');
+select t.hint($$select get_quote(t.tr('f1'), 'EUR', 'MOBILE_MONEY')$$, 'PAYMENT_IN_PROGRESS', 'T6 : paiement en cours : aucun nouveau devis [P-06]');
+select t.check((select status from tranches where id = t.tr('f1')) = 'ACCEPTED', 'T6 : « Paiement en cours » (ACCEPTED) en attendant le partenaire');
+-- Échec du partenaire : demande de nouveau soumise, aucun débit, nouvel essai avec un nouveau devis [P-08].
+select t.admin();
+update app_config set value = 'FAILURE' where key = 'sim_payment_scenario';
+select simulate_payment_attempt((select (v->>'id')::uuid from t.res where k = 'f1a'));
+update app_config set value = 'SUCCESS' where key = 'sim_payment_scenario';
+select t.check((select status from tranches where id = t.tr('f1')) = 'SUBMITTED'
+           and not exists (select 1 from ledger_journals where attempt_id = (select (v->>'id')::uuid from t.res where k = 'f1a')),
+  'T6 : échec : demande de nouveau soumise, aucune écriture financière (aucun débit) [P-08]');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check(exists (select 1 from jsonb_array_elements(t.view('f1')->'timeline') e where e->>'event' = 'PAYMENT_FAILED'),
+  'T6 : historique du payeur : « paiement refusé par le partenaire »');
+insert into t.res select 'f2q', get_quote(t.tr('f1'), 'EUR', 'MOBILE_MONEY');
+select t.check(accept_and_pay(t.tr('f1'), 'lotc-t6-fail-0002', (select (v->>'id')::uuid from t.res where k = 'f2q'))->>'status' = 'INITIATED',
+  'T6 : réessayer avec un nouveau devis [P-08]');
+select t.admin();
 
 -- ===================== Fin =====================
 select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace

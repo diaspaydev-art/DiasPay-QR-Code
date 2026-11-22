@@ -146,8 +146,13 @@ function Decisions({ v }: { v: RequestView }) {
   const d = decisionsOf(v);
   const receipt = receiptAvailableForView(v);
   if (!d.pay && !d.info && !d.reject && !d.contest) {
-    return receipt ? <Button tone="secondary" label={t('viewReceipt')} onPress={() => router.push(`/receipt/${v.trancheId}`)} />
-      : <Button tone="secondary" label={t('reqSeeOperation')} onPress={() => router.push(`/tx/${v.txId}`)} />;
+    return (
+      <>
+        {v.status === 'ACCEPTED' ? <Button label={t('paymentPendingTitle')} onPress={() => router.push(`/pay/status/${v.trancheId}`)} /> : null}
+        {receipt ? <Button label={t('viewReceipt')} onPress={() => router.push(`/receipt/${v.trancheId}`)} /> : null}
+        <Button tone="secondary" label={t('reqSeeOperation')} onPress={() => router.push(`/tx/${v.txId}`)} />
+      </>
+    );
   }
   return (
     <>

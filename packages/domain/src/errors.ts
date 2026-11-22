@@ -123,6 +123,7 @@ export const ERROR_CODES = {
   LIMIT_EXCEEDED: 'D S — plafond du niveau dépassé (detail : window OPERATION, DAY ou MONTH, limit, used)',
   // Lot C (T5) : devis et moyens de paiement
   PAYMENT_METHOD_UNAVAILABLE: 'D S — moyen de paiement non déclaré pour la devise débitée (app_config.payment_methods, point ouvert 15)',
+  OPERATION_SUSPENDED: 'D S — opération suspendue : aucun paiement pour l’instant (lot C, 0044)',
   FEES_NOT_CONFIGURED: 'S — frais non fixés (barème absent) : paiement refusé hors développement (point ouvert 9)',
   // Litiges
   DISPUTE_NOT_ALLOWED: 'D S — litige impossible dans cet état ou après le délai',

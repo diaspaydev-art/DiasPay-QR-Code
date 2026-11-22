@@ -6,9 +6,12 @@ import * as Sharing from 'expo-sharing';
 import type { Receipt } from '@diaspay/api-client';
 import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
-import { useReceiptQuery, useTransactions } from '@/state/queries';
+import { useReceiptQuery, useRequestViewQuery, useTransactions } from '@/state/queries';
+import { getCurrentUser } from '@/state/api';
+import { useSession } from '@/state/auth';
+import { placeIn } from '@diaspay/api-client';
 import { receiptHtml, receiptRows, receiptShareText } from '@/features/receipt/receipt';
-import type { ReceiptFormat, ReceiptLabels } from '@/features/receipt/receipt';
+import type { ReceiptExtra, ReceiptFormat, ReceiptLabels } from '@/features/receipt/receipt';
 import { Banner, Button, Icon, Row, Screen, TopBar } from '@/ui';
 import { Text } from '@/ui/text';
 
@@ -23,13 +26,18 @@ export default function ReceiptScreen() {
   const error = actionError ?? (rq.error ? errorText(rq.error) : null);
 
   const tx = txs.find((x) => x.tranches.some((r) => r.id === trancheId));
+  // Lot C (T6) : « Demandé par » (P-11) : nom vérifié lu par le payeur ; l’initiateur, c’est lui-même.
+  const place = tx ? placeIn(tx, getCurrentUser()?.id) : null;
+  const view = useRequestViewQuery(place?.payer ? trancheId : undefined);
+  const { session } = useSession();
+  const extra: ReceiptExtra = { requesterName: place?.initiator ? session?.profile?.fullName : view.data?.requester.name };
   const tr = tx?.tranches.find((r) => r.id === trancheId);
   const subtitle = tx && tr ? t('receiptSubtitle', { n: tr.seq, type: verticalLabel(tx.vertical, locale) }) : '';
   const labels: ReceiptLabels = {
     // Règlement direct : reçu dès le paiement ; conditionnel : à la libération des fonds.
     title: tx?.settlementMode === 'CONDITIONAL' ? t('trancheReleased') : t('tranchePaid'),
     date: t('receiptDate'), payer: t('payerWord'), provider: t('providerLabel'), purpose: t('purpose'),
-    reference: t('reference'), fingerprint: t('fingerprint'), verified: t('auditVerified'), notVerified: t('auditNotVerified'),
+    requestedBy: t('requestedBy'), reference: t('reference'), fingerprint: t('fingerprint'), verified: t('auditVerified'), notVerified: t('auditNotVerified'),
     heading: t('receiptTitle'), subtitle, footer: t('receiptFooter'),
   };
   const fmt: ReceiptFormat = {
@@ -40,7 +48,7 @@ export default function ReceiptScreen() {
   async function exportPdf() {
     if (!receipt) return;
     setError(null);
-    const html = receiptHtml(receipt, labels, fmt, locale);
+    const html = receiptHtml(receipt, labels, fmt, locale, extra);
     try {
       if (Platform.OS === 'web') {
         // Web : expo-print imprime la page courante ; on ouvre le reçu seul et on lance l’impression (« Enregistrer en PDF »).
@@ -62,7 +70,7 @@ export default function ReceiptScreen() {
 
   async function share() {
     if (!receipt) return;
-    try { await Share.share({ message: receiptShareText(receipt, labels, fmt) }); } catch (e) { setError(errorText(e)); }
+    try { await Share.share({ message: receiptShareText(receipt, labels, fmt, extra) }); } catch (e) { setError(errorText(e)); }
   }
 
   return (
@@ -81,7 +89,7 @@ export default function ReceiptScreen() {
             <Text style={st.amount}>{money({ amountMinor: receipt.amountMinor, currency: receipt.currency })}</Text>
           </View>
           <View>
-            {receiptRows(receipt, labels, fmt).map(([k, v]) => <Row key={k} label={k} value={v} />)}
+            {receiptRows(receipt, labels, fmt, extra).map(([k, v]) => <Row key={k} label={k} value={v} />)}
           </View>
           {receipt.chainValid ? (
             <View style={st.verified} accessibilityRole="text">
