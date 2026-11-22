@@ -781,6 +781,24 @@ export const fr = {
   err_WITNESS_DUPLICATE: 'Cette personne est déjà témoin de cette demande.',
   err_WITNESS_NOT_FOUND: 'Invitation introuvable.',
   err_WITNESS_CLOSED: 'Cette invitation n’attend plus de réponse.',
+  // Lot F (T3) : témoins, côté payeur (P6, F10-01, F10-04).
+  witnessTitle: 'Témoin', witnessStatements: 'Déclarations de témoins', witnessAdd: 'Ajouter un témoin',
+  witnessOptional: 'Facultatif. Une personne de confiance peut confirmer sur place ce que dit la demande, avant que vous payiez.',
+  witnessRole: 'Témoin', witnessRoleVerified: 'Témoin, identité vérifiée', witnessInvitedNoAccount: 'Invité, sans compte DiasPay pour l’instant',
+  witnessStatus_INVITED: 'Invité, pas encore de réponse', witnessStatus_ACCEPTED: 'A accepté, déclaration à venir',
+  witnessStatus_DECLINED: 'A décliné l’invitation', witnessStatus_CONFIRMED: 'Confirme', witnessStatus_PARTIAL: 'Confirme en partie',
+  witnessStatus_ANOMALY: 'Signale une anomalie', witnessStatus_REFUSED: 'Ne peut pas confirmer',
+  witnessToConfirm: 'À confirmer', witnessNoLink: 'Aucun lien d’intérêt déclaré.',
+  witnessLinkDeclared: 'Lien déclaré avec le demandeur ou l’établissement.', witnessLinkDeclaredDetail: 'Lien déclaré : {detail}',
+  witnessNotCertification: 'Déclaration d’un témoin, pas une certification officielle.',
+  witnessAwaited: 'Le paiement attend sa déclaration.', witnessStopWaiting: 'Ne plus attendre', witnessRemove: 'Retirer le témoin',
+  witnessAnother: 'Désigner un autre témoin', witnessPayWaits: 'Le paiement attend la déclaration de votre témoin. Vous pouvez aussi ne plus l’attendre.',
+  witnessIntro: 'Un témoin confirme ce qu’il a constaté sur place. C’est une déclaration, jamais une certification.',
+  witnessPhone: 'Téléphone du témoin', witnessSubject: 'Ce qu’il doit confirmer', witnessSubjectPlaceholder: 'Par exemple : l’inscription en classe de 4e',
+  witnessSubjectRequired: 'Indiquez ce que le témoin doit confirmer (3 caractères au moins).',
+  witnessBlocking: 'Attendre sa déclaration avant de pouvoir payer',
+  witnessIdentifiedNote: 'Il devra être identifié et accepter ce rôle. Une personne liée au demandeur peut être signalée.',
+  witnessInvite: 'Inviter le témoin', witnessInvited: 'Invitation envoyée au témoin.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1559,6 +1577,24 @@ export const en: Record<Key, string> = {
   err_WITNESS_DUPLICATE: 'This person is already a witness for this request.',
   err_WITNESS_NOT_FOUND: 'Invitation not found.',
   err_WITNESS_CLOSED: 'This invitation is no longer awaiting an answer.',
+  // Lot F (T3): witnesses, payer side (P6, F10-01, F10-04).
+  witnessTitle: 'Witness', witnessStatements: 'Witness statements', witnessAdd: 'Add a witness',
+  witnessOptional: 'Optional. Someone you trust can confirm on site what the request says, before you pay.',
+  witnessRole: 'Witness', witnessRoleVerified: 'Witness, verified identity', witnessInvitedNoAccount: 'Invited, no DiasPay account yet',
+  witnessStatus_INVITED: 'Invited, no answer yet', witnessStatus_ACCEPTED: 'Accepted, statement to come',
+  witnessStatus_DECLINED: 'Declined the invitation', witnessStatus_CONFIRMED: 'Confirms', witnessStatus_PARTIAL: 'Partly confirms',
+  witnessStatus_ANOMALY: 'Reports an anomaly', witnessStatus_REFUSED: 'Cannot confirm',
+  witnessToConfirm: 'To confirm', witnessNoLink: 'No conflict of interest declared.',
+  witnessLinkDeclared: 'Declared a link with the requester or the provider.', witnessLinkDeclaredDetail: 'Declared link: {detail}',
+  witnessNotCertification: 'A witness statement, not an official certification.',
+  witnessAwaited: 'The payment is waiting for their statement.', witnessStopWaiting: 'Stop waiting', witnessRemove: 'Remove the witness',
+  witnessAnother: 'Name another witness', witnessPayWaits: 'The payment is waiting for your witness’s statement. You can also stop waiting.',
+  witnessIntro: 'A witness confirms what they have seen on site. It is a statement, never a certification.',
+  witnessPhone: 'Witness’s phone number', witnessSubject: 'What they should confirm', witnessSubjectPlaceholder: 'For example: enrolment in year 9',
+  witnessSubjectRequired: 'Say what the witness should confirm (at least 3 characters).',
+  witnessBlocking: 'Wait for their statement before I can pay',
+  witnessIdentifiedNote: 'They will need to be identified and to accept this role. A person linked to the requester can be flagged.',
+  witnessInvite: 'Invite the witness', witnessInvited: 'Invitation sent to the witness.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };
