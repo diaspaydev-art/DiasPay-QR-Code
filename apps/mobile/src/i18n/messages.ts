@@ -5,7 +5,7 @@ export const fr = {
   hello: 'Bonjour {name}', roleLine: '{city} · {role}', payer: 'Payeur', provider: 'Prestataire',
   lockedFunds: 'Fonds bloqués (déblocage conditionnel)', counts: '{tx} transactions · {tr} tranches', todo: 'À faire',
   dueOn: 'Échéance le {date}', trancheOf: 'Tranche {n} sur {total}', payTranche: 'Payer la tranche', myTx: 'Mes transactions',
-  newNeed: 'Nouveau besoin', soon: 'Bientôt disponible', tabHome: 'Accueil', tabTx: 'Transactions', tabScan: 'Scanner',
+  newNeed: 'Nouvelle demande', soon: 'Bientôt disponible', tabHome: 'Accueil', tabTx: 'Transactions', tabScan: 'Scanner',
   tabAlerts: 'Alertes', tabProfile: 'Profil', all: 'Toutes', active: 'En cours', toReview: 'À valider', closed: 'Clôturées',
   // Lot A (T6) : libellés de suivi du Dr (livrable 6) et indicateur « en retard ».
   track_DRAFT: 'Brouillon', track_SUBMITTED: 'Soumise', track_RECEIVED: 'Reçue par le payeur', track_UNDER_REVIEW: 'En cours de vérification',
@@ -705,6 +705,12 @@ export const fr = {
   err_STEP_UP_REQUIRED: 'Pour ce montant, confirmez le paiement avec le code reçu par SMS.',
   // Lot C (revue T8) : TrustToken de la demande dans l’historique (0048).
   tl_TOKEN_ISSUED: 'TrustToken généré',
+  // Lot D (T3) : accueil (F3-01) et tableau de bord du demandeur (P4).
+  helloComma: 'Bonjour, {name}', identityVerifiedLevel: 'identité vérifiée {level}', requestedByName: 'Demandée par {name}',
+  sentRequests: 'Vos demandes envoyées', payerNamed: 'Payeur : {name}', payerInvited: 'Payeur invité, sans compte pour l’instant',
+  dashboardGroups: 'Groupes de demandes', group_TO_DO: 'À traiter', group_IN_PROGRESS: 'En cours', group_DONE: 'Terminées',
+  groupEmpty_TO_DO: 'Rien à traiter', groupEmpty_IN_PROGRESS: 'Aucune demande en cours', groupEmpty_DONE: 'Aucune demande terminée',
+  groupEmptyText: 'Les demandes que vous envoyez apparaissent ici, avec leur état mis à jour en temps réel.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -713,7 +719,7 @@ export const en: Record<Key, string> = {
   hello: 'Hello {name}', roleLine: '{city} · {role}', payer: 'Payer', provider: 'Provider',
   lockedFunds: 'Funds held (conditional release)', counts: '{tx} transactions · {tr} installments', todo: 'To do',
   dueOn: 'Due {date}', trancheOf: 'Installment {n} of {total}', payTranche: 'Pay installment', myTx: 'My transactions',
-  newNeed: 'New need', soon: 'Coming soon', tabHome: 'Home', tabTx: 'Transactions', tabScan: 'Scan',
+  newNeed: 'New request', soon: 'Coming soon', tabHome: 'Home', tabTx: 'Transactions', tabScan: 'Scan',
   tabAlerts: 'Alerts', tabProfile: 'Profile', all: 'All', active: 'Active', toReview: 'To review', closed: 'Closed',
   track_DRAFT: 'Draft', track_SUBMITTED: 'Submitted', track_RECEIVED: 'Received by the payer', track_UNDER_REVIEW: 'Under review',
   track_INFO_REQUESTED: 'Additional information requested', track_AWAITING_VALIDATION: 'Awaiting validation',
@@ -1407,6 +1413,12 @@ export const en: Record<Key, string> = {
   err_STEP_UP_REQUIRED: 'For this amount, confirm the payment with the code sent by text message.',
   // Lot C (T8 review): the request’s TrustToken in the history (0048).
   tl_TOKEN_ISSUED: 'TrustToken generated',
+  // Lot D (T3): home (F3-01) and the requester’s dashboard (P4).
+  helloComma: 'Hello, {name}', identityVerifiedLevel: 'verified identity {level}', requestedByName: 'Requested by {name}',
+  sentRequests: 'Your sent requests', payerNamed: 'Payer: {name}', payerInvited: 'Invited payer, no account yet',
+  dashboardGroups: 'Request groups', group_TO_DO: 'To handle', group_IN_PROGRESS: 'In progress', group_DONE: 'Finished',
+  groupEmpty_TO_DO: 'Nothing to handle', groupEmpty_IN_PROGRESS: 'No request in progress', groupEmpty_DONE: 'No finished request',
+  groupEmptyText: 'The requests you send appear here, with their status updated in real time.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

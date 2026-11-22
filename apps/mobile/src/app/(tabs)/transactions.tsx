@@ -20,6 +20,7 @@ import type { Key } from '@/i18n/messages';
 import { Card, Icon, Screen, StatusLabel, Title, txStatusKind } from '@/ui';
 import { Dialog } from '@/ui/Dialog';
 import { openRoute } from '@/features/request/model';
+import { RequesterDashboard } from '@/features/requests/Dashboard';
 
 const FILTERS: readonly TxFilter[] = ['ALL', 'TO_PAY', 'SENT', 'ACTIVE', 'REVIEW', 'CLOSED'];
 
@@ -60,6 +61,8 @@ export default function Transactions() {
           );
         })}
       </View>
+      {/* Lot D (T3) : « Envoyées » = tableau de bord du demandeur (P4) : trois groupes, libellés du Dr, « En retard ». */}
+      {filter === 'SENT' ? <RequesterDashboard /> : (
       <QueryGate query={q} rows={4}>
       <View>
         {filter === 'ALL' ? drafts.map((d) => {
@@ -115,6 +118,7 @@ export default function Transactions() {
         {txs.length === 0 && (filter !== 'ALL' || drafts.length === 0) ? <Text style={[st.sub, { paddingVertical: spacing.md }]}>{t('noTx')}</Text> : null}
       </View>
       </QueryGate>
+      )}
 
       <Dialog visible={toDelete !== null} danger title={t('deleteDraft')}
         message={t('deleteDraftConfirm')}

@@ -1,28 +1,35 @@
-import { StyleSheet, View } from 'react-native';
-import { Text } from '@/ui/text';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { currentTrancheIndex, isToPay, lockedFunds, nextPayment, trancheCount } from '@diaspay/api-client';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
-import { txStatusKey, useI18n, verticalLabel } from '@/i18n';
-import { getCurrentUser, usePersona } from '@/state/api';
-import { useEnrolmentQuery, useTransactionsQuery } from '@/state/queries';
-import { Pressable } from 'react-native';
+import { isToPay, nextPayment } from '@diaspay/api-client';
+import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { useI18n, verticalLabel } from '@/i18n';
+import type { Key } from '@/i18n/messages';
+import { useEnrolmentQuery, useMyRequestsQuery, useRequestViewQuery, useTransactionsQuery } from '@/state/queries';
 import { EmptyState, QueryGate } from '@/ui/states';
 import { useSession } from '@/state/auth';
-import { countryKey, initials } from '@/lib/format';
+import { countryKey } from '@/lib/format';
 import { startNewNeed } from '@/state/needWizard';
-import { Avatar, Button, Card, H2, Icon, Screen, StatusLabel, txStatusKind } from '@/ui';
-import { openRoute } from '@/features/request/model';
+import { trackingKey, trackingKind, trackingOf } from '@/features/tx/tracking';
+import { RequestRow } from '@/features/requests/RequestRow';
+import { sortForDashboard } from '@/features/requests/model';
+import { Button, H2, Icon, Screen, StatusLabel } from '@/ui';
+import { Text } from '@/ui/text';
 
+/**
+ * F3-01 (lot D, T3) — Accueil : « À payer par vous » (la prochaine demande dont l’utilisateur est le payeur, ouverte dans
+ * l’espace de vérification) et « Vos demandes envoyées » (dont il est l’initiateur, avec les libellés du Dr), puis
+ * « Nouvelle demande ». La place vient de chaque opération, jamais du profil (S-07). Le bouton « Scanner » de la maquette
+ * relève du lot E : il n’est pas affiché.
+ */
 export default function Home() {
-  const { t, locale, money, shortDate: date } = useI18n();
+  const { t, locale, money } = useI18n();
   const q = useTransactionsQuery();
+  const rq = useMyRequestsQuery();
   const txs = q.data ?? [];
-  const persona = usePersona();
-  const funds = lockedFunds(txs);
   const { session } = useSession();
-  // Lot A (T5) : « À faire » ne propose que les demandes dont l’utilisateur est le payeur (parties du dossier).
   const next = nextPayment(txs.filter((tx) => isToPay(tx, session?.userId)));
+  const nextView = useRequestViewQuery(next?.tranche.id).data;
+  const sent = sortForDashboard(rq.data ?? []).slice(0, 3);
   const fullName = session?.profile?.fullName ?? '';
   const name = fullName.split(' ')[0] ?? '';
   const canCreate = session?.profile?.primaryRole !== 'PROVIDER';
@@ -37,18 +44,18 @@ export default function Home() {
   const banner = level !== 'N0' ? null
     : openCase ? { text: openCase.status === 'RESUBMIT_REQUESTED' ? t('homeBannerResubmit') : t('homeBannerPending'), to: '/verify/status' as const }
     : { text: t('homeBannerN0'), to: '/levels' as const };
+  const sub = session?.profile
+    ? [t(countryKey(session.profile.country)), level !== 'N0' ? t('identityVerifiedLevel', { level }) : t(`role_${session.profile.primaryRole}` as Key)].join(', ')
+    : '';
+  const tracking = next ? trackingOf(next.tx, next.tranche, new Date()) : null;
+  const loaded = q.data !== undefined && rq.data !== undefined;
+
   return (
-    <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
-      <View style={st.header}>
-        <View>
-          <Text style={st.hello} accessibilityRole="header">{t('hello', { name })}</Text>
-          <Text style={st.sub}>
-            {session?.profile
-              ? `${t(countryKey(session.profile.country))} · ${t(`role_${session.profile.primaryRole}`)}`
-              : persona === 'PAYER' ? t('payer') : t('provider')}
-          </Text>
-        </View>
-        <Avatar initials={initials(fullName)} />
+    <Screen refreshing={q.isRefetching || rq.isRefetching} onRefresh={() => { void q.refetch(); void rq.refetch(); }}
+      footer={canCreate && loaded && (next || sent.length > 0) ? <NewRequestButton onPress={newNeed} /> : undefined}>
+      <View>
+        <Text style={st.hello} accessibilityRole="header">{t('helloComma', { name })}</Text>
+        {sub ? <Text style={st.sub}>{sub}</Text> : null}
       </View>
 
       {banner ? (
@@ -59,71 +66,64 @@ export default function Home() {
         </Pressable>
       ) : null}
 
-      <View style={st.hero}>
-        <Text style={st.heroLabel}>{t('lockedFunds')}</Text>
-        {funds.length === 0
-          ? <Text style={st.heroAmount}>{money({ amountMinor: 0, currency: 'XAF' })}</Text>
-          : funds.map((f) => <Text key={f.currency} style={st.heroAmount}>{money(f)}</Text>)}
-        <Text style={st.heroLabel}>{t('counts', { tx: txs.length, tr: trancheCount(txs) })}</Text>
-      </View>
-
-      {next ? (
-        <>
-          <H2>{t('todo')}</H2>
-          <View style={{ gap: spacing.sm }}>
-            <Card style={{ gap: 4 }}>
-              <StatusLabel kind="pending" label={t('dueOn', { date: next.tranche.dueDate ? date(next.tranche.dueDate) : '' })} />
-              <Text style={st.rowTitle}>{verticalLabel(next.tx.vertical, locale)} · {next.tx.providerName}</Text>
-              <Text style={st.rowSub}>{t('trancheOf', { n: next.tranche.seq, total: next.tx.tranches.length })} · {money({ amountMinor: next.tranche.amountMinor, currency: next.tx.amount.currency })}</Text>
-            </Card>
-            <Button label={t('payTranche')} onPress={() => router.push(`/request/${next.tranche.id}`)} />
-          </View>
-        </>
-      ) : null}
-
-      <H2>{t('myTx')}</H2>
       <QueryGate query={q} rows={3}>
-      {/* Lot A (T8b) : aucune transaction (données chargées) : état vide, avec « Nouveau besoin » si l’utilisateur peut en créer. */}
-      {q.data !== undefined && txs.length === 0 ? (
-        <EmptyState title={t('homeEmptyTitle')} text={t(canCreate ? 'homeEmptyText' : 'homeEmptyTextProvider')}>
-          {canCreate ? <Button tone="accent" label={t('newNeed')} onPress={newNeed} /> : null}
-        </EmptyState>
-      ) : null}
-      <View>
-        {/* La transaction déjà présentée sous « À faire » n’est pas répétée (maquette B1). */}
-        {txs.filter((tx) => tx.id !== next?.tx.id).slice(0, 3).map((tx) => {
-          const i = currentTrancheIndex(tx);
-          const cur = tx.tranches[Math.min(i, tx.tranches.length) - 1];
-          const curAmount = cur ? money({ amountMinor: cur.amountMinor, currency: tx.amount.currency }) : money(tx.amount);
-          const sub = tx.tranches.length > 1 ? `${t('trancheOf', { n: i, total: tx.tranches.length })} · ${curAmount}` : `${cur?.label ?? ''} · ${curAmount}`;
-          return (
-            <Card key={tx.id} style={st.row} onPress={() => router.push(openRoute(tx, getCurrentUser()?.id))}
-              accessibilityLabel={`${verticalLabel(tx.vertical, locale)}, ${tx.providerName}, ${sub}, ${t(txStatusKey(tx.status))}`}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={st.rowTitle}>{verticalLabel(tx.vertical, locale)} · {tx.providerName}</Text>
-                <Text style={st.rowSub}>{sub}</Text>
+        {next ? (
+          <>
+            <H2>{t('placeToPay')}</H2>
+            <Pressable accessibilityRole="button" onPress={() => router.push(`/request/${next.tranche.id}`)} style={st.toPay}
+              accessibilityLabel={`${verticalLabel(next.tx.vertical, locale)}, ${next.tx.providerName}, ${money({ amountMinor: next.tranche.amountMinor, currency: next.tx.amount.currency })}`}>
+              <View style={st.toPayHead}>
+                <Text style={st.toPayTitle} numberOfLines={2}>{verticalLabel(next.tx.vertical, locale)}, {next.tx.providerName}</Text>
+                {tracking ? <StatusLabel kind={trackingKind(tracking)} label={t(trackingKey(tracking) as Key)} /> : null}
               </View>
-              <StatusLabel kind={txStatusKind(tx.status)} label={t(txStatusKey(tx.status))} />
-            </Card>
-          );
-        })}
-      </View>
+              <Text style={st.toPayAmount}>{money({ amountMinor: next.tranche.amountMinor, currency: next.tx.amount.currency })}</Text>
+              <Text style={st.sub}>
+                {[nextView?.requester.name && nextView.requester.role !== 'YOU' ? t('requestedByName', { name: nextView.requester.name }) : '',
+                  next.tx.tranches.length > 1 ? t('instalmentOf', { n: next.tranche.seq, total: next.tx.tranches.length }).toLowerCase() : '']
+                  .filter(Boolean).join(', ')}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
+
+        {sent.length > 0 ? (
+          <>
+            <H2>{t('sentRequests')}</H2>
+            <View>{sent.map((r) => <RequestRow key={r.txId} r={r} />)}</View>
+          </>
+        ) : null}
+
+        {/* Lot A (T8b) : rien à payer ni envoyé (données chargées) : état vide, avec « Nouvelle demande » si possible. */}
+        {loaded && !next && sent.length === 0 ? (
+          <EmptyState title={t('homeEmptyTitle')} text={t(canCreate ? 'homeEmptyText' : 'homeEmptyTextProvider')}>
+            {canCreate ? <Button tone="accent" label={t('newNeed')} onPress={newNeed} /> : null}
+          </EmptyState>
+        ) : null}
       </QueryGate>
-      {canCreate && txs.length > 0 ? <Button tone="accent" label={t('newNeed')} onPress={newNeed} /> : null}
     </Screen>
+  );
+}
+
+/** « + Nouvelle demande » (F3-01) : bouton à contour. */
+function NewRequestButton({ onPress }: { onPress: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('newNeed')} onPress={onPress} style={({ pressed }) => [st.newBtn, pressed ? { opacity: 0.85 } : null]}>
+      <Icon name="plus" size={22} color={palette.green} />
+      <Text style={st.newText}>{t('newNeed')}</Text>
+    </Pressable>
   );
 }
 
 const st = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.greenTint, borderRadius: 12, padding: spacing.md, minHeight: 44 },
   bannerText: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.greenDark, fontWeight: '600' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  hello: { fontSize: fontSize.headline, fontWeight: '700', color: palette.ink },
-  sub: { fontSize: fontSize.small, color: palette.muted },
-  hero: { gap: 2, paddingTop: spacing.sm, paddingBottom: spacing.lg, borderBottomWidth: 1, borderBottomColor: palette.line },
-  heroLabel: { color: palette.muted, fontSize: 13 },
-  heroAmount: { color: palette.green, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  rowTitle: { fontSize: fontSize.body, fontWeight: '600', color: palette.ink },
-  rowSub: { fontSize: fontSize.small, color: palette.muted },
+  hello: { fontSize: 30, fontWeight: '800', color: palette.ink, letterSpacing: -0.3 },
+  sub: { fontSize: fontSize.body, color: palette.muted },
+  toPay: { borderWidth: 1.5, borderColor: palette.green, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, backgroundColor: '#FFFFFF' },
+  toPayHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
+  toPayTitle: { flex: 1, fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
+  toPayAmount: { fontSize: 32, fontWeight: '800', color: palette.ink, letterSpacing: -0.5 },
+  newBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.green },
+  newText: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.green },
 });

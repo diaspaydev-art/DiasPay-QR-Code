@@ -279,8 +279,8 @@ try {
   if (page.url().includes('profile-setup')) {
     await fill('Nom complet', 'Test de contrat payer'); await tap('Choisir un pays'); await tap('France'); await tap('Continuer');
   }
-  await passBiometricsIfShown('Nouveau besoin');
-  await see('Nouveau besoin');
+  await passBiometricsIfShown('Nouvelle demande');
+  await see('Nouvelle demande');
   step('connexion par téléphone et code (Supabase Auth), accueil');
 
   // Aucune donnée de démonstration en usage normal : compte vide.
@@ -291,7 +291,7 @@ try {
 
   // Création d’un besoin en six étapes.
   const purpose = `Soins E2E ${Date.now()}`;
-  await tap('Nouveau besoin');
+  await tap('Nouvelle demande');
   await tap('Santé');
   await tap('Continuer');
   await fill('Montant', '180000');
@@ -322,6 +322,14 @@ try {
   // Liste : place dans l’opération.
   await see('À payer par vous', 20_000, false);
   step('liste (« À payer par vous »)');
+
+  // Lot D (T3) : « Envoyées » = tableau de bord du demandeur (P4) : trois groupes avec leur nombre ; la demande dans « En cours ».
+  await tap('Envoyées');
+  await click(page.getByRole('radio', { name: /^1 En cours$/ }));
+  await see(purpose, 20_000, false);
+  await see('Soumise', 10_000, false);
+  step('tableau de bord du demandeur : groupes et libellé du Dr [S-01]');
+  await tap('Toutes');
 
   // Lot C (T3) : depuis l’alerte, espace de vérification (DiasPay Link dans l’application), pièce consultée [P-01, P-02].
   await tap('Alertes');
