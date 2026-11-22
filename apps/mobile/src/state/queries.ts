@@ -47,6 +47,7 @@ export const qk = {
   requestView: (uid: string | undefined, trancheId: string) => [...qk.root(uid), 'requestView', trancheId] as const,
   messages: (uid: string | undefined, trancheId: string) => [...qk.root(uid), 'messages', trancheId] as const,
   myRequests: (uid: string | undefined) => [...qk.root(uid), 'myRequests'] as const,
+  witness: (uid: string | undefined, witnessId: string) => [...qk.root(uid), 'witness', witnessId] as const,
 };
 
 /** Invalide toutes les données (après une écriture, un événement temps réel, un retour au premier plan). */
@@ -188,4 +189,9 @@ export function useRealtime(): void {
     const sub = Platform.OS === 'web' ? null : AppState.addEventListener('change', (s) => (s === 'active' ? start() : stop()));
     return () => { sub?.remove(); stop(); if (timer) clearTimeout(timer); };
   }, [uid]);
+}
+/** Lot F (T4) : invitation d’un témoin (sa demande seulement, W-07), relue après chaque action. */
+export function useWitnessQuery(witnessId: string | undefined) {
+  const uid = useUid();
+  return useQuery({ queryKey: qk.witness(uid, witnessId ?? ''), queryFn: () => api.getWitnessView(witnessId!), enabled: !!uid && !!witnessId });
 }

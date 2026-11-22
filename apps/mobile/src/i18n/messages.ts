@@ -799,6 +799,24 @@ export const fr = {
   witnessBlocking: 'Attendre sa déclaration avant de pouvoir payer',
   witnessIdentifiedNote: 'Il devra être identifié et accepter ce rôle. Une personne liée au demandeur peut être signalée.',
   witnessInvite: 'Inviter le témoin', witnessInvited: 'Invitation envoyée au témoin.',
+  // Lot F (T4) : témoins, côté témoin (F10-02, F10-03).
+  witnessInvitationTitle: 'Invitation', witnessAsksYou: 'vous demande d’être témoin', witnessRequest: 'Demande', witnessProvider: 'Établissement',
+  witnessIdentityRequired: 'Pour être témoin, votre identité doit être vérifiée (niveau N1). Vérifiez-la, puis revenez à cette invitation.',
+  witnessNoLinkBox: 'Je n’ai aucun lien d’intérêt avec le demandeur ni avec l’établissement.',
+  witnessLinkBox: 'J’ai un lien avec le demandeur ou avec l’établissement.',
+  witnessLinkDetail: 'Lequel ? (facultatif)', witnessLinkPlaceholder: 'Par exemple : cousin du demandeur',
+  witnessAcceptDeclare: 'Accepter et déclarer', witnessDecline: 'Refuser', witnessDeclare: 'Rendre ma déclaration',
+  witnessClosed: 'Cette demande n’attend plus de déclaration.',
+  witnessMy_INVITED: 'Invitation en attente de votre réponse.', witnessMy_ACCEPTED: 'Vous avez accepté. Il reste à rendre votre déclaration.',
+  witnessMy_DECLINED: 'Vous avez refusé cette invitation. Le payeur en est informé.',
+  witnessMy_CONFIRMED: 'Déclaration envoyée : vous confirmez.', witnessMy_PARTIAL: 'Déclaration envoyée : vous confirmez en partie.',
+  witnessMy_ANOMALY: 'Déclaration envoyée : vous signalez une anomalie.', witnessMy_REFUSED: 'Déclaration envoyée : vous ne pouvez pas confirmer.',
+  witnessUsefulDocs: 'Pièces de la demande',
+  witnessStatementTitle: 'Votre déclaration',
+  witnessOutcome_CONFIRMED: 'Je confirme', witnessOutcome_PARTIAL: 'Je confirme en partie',
+  witnessOutcome_ANOMALY: 'Je signale une anomalie', witnessOutcome_REFUSED: 'Je ne peux pas confirmer',
+  witnessSeen: 'Ce que j’ai constaté', witnessAttach: 'Joindre une photo ou un document', witnessRemoveFile: 'Retirer {name}',
+  witnessSend: 'Envoyer ma déclaration', witnessStatementSent: 'Déclaration envoyée au payeur.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1595,6 +1613,24 @@ export const en: Record<Key, string> = {
   witnessBlocking: 'Wait for their statement before I can pay',
   witnessIdentifiedNote: 'They will need to be identified and to accept this role. A person linked to the requester can be flagged.',
   witnessInvite: 'Invite the witness', witnessInvited: 'Invitation sent to the witness.',
+  // Lot F (T4): witnesses, witness side (F10-02, F10-03).
+  witnessInvitationTitle: 'Invitation', witnessAsksYou: 'asks you to be a witness', witnessRequest: 'Request', witnessProvider: 'Provider',
+  witnessIdentityRequired: 'To be a witness, your identity must be verified (level N1). Verify it, then come back to this invitation.',
+  witnessNoLinkBox: 'I have no conflict of interest with the requester or the provider.',
+  witnessLinkBox: 'I have a link with the requester or the provider.',
+  witnessLinkDetail: 'Which one? (optional)', witnessLinkPlaceholder: 'For example: the requester’s cousin',
+  witnessAcceptDeclare: 'Accept and give my statement', witnessDecline: 'Decline', witnessDeclare: 'Give my statement',
+  witnessClosed: 'This request is no longer awaiting a statement.',
+  witnessMy_INVITED: 'The invitation is awaiting your answer.', witnessMy_ACCEPTED: 'You accepted. Your statement is still to come.',
+  witnessMy_DECLINED: 'You declined this invitation. The payer has been informed.',
+  witnessMy_CONFIRMED: 'Statement sent: you confirm.', witnessMy_PARTIAL: 'Statement sent: you partly confirm.',
+  witnessMy_ANOMALY: 'Statement sent: you report an anomaly.', witnessMy_REFUSED: 'Statement sent: you cannot confirm.',
+  witnessUsefulDocs: 'Request documents',
+  witnessStatementTitle: 'Your statement',
+  witnessOutcome_CONFIRMED: 'I confirm', witnessOutcome_PARTIAL: 'I partly confirm',
+  witnessOutcome_ANOMALY: 'I report an anomaly', witnessOutcome_REFUSED: 'I cannot confirm',
+  witnessSeen: 'What I saw', witnessAttach: 'Attach a photo or a document', witnessRemoveFile: 'Remove {name}',
+  witnessSend: 'Send my statement', witnessStatementSent: 'Statement sent to the payer.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PayerWitness, RequestView } from '@diaspay/api-client';
-import { canAddWitness, designateFormError, shownWitnesses, witnessActions, witnessStatusKey, witnessTone, witnessVerified } from '../src/features/witness/model';
+import { WITNESS_CONSENT_TEXT, WITNESS_CONSENT_VERSION } from '@diaspay/domain';
+import type { PayerWitness, RequestView, WitnessView } from '@diaspay/api-client';
+import { canAddWitness, designateFormError, invitationStage, shownWitnesses, witnessActions, witnessStatusKey, witnessTone, witnessVerified } from '../src/features/witness/model';
 import { ALERT_TYPES, alertKeys, witnessInvitationOf } from '../src/features/alerts/alerts';
 import { fr, en } from '../src/i18n/messages';
 
@@ -78,5 +81,33 @@ describe('lot F (T3) : témoins, côté payeur [W-01, W-06]', () => {
     const dec = { id: 'n-2', at: '2026-11-22T10:00:00.000Z', event: { type: 'WITNESS_DECLARED' as const, txId: 'tx-1', trancheId: 'tr-1', witnessId: 'w-1' } };
     expect(alertKeys(dec, [], fmt).title).toBe('alert_WITNESS_DECLARED_title');
     expect(witnessInvitationOf(dec)).toBeUndefined();
+  });
+});
+
+describe('lot F (T4) : témoins, côté témoin [W-02, W-04, W-05]', () => {
+  const inv = (over: Partial<WitnessView> = {}): WitnessView => ({
+    id: 'w-1', txId: 'tx-1', status: 'INVITED', subject: 'Inscription', blocking: true, open: true, invitedAt: '2026-11-22T10:00:00.000Z',
+    payer: { name: 'Samuel Etoga', level: 'N1' },
+    request: { vertical: 'EDUCATION', purpose: 'Scolarité', amountMinor: 150_000, currency: 'XAF', label: 'Scolarité' }, ...over,
+  });
+  it('étapes : répondre, déclarer, terminé, demande close', () => {
+    expect(invitationStage(inv())).toBe('ANSWER');
+    expect(invitationStage(inv({ status: 'ACCEPTED' }))).toBe('DECLARE');
+    expect(invitationStage(inv({ status: 'ACCEPTED', open: false }))).toBe('CLOSED');
+    expect(invitationStage(inv({ open: false }))).toBe('CLOSED');
+    expect(invitationStage(inv({ status: 'DECLINED' }))).toBe('DONE');
+    expect(invitationStage(inv({ status: 'ANOMALY', open: false }))).toBe('DONE');
+  });
+  it('le texte du consentement affiché est exactement celui publié par le serveur (consent_texts, 0054) [W-02]', () => {
+    const sql = readFileSync(join(__dirname, '../../../supabase/migrations/0054_lotf_t2.sql'), 'utf8');
+    expect(sql).toContain(`'WITNESS_DECLARATION', '${WITNESS_CONSENT_VERSION}', 'fr',\n  '${WITNESS_CONSENT_TEXT.fr}'`);
+    expect(sql).toContain(`'WITNESS_DECLARATION', '${WITNESS_CONSENT_VERSION}', 'en',\n  '${WITNESS_CONSENT_TEXT.en}'`);
+    expect(WITNESS_CONSENT_TEXT.fr).toContain('n’est pas une certification officielle');
+  });
+  it('quatre choix de déclaration, libellés de la maquette F10-03, en deux langues', () => {
+    expect([fr.witnessOutcome_CONFIRMED, fr.witnessOutcome_PARTIAL, fr.witnessOutcome_ANOMALY, fr.witnessOutcome_REFUSED])
+      .toEqual(['Je confirme', 'Je confirme en partie', 'Je signale une anomalie', 'Je ne peux pas confirmer']);
+    expect(en.witnessOutcome_REFUSED).toBe('I cannot confirm');
+    expect(fr.witnessNoLinkBox).toBe('Je n’ai aucun lien d’intérêt avec le demandeur ni avec l’établissement.');
   });
 });

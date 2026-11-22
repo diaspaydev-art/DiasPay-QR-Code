@@ -19,6 +19,11 @@ export const isWitnessOutcome = (s: string): s is WitnessOutcome => (WITNESS_OUT
 /** Consentement du témoin (décision D) : version à valider par le conseil juridique (paramètre ouvert). */
 export const WITNESS_CONSENT_PURPOSE = 'WITNESS_DECLARATION';
 export const WITNESS_CONSENT_VERSION = 'temoin-2026-11-22';
+/** Texte exact publié dans consent_texts (0054) pour cette version : la case que le témoin coche. */
+export const WITNESS_CONSENT_TEXT = {
+  fr: 'Je comprends que ma déclaration n’est pas une certification officielle. Elle est conservée par DiasPay et transmise au payeur qui m’a désigné.',
+  en: 'I understand that my statement is not an official certification. DiasPay keeps it and shares it with the payer who named me.',
+} as const;
 /** Identité vérifiée exigée dès l’acceptation (décision E). */
 export const WITNESS_MIN_LEVEL: EnrolmentLevel = 'N1';
 /** Pièces d’une déclaration : 3 au plus, comme une réponse à une question (lot D). */
