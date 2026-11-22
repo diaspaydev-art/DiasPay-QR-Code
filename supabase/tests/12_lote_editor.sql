@@ -59,7 +59,8 @@ insert into auth.users(id, phone) values
  ('fee00000-0000-4000-8000-000000000002','237625700002'),  -- commerçant N2
  ('fee00000-0000-4000-8000-000000000003','237625700003'),  -- commerçant N1 (sous le niveau requis)
  ('fee00000-0000-4000-8000-000000000005','237625700005'),  -- client désigné par son numéro
- ('fee00000-0000-4000-8000-000000000006','33625700006');   -- étranger
+ ('fee00000-0000-4000-8000-000000000006','33625700006'),   -- étranger
+ ('fee00000-0000-4000-8000-000000000007','33625700007');   -- client qui essaie des QR (limite des tentatives)
 update profiles set primary_role = 'PAYER', full_name = 'Paul Test E', country = 'FR' where id = 'fee00000-0000-4000-8000-000000000001';
 update profiles set primary_role = 'PROVIDER', enrolment_level = 'N2', full_name = 'Boutique E (test)' where id = 'fee00000-0000-4000-8000-000000000002';
 update profiles set primary_role = 'PROVIDER', enrolment_level = 'N1', full_name = 'Échoppe N1 (test)' where id = 'fee00000-0000-4000-8000-000000000003';
@@ -197,6 +198,52 @@ select t.sale('s5', 2000, 'Pain', '+237 6 99 00 00 99');
 select t.check((select user_id is null and invited_phone = '+237699000099' from transaction_parties
                  where tx_id = (select tx_id from tranches where id = t.tr('s5')) and role = 'PAYER'),
   'T2 : client sans compte : invité par son numéro normalisé');
+
+-- ===================== T5 : sécurité de la prise en charge =====================
+create function t.count(sql text) returns int language plpgsql as $$
+declare n int; begin begin execute sql into n; exception when others then n := -1; end; return n; end $$;
+grant execute on function t.count(text) to authenticated;
+select t.sale('s6', 6000, 'Lait en poudre');
+-- Avant une prise en charge valide, le client ne lit rien de la vente.
+select t.login('fee00000-0000-4000-8000-000000000001');
+select t.fails($$select payer_request_view(t.tr('s6'))$$, 'T5 : avant la prise en charge, aucun espace de vérification [M-06]');
+select t.check(t.count($$select count(*)::int from tranches where id = t.tr('s6')$$) <= 0
+           and t.count($$select count(*)::int from transactions where id = (select v::uuid from (select (r.v->>'txId') v from t.res r where r.k = 's6') x)$$) <= 0,
+  'T5 : avant la prise en charge, la vente est invisible (RLS)');
+select t.check(t.count($$select count(*)::int from presentation_tokens$$) <= 0, 'T5 : les jetons de présentation ne se lisent pas');
+select t.check(not exists (select 1 from jsonb_array_elements(requester_requests()) e where e->>'txId' = (select v->>'txId' from t.res where k = 's6')),
+  'T5 : la vente n’est pas dans la lecture du client');
+select t.admin();
+
+-- Référence inconnue : réponse nulle (rien sur la vente), échec enregistré sans la référence en clair.
+select t.login('fee00000-0000-4000-8000-000000000007');
+select t.check(claim_presentation_token(repeat('ab', 16)) is null, 'T5 : référence inconnue : aucune donnée renvoyée');
+select t.admin();
+select t.check((select count(*) = 1 and bool_and(detail->>'via' = 'claim_presentation_token' and detail->>'prefix' = 'abab'
+                                              and position(repeat('ab', 16) in detail::text) = 0)
+                  from security_events where user_id = 'fee00000-0000-4000-8000-000000000007' and kind = 'REFERENCE_FAILED'),
+  'T5 : échec enregistré (security_events), 4 premiers caractères seulement');
+-- Une vente désignée scannée par un autre client : même réponse nulle, échec enregistré.
+select t.sale('s7', 1500, 'Bougies', '+237625700005');
+select t.login('fee00000-0000-4000-8000-000000000007');
+select t.check(claim_presentation_token(t.ref('s7')) is null, 'T5 : autre porteur d’une vente désignée : aucune donnée renvoyée');
+select t.admin();
+select t.check((select count(*) from security_events where user_id = 'fee00000-0000-4000-8000-000000000007' and kind = 'REFERENCE_FAILED') = 2,
+  'T5 : autre porteur : échec enregistré');
+-- Limite : au 10e échec dans l’heure, activité suspecte signalée ; ensuite, même un QR valide est refusé sans être consommé.
+select t.login('fee00000-0000-4000-8000-000000000007');
+select claim_presentation_token(md5(g::text)) from generate_series(1, 8) g;
+select t.hint($$select claim_presentation_token(t.ref('s6'))$$, 'TOO_MANY_ATTEMPTS', 'T5 : trop de tentatives : QR valide refusé [M-06]');
+select t.admin();
+select t.check(exists (select 1 from security_events where user_id = 'fee00000-0000-4000-8000-000000000007' and kind = 'SUSPICIOUS_ACTIVITY'),
+  'T5 : activité suspecte signalée au 10e échec');
+select t.check((select claimed_at is null from presentation_tokens where token_hash = _token_hash(t.ref('s6'))), 'T5 : le QR refusé n’est pas consommé');
+select t.check(not exists (select 1 from transaction_parties where tx_id = (select tx_id from tranches where id = t.tr('s6')) and role = 'PAYER'),
+  'T5 : aucun payeur inscrit par un client bloqué');
+-- La limite est propre au compte : un autre client prend la vente en charge.
+select t.login('fee00000-0000-4000-8000-000000000001');
+select t.check(claim_presentation_token(t.ref('s6'))->>'amountMinor' = '6000', 'T5 : la limite d’un compte ne bloque pas les autres');
+select t.admin();
 
 -- ===================== Fin =====================
 select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
