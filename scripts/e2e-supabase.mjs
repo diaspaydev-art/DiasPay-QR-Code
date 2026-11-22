@@ -233,6 +233,19 @@ async function requestCodeInUi() {
     await sleep(6000);
   }
 }
+/**
+ * Après « Continuer » sur le profil : attendre que l’application ait quitté l’écran (enregistrement du profil, appel réseau),
+ * puis passer l’écran de biométrie s’il s’affiche. Un contrôle instantané de l’adresse tombait parfois avant la navigation.
+ */
+async function passBiometricsIfShown(next, timeout = 20_000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (page.url().includes('biometrics') && (await topmost(page.getByText('Sécurisez vos paiements', { exact: true })))) { await tap('Continuer'); return; }
+    if (await topmost(page.getByText(next, { exact: false }))) return;
+    if (Date.now() > end) throw new Error(`ni l’écran de biométrie ni « ${next} » après le profil`);
+    await sleep(300);
+  }
+}
 async function fill(label, value) {
   const el = visible(page.locator(`input[aria-label="${label}"], textarea[aria-label="${label}"]`));
   await el.waitFor({ timeout: 20_000 });
@@ -266,7 +279,7 @@ try {
   if (page.url().includes('profile-setup')) {
     await fill('Nom complet', 'Test de contrat payer'); await tap('Choisir un pays'); await tap('France'); await tap('Continuer');
   }
-  if (page.url().includes('biometrics')) await tap('Continuer');
+  await passBiometricsIfShown('Nouveau besoin');
   await see('Nouveau besoin');
   step('connexion par téléphone et code (Supabase Auth), accueil');
 
@@ -479,7 +492,7 @@ try {
     // Lot B (T6) : profil, biométrie, compte prêt, puis vérification N1 jusqu’à « Identité vérifiée » (KYC simulé du
     // serveur : kyc_simulated_result = APPROVED sur le projet de développement) [V-02, V-06].
     await fill('Nom complet', 'Awa Ndongo (test e2e)'); await tap('Choisir un pays'); await tap('France'); await tap('Continuer');
-    if (page.url().includes('biometrics')) await tap('Continuer');
+    await passBiometricsIfShown('Votre compte est prêt');
     await see('Votre compte est prêt', 20_000);
     await tap('Vérifier mon identité');
     await see('N1, particulier', 15_000);
