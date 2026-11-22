@@ -257,6 +257,31 @@ select t.check((select array_agg(status::text order by seq) from tranches where 
            and (select status from transactions where id = 'fdd10000-0000-4000-8000-000000000007') = 'CLOSED',
   'T5 : échéances restantes annulées, échéance payée conservée, opération close (RG-01 respectée)');
 
+-- ===================== T7 : demande d’un prestataire (X3, lecture du lot D) =====================
+create function t.provider_request(p_id uuid) returns jsonb language sql as $$
+  select jsonb_build_object('id', p_id, 'vertical', 'EDUCATION', 'creatorRole', 'PROVIDER', 'counterpartyPhone', '+33625600001',
+    'amountMinor', '35000', 'currency', 'XAF', 'purpose', 'Frais d’examen (test D)', 'beneficiaryName', 'Inès (test)', 'planType', 'SINGLE',
+    'tranches', jsonb_build_array(jsonb_build_object('label', 'Frais d’examen', 'amountMinor', '35000')))
+$$;
+grant execute on function t.provider_request(uuid) to authenticated;
+-- Sous N2 : refusé dès le brouillon [S-06].
+select t.login('fdd00000-0000-4000-8000-000000000003');
+select t.hint($$select save_draft(t.provider_request('fdd10000-0000-4000-8000-000000000008'))$$, 'ENROLMENT_REQUIRED', 'T7 : prestataire N1 : demande refusée (N2 au moins) [S-06]');
+-- N2 : créée, adressée au payeur par son numéro.
+select t.login('fdd00000-0000-4000-8000-000000000002');
+select save_draft(t.provider_request('fdd10000-0000-4000-8000-000000000009'));
+select add_document('fdd10000-0000-4000-8000-000000000009', 'ENROLMENT_CERTIFICATE', 'fdd10000-0000-4000-8000-000000000009/ENROLMENT_CERTIFICATE/f.pdf', 'facture.pdf', 'application/pdf', 1000, repeat('7', 64));
+select t.check((select status from submit_operation('fdd10000-0000-4000-8000-000000000009')) = 'ACTIVE', 'T7 : prestataire N2 : demande envoyée au payeur [S-06]');
+select t.check(t.mine('fdd10000-0000-4000-8000-000000000009')->>'myRole' = 'PROVIDER'
+           and t.mine('fdd10000-0000-4000-8000-000000000009')->'payer' = '{"name":"Paul Test D","invited":false}'::jsonb,
+  'T7 : le prestataire suit sa demande (place PROVIDER, payeur par son nom)');
+select t.admin();
+insert into t.ids select 'v9', id from tranches where tx_id = 'fdd10000-0000-4000-8000-000000000009';
+select t.login('fdd00000-0000-4000-8000-000000000001');
+select t.check(payer_request_view(t.tr('v9'))->'requester' = '{"name":"Clinique D (test)","level":"N2","role":"PROVIDER"}'::jsonb,
+  'T7 : le payeur la voit avec l’identité vérifiée du prestataire [S-06]');
+select t.admin();
+
 -- ===================== Fin =====================
 select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                             where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),

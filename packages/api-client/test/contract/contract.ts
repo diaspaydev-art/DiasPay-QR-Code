@@ -317,6 +317,9 @@ export function contractSuite(h: Harness): void {
       const payer = await h.as('PAYER');
       expect((await payer.listNotifications()).some((n) => n.event.type === 'PAYMENT_REQUEST_RECEIVED' && n.event.txId === sent.id)).toBe(true);
       expect((await payer.listTransactions()).some((x) => x.id === sent.id)).toBe(true);
+      // Lot D (T7) : le payeur la voit avec l’identité vérifiée du prestataire ; le prestataire la suit dans sa lecture [S-06].
+      expect((await payer.getRequestView(sent.tranches[0]!.id)).requester).toMatchObject({ role: 'PROVIDER', level: 'N2' });
+      expect((await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === sent.id)?.myRole).toBe('PROVIDER');
     }, t * 2);
 
     it('X4 : empreinte enregistrée, réutilisation signalée par un nombre, consultation journalisée', async () => {

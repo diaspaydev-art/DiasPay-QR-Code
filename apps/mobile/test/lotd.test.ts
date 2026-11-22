@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RequesterRequest } from '@diaspay/api-client';
-import { cancelOptions, featured, firstName, groupCounts, sortForDashboard, stepsOf, trackingOfRequest, verticalBadge } from '../src/features/requests/model';
+import { cancelOptions, featured, firstName, groupCounts, providerCounts, sortForDashboard, stepsOf, trackingOfRequest, verticalBadge } from '../src/features/requests/model';
 
 const now = new Date('2026-11-21T10:00:00.000Z');
 function req(over: Partial<RequesterRequest> = {}): RequesterRequest {
@@ -60,5 +60,19 @@ describe('lot D (T5) : annulation [S-04]', () => {
     expect(cancelOptions(req({ tranches: [{ ...t1, status: 'ACCEPTED' }] }))).toEqual({ request: false, remaining: false });
     expect(cancelOptions(req({ status: 'CANCELLED', tranches: [{ ...t1, status: 'CANCELLED' }] }))).toEqual({ request: false, remaining: false });
     expect(cancelOptions(req({ tranches: [{ ...t1, status: 'PAID' }] }))).toEqual({ request: false, remaining: false });
+  });
+});
+
+describe('lot D (T7) : accueil du prestataire, décomptes réels [S-06]', () => {
+  it('en attente de décision (soumises ou avec question, opération active) ; payées ce mois', () => {
+    const t1 = req().tranches[0]!;
+    const list = [
+      req({ tranches: [{ ...t1, status: 'SUBMITTED' }] }),
+      req({ tranches: [{ ...t1, status: 'INFO_REQUESTED' }] }),
+      req({ tranches: [{ ...t1, status: 'PAID', paidAt: '2026-11-03T10:00:00.000Z' }] }),
+      req({ tranches: [{ ...t1, status: 'PAID', paidAt: '2026-10-30T10:00:00.000Z' }] }),
+      req({ status: 'CANCELLED', tranches: [{ ...t1, status: 'CANCELLED' }] }),
+    ];
+    expect(providerCounts(list, now)).toEqual({ awaitingDecision: 2, paidThisMonth: 1 });
   });
 });

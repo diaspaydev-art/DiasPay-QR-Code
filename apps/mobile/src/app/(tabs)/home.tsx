@@ -11,6 +11,7 @@ import { countryKey } from '@/lib/format';
 import { startNewNeed } from '@/state/needWizard';
 import { trackingKey, trackingKind, trackingOf } from '@/features/tx/tracking';
 import { RequestRow } from '@/features/requests/RequestRow';
+import { ProviderHome } from '@/features/requests/ProviderHome';
 import { sortForDashboard } from '@/features/requests/model';
 import { Button, H2, Icon, Screen, StatusLabel } from '@/ui';
 import { Text } from '@/ui/text';
@@ -22,6 +23,14 @@ import { Text } from '@/ui/text';
  * relève du lot E : il n’est pas affiché.
  */
 export default function Home() {
+  const { session } = useSession();
+  // Lot D (T7) : un profil « Prestataire » a son accueil (F7-01). Les actions de chaque opération dépendent toujours de sa
+  // place dans l’opération (S-07) ; le profil ne choisit que l’écran d’accueil.
+  if (session?.profile?.primaryRole === 'PROVIDER') return <ProviderHome />;
+  return <ConsumerHome />;
+}
+
+function ConsumerHome() {
   const { t, locale, money } = useI18n();
   const q = useTransactionsQuery();
   const rq = useMyRequestsQuery();

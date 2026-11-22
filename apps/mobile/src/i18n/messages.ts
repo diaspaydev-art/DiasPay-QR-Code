@@ -730,6 +730,16 @@ export const fr = {
   seePlan: 'Voir l’échéancier ({n} échéances)', planTotal: 'Total', planPaid: 'Payé', planRemaining: 'Restant', planRefunded: 'Dont remboursé : {amount}',
   paidOnShort: 'Payée le {date}', scheduledFor: 'Programmée, soumise le {date}',
   planOverdueNote: 'Une échéance impayée après sa date est signalée « En retard ».',
+  // Lot D (T7) : demande d’un prestataire (F7-01 à F7-03).
+  sendToPayer: 'Envoyer au payeur', requestLabel: 'Demande', subject: 'Objet', amountFcfa: 'Montant (FCFA)', pupilOrBeneficiary: 'Élève ou bénéficiaire',
+  attachDoc: 'Joindre : {doc}',
+  providerLevelRequired: 'Adresser une demande à un payeur demande le niveau N2 (prestataire vérifié) ou N3 (institution).',
+  requestSentTo: 'Demande envoyée à {name}', requestSentToPayer: 'Demande envoyée au payeur',
+  requestSentText: 'Il la verra dans son application, avec votre identité vérifiée et la pièce. Vous serez prévenu de sa décision.',
+  followRequest: 'Suivre la demande', newPaymentRequest: 'Nouvelle demande de paiement',
+  institutionVerified: 'Institution vérifiée {level}', providerVerifiedLevel: 'Prestataire vérifié {level}', providerNotVerified: 'Identité de prestataire non vérifiée',
+  awaitingDecision: 'En attente de décision', paidThisMonth: 'Payées ce mois', latestRequests: 'Dernières demandes',
+  providerEmptyTitle: 'Aucune demande envoyée', providerEmptyText: 'Adressez une demande de paiement à un payeur : il la recevra dans son application.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1457,6 +1467,16 @@ export const en: Record<Key, string> = {
   seePlan: 'See the plan ({n} instalments)', planTotal: 'Total', planPaid: 'Paid', planRemaining: 'Remaining', planRefunded: 'Of which refunded: {amount}',
   paidOnShort: 'Paid on {date}', scheduledFor: 'Scheduled, submitted on {date}',
   planOverdueNote: 'An instalment unpaid after its date is flagged “Overdue”.',
+  // Lot D (T7): provider request (F7-01 to F7-03).
+  sendToPayer: 'Send to the payer', requestLabel: 'Request', subject: 'Subject', amountFcfa: 'Amount (FCFA)', pupilOrBeneficiary: 'Pupil or beneficiary',
+  attachDoc: 'Attach: {doc}',
+  providerLevelRequired: 'Sending a request to a payer requires level N2 (verified provider) or N3 (institution).',
+  requestSentTo: 'Request sent to {name}', requestSentToPayer: 'Request sent to the payer',
+  requestSentText: 'They will see it in their app, with your verified identity and the document. You will be notified of their decision.',
+  followRequest: 'Follow the request', newPaymentRequest: 'New payment request',
+  institutionVerified: 'Verified institution {level}', providerVerifiedLevel: 'Verified provider {level}', providerNotVerified: 'Provider identity not verified',
+  awaitingDecision: 'Awaiting decision', paidThisMonth: 'Paid this month', latestRequests: 'Latest requests',
+  providerEmptyTitle: 'No request sent', providerEmptyText: 'Send a payment request to a payer: they will receive it in their app.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

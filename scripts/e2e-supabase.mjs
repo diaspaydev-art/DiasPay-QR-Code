@@ -525,6 +525,43 @@ try {
   await sleep(1500);
   step('hors connexion : bandeau, dernières données affichées');
 
+  // Lot D (T7) : demande d’un prestataire N2 (compte 12, niveau N2) adressée au compte de test ; le payeur la voit avec
+  // l’identité vérifiée du prestataire [S-06].
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.goto(main.base, { waitUntil: 'networkidle' });
+  await sleep(1500);
+  if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
+  await tap('Continuer avec mon numéro');
+  await fill('Téléphone', '6 39 98 00 12');
+  await requestCodeInUi();
+  await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
+  await page.keyboard.type('123456'); await sleep(200);
+  await tap('Valider');
+  await passBiometricsIfShown('Nouvelle demande');
+  await page.goto(`${main.base}/provider/new`, { waitUntil: 'networkidle' });
+  await see('Envoyer au payeur', 20_000);
+  const providerPurpose = `Frais d’examen E2E ${Date.now()}`;
+  if (await topmost(page.getByText('Scolarité', { exact: true }))) await tap('Scolarité');
+  await fill('Élève ou bénéficiaire', 'Inès Fotso (test)');
+  await fill('Objet', providerPurpose);
+  await fill('Montant (FCFA)', '35000');
+  await fill('Téléphone du payeur', '+33 6 39 98 00 11');
+  const [provChooser] = await Promise.all([page.waitForEvent('filechooser'), click(page.getByRole('button', { name: /^Joindre :/ }))]);
+  await provChooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await see('Ajoutée', 30_000);
+  await tap('Envoyer au payeur');
+  await see('Demande envoyée', 20_000, false);
+  step('prestataire N2 : nouvelle demande (bénéficiaire, objet, montant, téléphone du payeur, pièce), envoyée [S-06]');
+  {
+    const { sb } = await testSession();
+    const { data: txs } = await sb.from('transactions').select('id, tranches(id)').eq('purpose', providerPurpose);
+    const trId = txs?.[0]?.tranches?.[0]?.id;
+    const { data: view, error } = trId ? await sb.rpc('payer_request_view', { p_tranche: trId }) : { data: null, error: { message: 'demande introuvable' } };
+    await sb.auth.signOut();
+    if (error || view?.requester?.role !== 'PROVIDER' || view?.requester?.level !== 'N2') throw new Error(`payeur : identité du prestataire attendue : ${JSON.stringify(view?.requester ?? error)}`);
+  }
+  step('le payeur la voit avec l’identité vérifiée du prestataire (N2) [S-06]');
+
   // Lot B (T3, T5) : compte créé par e-mail, sans numéro (lotb.e2e@diaspay.test, remis sans numéro au début de l’étape) :
   // connexion par adresse et mot de passe, puis l’étape du téléphone s’impose avant le profil [C-05].
   if (STAFF_PASSWORD) {

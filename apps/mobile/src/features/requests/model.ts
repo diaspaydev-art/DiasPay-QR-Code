@@ -80,3 +80,19 @@ export function cancelOptions(r: RequesterRequest): { request: boolean; remainin
   const left = r.tranches.some((x) => CANCELLABLE.includes(x.status));
   return { request: open && !paid && left, remaining: open && paid && left };
 }
+
+/**
+ * Lot D (T7) : décomptes réels de l’accueil du prestataire (F7-01), jamais une statistique inventée. En attente de décision :
+ * demandes soumises ou avec une question, d’une opération active. Payées ce mois : demandes payées depuis le 1er du mois.
+ */
+export function providerCounts(list: readonly RequesterRequest[], now: Date): { awaitingDecision: number; paidThisMonth: number } {
+  const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  let awaiting = 0; let paid = 0;
+  for (const r of list) {
+    for (const x of r.tranches) {
+      if (r.status === 'ACTIVE' && (x.status === 'SUBMITTED' || x.status === 'INFO_REQUESTED')) awaiting++;
+      if (x.paidAt && Date.parse(x.paidAt) >= month) paid++;
+    }
+  }
+  return { awaitingDecision: awaiting, paidThisMonth: paid };
+}
