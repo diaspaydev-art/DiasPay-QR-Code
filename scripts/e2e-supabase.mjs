@@ -117,9 +117,11 @@ async function requestFromOther(purpose, providerName, from = REQUESTER_PHONE, t
     const { error } = await sb.rpc(fn, args);
     if (error) throw new Error(`demande du demandeur (${fn}) : ${error.message}`);
   }
-  const { data: tr } = await sb.from('tranches').select('id').eq('tx_id', id).single();
+  // Plusieurs échéances possibles (plan, lot D T6) : la première, par numéro (.single() échouait au-delà d’une).
+  const { data: trs, error: e } = await sb.from('tranches').select('id').eq('tx_id', id).order('seq').limit(1);
   await sb.auth.signOut();
-  return { txId: id, trancheId: tr.id };
+  if (e || !trs?.[0]) throw new Error(`demande créée sans échéance lisible : ${e?.message ?? 'aucune'}`);
+  return { txId: id, trancheId: trs[0].id };
 }
 /** Lot D (T4) : question posée par le compte payeur indiqué (par l’API, comme le ferait son application). */
 async function askInfo(phone, trancheId, question) {
