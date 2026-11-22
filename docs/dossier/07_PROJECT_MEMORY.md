@@ -1,6 +1,6 @@
 # 07 — Mémoire du projet
 
-**Version du 22 novembre 2026.**
+**Version du 23 novembre 2026.**
 
 ## 1. À ne jamais oublier
 
@@ -55,6 +55,8 @@
 | **Placeholder pris au pied de la lettre** | « E2E_STAFF_PASSWORD=… » a été tapé tel quel. Dans une commande à lancer, écrire explicitement « remplace par ta valeur » |
 | **Fusion avant la vérification d’une correction** | Au lot B, la correction de `getSession()` a été fusionnée avant que Playwright la vérifie. Exiger le résultat des suites sur la correction avant l’accord de fusion |
 | **Suites qui lisent `.env.local`** | L’assistant de code ne peut pas les lancer (classifieur) : elles passent par Jean-Baptiste, avec des commandes exactes depuis la racine |
+| **Tests dépendants de l’ordre ou de la vitesse** | Au lot C, des suites échouaient selon ce qui avait tourné avant, ou sur la limite de fréquence de Supabase. Chaque test remet lui-même l’état qu’il suppose, et attend le délai indiqué avant de réessayer. Lancer les suites l’une après l’autre |
+| **`--amend` sur une branche de lot** | Un amendement involontaire a réécrit le premier commit du lot C. Commiter le dossier sur `main` avant que l’assistant crée sa branche ; jamais `--amend` sur une branche de lot |
 | **Annoncer un travail entre deux messages** | J'ai écrit deux fois « j'avance pendant ce temps » : je ne travaille que lorsque je réponds |
 | **Ne pas transmettre un document de référence à l'assistant** | `ALIGNEMENT-CAHIER-EXTENSION.md` n'a jamais été copié dans `docs/` ; l'assistant a travaillé sans les questions K |
 | **Politiques RLS sans restriction de colonnes** | `tx_update_draft` et `profiles_self_update` laissaient modifier toute colonne : passer par des fonctions, ou `grant update (colonnes)` |
@@ -85,7 +87,7 @@
 
 - **Documents du client** : cahier d'extension (PDF), dossier institutionnel (Markdown) en connaissance ; **message du Dr et réponses écrites à K1–K14 : à verser en connaissance**. Dans le dépôt : `docs/client/` (à remplir) et `docs/sources-client.md` (hiérarchie).
 - **État du dépôt** : `ETAT-DES-LIEUX.md`, `RESUME-POUR-CLAUDE.md` et annexes, en connaissance et dans `docs/etat-des-lieux/` du dépôt.
-- **Prompts** : `LOT-1` à `LOT-5`, `LOT-3BIS`, `LOT-X` (remplacé), `LOT-X-PROMPT-v2` (remplacé par les lots A à F), `LOT-XC-PROMPT` (fusionné le 17 nov.), `LOT-A-PROMPT` (fusionné le 20 nov.), `LOT-B-PROMPT` (fusionné le 22 nov.), `LOT-C-PROMPT` (prêt).
+- **Prompts** : `LOT-1` à `LOT-5`, `LOT-3BIS`, `LOT-X` (remplacé), `LOT-X-PROMPT-v2` (remplacé par les lots A à F), `LOT-XC-PROMPT` (fusionné le 17 nov.), `LOT-A-PROMPT` (fusionné le 20 nov.), `LOT-B-PROMPT` (fusionné le 22 nov.), `LOT-C-PROMPT` (fusionné le 23 nov.), `LOT-D-PROMPT` (prêt).
 - **Maquettes de l’application cible** : canevas « DiasPayQR — Lot B : création de compte complète » (68 écrans, 11 schémas de parcours, prototypes P1 et P2, système de design) ; logo à remplacer par celui du dépôt.
 - **Livrables du cahier validés par le Dr** : Claude Docs (livrables 1, 4, 6, 7-8, 12) ; copies Markdown dans `docs/dossier/livrables/` (seul le 7-8 porte déjà la mention de validation).
 - **Spécifications** : `SPEC-MODELE-CIBLE-v2.md` (= `docs/specs/modele-cible-v2.md`), `ALIGNEMENT-CAHIER-EXTENSION.md` (à remplacer par le livrable 1).

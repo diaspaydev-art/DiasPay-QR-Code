@@ -1,6 +1,6 @@
 # 04 — Décisions du projet
 
-**Version du 22 novembre 2026** (lots A et B fusionnés). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
+**Version du 23 novembre 2026** (lots A, B et C fusionnés). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
 
 ## 1. Hiérarchie des sources
 
@@ -158,6 +158,21 @@ Détail : `docs/decisions.md` du dépôt, décisions B-1 et suivantes.
 | Consentements enregistrés avec leur objet, la version du texte et la date ; pièce à reprendre avec motif, pièces acceptées conservées | `[CAHIER 5.3]` |
 | Bureau de contrôle : identité et niveau `aal` lus dans des claims vérifiés (`getClaims`, `mfa.listFactors`), jamais dans le cookie seul ; test du cookie falsifié | Critère B-01 |
 | Mot de passe des comptes de test lu à un seul endroit (`E2E_STAFF_PASSWORD`) ; `seed-staff` vérifie les comptes par une vraie connexion | Outillage |
+
+### 5.5 bis Lot C (fusionné dans `main`, commit `449c27b`, étiquette `lot-c`)
+
+Détail : `docs/decisions.md` du dépôt, décisions C-1 à C-10.
+
+| Décision | Source |
+|---|---|
+| Une seule lecture côté serveur, réservée au payeur, alimente l’espace de vérification (identité vérifiée du demandeur, pièces, échéancier, chronologie) ; aucun numéro d’une autre partie | Livrables 7-8 ; critères P-01, T-02 |
+| Chronologie par **liste blanche** d’événements, dont « TrustToken généré » ; l’acteur est toujours un rôle ; `audit_log` lisible par le personnel seulement | `[CAHIER §3.C, 5.3]` |
+| Pièce PDF ouverte dans le lecteur du téléphone, images dans l’application (écart avec F5-03 accepté pour le pilote) | `[NOUS]` |
+| Refus avec **code de motif stable** et précision facultative ; l’ancienne signature n’est plus exécutable | Critère P-09 |
+| **Frais sans barème : « à fixer »** ; hors `mock_mode`, paiement refusé (`FEES_NOT_CONFIGURED`) ; moyens de paiement déclarés par le serveur (`payment_methods`) ; devise indicative déduite du pays | `[CAHIER cas 13]`, règle « aucun chiffre inventé » |
+| Un message par code de refus ; `OPERATION_SUSPENDED` distinct ; message de référence révoquée neutre, avec la raison quand elle est connue | Critère P-05 |
+| **Authentification renforcée** par code SMS au-delà d’un seuil, **inactive tant qu’aucun seuil n’est fixé** ; risque connu : la méthode `otp` ne distingue pas SMS et e-mail | `[CAHIER 5.2]` |
+| Boutons « danger » en teinte d’erreur `#9B1C1C`, jamais le rouge du logo | Charte (§5.6) |
 
 ### 5.6 Identité visuelle
 
