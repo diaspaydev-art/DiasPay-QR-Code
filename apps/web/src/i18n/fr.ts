@@ -693,5 +693,11 @@ export const frErrors: Record<ErrorCode, string> = {
   PROVIDER_UNAVAILABLE: 'Ce mode de connexion n’est pas disponible.',
   ID_TOKEN_INVALID: 'La connexion n’a pas pu être vérifiée.',
   OFFLINE: 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.',
+  // Lot F : témoins.
+  WITNESS_PENDING: 'Un témoin doit encore rendre sa déclaration : le paiement l’attend.',
+  WITNESS_NOT_ALLOWED: 'Le demandeur, un payeur ou l’établissement ne peut pas être témoin.',
+  WITNESS_DUPLICATE: 'Cette personne est déjà témoin de cette demande.',
+  WITNESS_NOT_FOUND: 'Invitation de témoin introuvable.',
+  WITNESS_CLOSED: 'Ce témoin a déjà répondu, ou la demande n’attend plus de déclaration.',
   UNEXPECTED: 'Une erreur est survenue. Réessayez.',
 };
