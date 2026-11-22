@@ -195,6 +195,17 @@ async function merchantName() {
   await sb.auth.signOut();
   return (data?.full_name ?? '').trim();
 }
+/**
+ * Lot E (T7) : profil du compte (primary_role, modifiable par son titulaire comme dans l’application). Le compte 12 est
+ * « Demandeur » N2 : son accueil n’a pas « Nouvelle vente » ; il est mis en « Prestataire » le temps des étapes du
+ * commerçant, puis remis en « Demandeur » (le contrat l’utilise comme demandeur).
+ */
+async function setPrimaryRole(phone, role) {
+  const { sb, uid } = await testSession(phone);
+  const { error } = await sb.from('profiles').update({ primary_role: role }).eq('id', uid);
+  await sb.auth.signOut();
+  if (error) throw new Error(`profil ${role} non posé : ${error.message}`);
+}
 /** Fait expirer les QR d’une vente (développement seulement, par scripts/db.sh). */
 function expireSaleQr(trancheId) {
   if (!/^[0-9a-f-]{36}$/.test(trancheId)) throw new Error('identifiant de demande invalide');
@@ -620,7 +631,10 @@ try {
   // ——— Lot E (T6) : vente en magasin. Commerçant : compte 12 (N2), dans ce contexte ; client : compte 11, second contexte.
   const merchantPage = page;
   const merchant = await merchantName();
+  await setPrimaryRole(REQUESTER_PHONE, 'PROVIDER');   // profil « Prestataire » : accueil du prestataire (F7-01)
   await page.goto(`${main.base}/home`, { waitUntil: 'networkidle' });
+  await see('Nouvelle vente', 20_000);
+  step('compte 12 (N2) en profil « Prestataire » : accueil du prestataire avec « Nouvelle vente »');
   await tap('Nouvelle vente');
   await see('Le client verra votre nom et ce montant', 20_000, false);
   const saleDetail = `Ordonnance E2E ${Date.now()}`;
@@ -722,6 +736,7 @@ try {
   step('client : « Refuser » (motif OTHER) ; commerçant : « Refusée par le client », « Refaire la vente » avec le même détail [M-05]');
   await clientContext.close();
   page = merchantPage;
+  await setPrimaryRole(REQUESTER_PHONE, 'REQUESTER');
 
   // Lot B (T3, T5) : compte créé par e-mail, sans numéro (lotb.e2e@diaspay.test, remis sans numéro au début de l’étape) :
   // connexion par adresse et mot de passe, puis l’étape du téléphone s’impose avant le profil [C-05].
@@ -814,6 +829,7 @@ try {
 } finally {
   await resetAccount().catch((e) => console.error('Nettoyage :', e.message));
   await resetAccount(REQUESTER_PHONE).catch((e) => console.error('Nettoyage :', e.message));
+  await setPrimaryRole(REQUESTER_PHONE, 'REQUESTER').catch((e) => console.error('Nettoyage :', e.message));   // lot E
   await browser.close();
   main.server.close(); empty.server.close(); emptyInternal.server.close();
 }
