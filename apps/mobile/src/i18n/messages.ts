@@ -767,6 +767,20 @@ export const fr = {
   storeServerNote: 'Vérifiez le nom et le montant : ils viennent du serveur DiasPay, pas du QR.',
   storeRefuse: 'Refuser', storeRefused: 'Vente refusée. Le commerçant en est informé.',
   storeNotOpen: 'Cette vente n’attend plus votre décision.',
+  // Lot F (T2) : témoins : chronologie (sans contenu), alertes, erreurs.
+  actor_WITNESS: 'le témoin', actorCap_WITNESS: 'Le témoin',
+  tl_WITNESS_INVITED: 'Témoin invité par {who}', tl_WITNESS_ACCEPTED: 'Le témoin a accepté l’invitation',
+  tl_WITNESS_DECLINED: 'Le témoin a décliné l’invitation', tl_WITNESS_DECLARED: 'Le témoin a rendu sa déclaration',
+  tl_WITNESS_REMOVED: 'Témoin retiré par {who}', tl_WITNESS_WAIVED: '{who} n’attend plus la déclaration du témoin',
+  alert_WITNESS_INVITED_title: 'Invitation à témoigner', alert_WITNESS_INVITED_body: 'Un payeur vous demande de confirmer ce que vous avez constaté. Ouvrez l’invitation pour répondre.',
+  alert_WITNESS_ACCEPTED_title: 'Le témoin a accepté', alert_WITNESS_ACCEPTED_body: '{type} : votre témoin a accepté l’invitation.',
+  alert_WITNESS_DECLINED_title: 'Le témoin a décliné', alert_WITNESS_DECLINED_body: '{type} : votre témoin a décliné l’invitation.',
+  alert_WITNESS_DECLARED_title: 'Déclaration du témoin', alert_WITNESS_DECLARED_body: '{type} : votre témoin a rendu sa déclaration.',
+  err_WITNESS_PENDING: 'Le témoin n’a pas encore rendu sa déclaration : le paiement l’attend.',
+  err_WITNESS_NOT_ALLOWED: 'Le demandeur, un payeur ou l’établissement ne peut pas être témoin.',
+  err_WITNESS_DUPLICATE: 'Cette personne est déjà témoin de cette demande.',
+  err_WITNESS_NOT_FOUND: 'Invitation introuvable.',
+  err_WITNESS_CLOSED: 'Cette invitation n’attend plus de réponse.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1531,6 +1545,20 @@ export const en: Record<Key, string> = {
   storeServerNote: 'Check the name and the amount: they come from the DiasPay server, not from the QR.',
   storeRefuse: 'Decline', storeRefused: 'Sale declined. The merchant has been informed.',
   storeNotOpen: 'This sale is no longer awaiting your decision.',
+  // Lot F (T2): witnesses: timeline (no content), alerts, errors.
+  actor_WITNESS: 'the witness', actorCap_WITNESS: 'The witness',
+  tl_WITNESS_INVITED: 'Witness invited by {who}', tl_WITNESS_ACCEPTED: 'The witness accepted the invitation',
+  tl_WITNESS_DECLINED: 'The witness declined the invitation', tl_WITNESS_DECLARED: 'The witness gave their statement',
+  tl_WITNESS_REMOVED: 'Witness removed by {who}', tl_WITNESS_WAIVED: '{who} no longer waits for the witness’s statement',
+  alert_WITNESS_INVITED_title: 'Invitation to be a witness', alert_WITNESS_INVITED_body: 'A payer asks you to confirm what you have seen. Open the invitation to answer.',
+  alert_WITNESS_ACCEPTED_title: 'The witness accepted', alert_WITNESS_ACCEPTED_body: '{type}: your witness accepted the invitation.',
+  alert_WITNESS_DECLINED_title: 'The witness declined', alert_WITNESS_DECLINED_body: '{type}: your witness declined the invitation.',
+  alert_WITNESS_DECLARED_title: 'Witness statement', alert_WITNESS_DECLARED_body: '{type}: your witness gave their statement.',
+  err_WITNESS_PENDING: 'The witness has not given their statement yet: the payment is waiting for it.',
+  err_WITNESS_NOT_ALLOWED: 'The requester, a payer or the provider cannot be a witness.',
+  err_WITNESS_DUPLICATE: 'This person is already a witness for this request.',
+  err_WITNESS_NOT_FOUND: 'Invitation not found.',
+  err_WITNESS_CLOSED: 'This invitation is no longer awaiting an answer.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

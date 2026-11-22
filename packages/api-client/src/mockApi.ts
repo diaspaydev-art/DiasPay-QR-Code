@@ -7,16 +7,18 @@ import {
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
   SALE_MODULE, checkSaleInput, isNormalizablePhone, normalizePhone, withoutSaleModule,
+  WITNESS_CONSENT_VERSION, WITNESS_MAX_FILES, isSensitiveKind, witnessAcceptError, witnessesPending, witnessChangeable, witnessStatementError,
   IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, SimulatedKycAdapter, applyKycResult, checkBeneficiary, checkIdentityFile, isAllowedKind, checkEnrolmentSubmission, checkInitiation, enrolmentRoute, checkLimits, DEV_ENROLMENT_LIMITS,
 } from '@diaspay/domain';
 import type {
   Actor, ChainedAuditEntry, CreatorRole, DisputeOutcome, DraftDocument, FundsState, DraftDocumentInput, IncomingWebhook, LedgerState, ModuleCode, NeedDraft,
   RequestModule, RequestMessageKind, TrancheStatus, TxRole,
-  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor, RejectionReason, PaymentMethodsByCurrency, SaleInput,
+  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor, RejectionReason, PaymentMethodsByCurrency, SaleInput, WitnessStatus,
 } from '@diaspay/domain';
 import type {
   AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
   TrancheToken, Transaction, TransactionApi, RequestView, RequesterRequest, TimelineEntry, InfoDocument, PresentationClaim, PresentationQr, Sale,
+  PayerWitness, WitnessAcceptance, WitnessDocument, WitnessStatementInput, WitnessView,
 } from './types';
 import { ApiError, MemoryDraftStore, SEED_PROVIDERS, foldText, newId, uriHasher } from './need';
 import type { DraftStore, FileHasher, ProviderSummary, StateStore } from './need';
@@ -113,7 +115,19 @@ interface Snapshot {
   payments?: LedgerState;
   /** Lot X v2 (X4) : niveaux et dossiers d’enrôlement. */
   enrolments?: Record<string, { level?: EnrolmentLevel; cases: EnrolmentCaseView[] }>;
+  /** Lot F : témoins et pièces de leurs déclarations. */
+  witnesses?: MockWitness[];
+  witnessDocs?: MockWitnessDoc[];
 }
+
+/** Lot F : témoin du simulateur (miroir de la table witnesses, 0054). Reconnu par son numéro (pas d’annuaire de comptes). */
+interface MockWitness {
+  id: string; txId: string; trancheId: string; designatedBy: string; payerName?: string; payerLevel: EnrolmentLevel;
+  phone: string; subject: string; blocking: boolean; status: WitnessStatus; removed: boolean;
+  name?: string; level?: EnrolmentLevel; hasLink?: boolean; linkDetail?: string; statement?: string;
+  invitedAt: string; respondedAt?: string; declaredAt?: string;
+}
+interface MockWitnessDoc { id: string; witnessId: string; txId: string; trancheId: string; name: string; mimeType: string; uri: string; contentHash: string; at: string }
 
 /** Utilisateur connecté vu par la simulation : propriétaire des brouillons et rôle du créateur. */
 export interface MockUser {
@@ -427,8 +441,11 @@ export class MockApi implements TransactionApi {
     this.user = user;
     // Lot D (T2) : annuaire du simulateur (numéro → nom affiché), pour le nom du payeur vu par l’initiateur.
     if (user?.phone) this.knownUsers.set(user.phone, user.name);
+    if (user?.phone) this.phoneOf.set(user.id, normalizePhone(user.phone));
     this.emit();
   }
+  /** Lot F : numéro de chaque compte connu du simulateur (initiateur d’une opération, exclu des témoins). */
+  private phoneOf = new Map<string, string>();
   private knownUsers = new Map<string, string | undefined>();
   /** Ajoute une ligne au journal chaîné de la transaction et met à jour l’ancre. */
   private record(txId: string, event: string, trancheId?: string, detail?: string, actor = 'system'): void {
@@ -450,7 +467,7 @@ export class MockApi implements TransactionApi {
       version: STATE_VERSION, savedAt: this.clock().toISOString(), txs: this.txs, chains: this.chains, anchors: this.anchors,
       notifications: this.notifications, disputes: this.disputes, tokens: [...this.tokens.values()], submitted: [...this.submitted],
       revoked: this.revoked, withdrawn: [...this.withdrawn], messages: this.messages, creators: this.creators, viewed: this.viewed,
-      payments: this.payments.state(), enrolments: this.enrolments,
+      payments: this.payments.state(), enrolments: this.enrolments, witnesses: this.witnesses, witnessDocs: this.witnessDocs,
     };
   }
   private scheduleSave(): void {
@@ -490,6 +507,8 @@ export class MockApi implements TransactionApi {
     this.viewed = snap.viewed ?? {};
     this.payments = new PaymentEngine(this.clock, snap.payments);
     this.enrolments = snap.enrolments ?? {};
+    this.witnesses = snap.witnesses ?? [];
+    this.witnessDocs = snap.witnessDocs ?? [];
     this.refreshVisible();
     this.listeners.forEach((l) => l());
     return true;
@@ -684,6 +703,9 @@ export class MockApi implements TransactionApi {
       const last = [...this.revoked].reverse().find((k) => k.trancheId === tr.id);
       throw new ApiError('TOKEN_REVOKED', 'Jeton de la demande révoqué : paiement impossible', { reason: last?.reason ?? null });
     }
+    // Lot F (K2, W-06) : un témoin bloquant n’a ni déclaré ni décliné.
+    const pending = witnessesPending(this.witnesses.filter((w) => w.trancheId === tr.id));
+    if (pending > 0) throw new ApiError('WITNESS_PENDING', 'Un témoin doit encore déclarer avant le paiement', { count: pending });
     const q = this.payments.quote(quoteId);
     if (!q || q.trancheId !== trancheId || q.payerId !== this.payerKey() || q.requestAmountMinor !== tr.amountMinor) {
       throw new DomainError('QUOTE_INVALID', 'Devis inconnu ou d’une autre demande');
@@ -869,6 +891,7 @@ export class MockApi implements TransactionApi {
     const a = (actor ?? 'system').toLowerCase();
     if (a === 'system') return 'SYSTEM';
     if (a === 'staff' || a === 'validator' || a === 'admin') return 'STAFF';
+    if (a === 'witness') return 'WITNESS';   // lot F : témoin désigné, jamais une partie
     const first = (a === 'creator' ? (this.creators[tx.id] ?? 'PAYER') : a.split('+')[0]!).toUpperCase();
     const role: TimelineActor = first === 'PAYER' || first === 'PROVIDER' ? first : first === 'REQUESTER' || first === 'INITIATOR' ? 'REQUESTER' : 'SYSTEM';
     return role !== 'SYSTEM' && (this.rolesFor(tx) as string[]).includes(role) ? 'YOU' : role;
@@ -1008,6 +1031,8 @@ export class MockApi implements TransactionApi {
           ...(r.dueDate ? { dueDate: r.dueDate } : {}), ...(r.paidAt ? { paidAt: r.paidAt } : {}),
         })),
       },
+      witnesses: this.witnesses.filter((w) => w.trancheId === tr.id).map((w) => this.payerWitness(w)),
+      witnessPending: witnessesPending(this.witnesses.filter((w) => w.trancheId === tr.id)),
       timeline: this.partyTimeline(tx),
     };
   }
@@ -1391,6 +1416,167 @@ export class MockApi implements TransactionApi {
     };
   }
 
+  // ——— Lot F (T2) : témoins (miroir de 0054 ; reconnus par leur numéro : le simulateur n’a pas d’annuaire de comptes) ———
+
+  private witnesses: MockWitness[] = [];
+  private witnessDocs: MockWitnessDoc[] = [];
+  private witnessDocsOf(id: string): WitnessDocument[] {
+    return this.witnessDocs.filter((d) => d.witnessId === id).map((d) => ({ id: d.id, name: d.name, mimeType: d.mimeType, contentHash: d.contentHash, uploadedAt: d.at }));
+  }
+  private payerWitness(w: MockWitness): PayerWitness {
+    return {
+      id: w.id, trancheId: w.trancheId, status: w.status, blocking: w.blocking, subject: w.subject, removed: w.removed,
+      ...(w.name ? { name: w.name } : {}), ...(w.level ? { level: w.level } : {}),
+      ...(!this.knownUsers.has(w.phone) ? { invitedPhone: w.phone } : {}),
+      ...(w.hasLink !== undefined ? { hasLink: w.hasLink } : {}), ...(w.linkDetail ? { linkDetail: w.linkDetail } : {}),
+      ...(w.statement ? { statement: w.statement } : {}),
+      invitedAt: w.invitedAt, ...(w.respondedAt ? { respondedAt: w.respondedAt } : {}), ...(w.declaredAt ? { declaredAt: w.declaredAt } : {}),
+      ...(w.declaredAt ? { documents: this.witnessDocsOf(w.id) } : {}),
+    };
+  }
+  private witnessOpen(w: MockWitness): boolean {
+    const hit = this.txs.find((x) => x.id === w.txId);
+    const tr = hit?.tranches.find((r) => r.id === w.trancheId);
+    return !!hit && hit.status === 'ACTIVE' && !!tr && (tr.status === 'SUBMITTED' || tr.status === 'INFO_REQUESTED');
+  }
+  private witnessView(w: MockWitness): WitnessView {
+    const { tx, tr } = this.find(w.trancheId);
+    const module = findModule(tx.vertical, this.modules);
+    const docs = w.status !== 'INVITED' && w.status !== 'DECLINED'
+      ? this.submittedDocuments().filter((x) => x.tx.id === tx.id && tx.vertical !== 'HEALTH' && !isSensitiveKind(module, x.doc.kind))
+          .map(({ doc }) => ({ id: doc.id, kind: doc.kind, name: doc.name, mimeType: doc.mimeType }))
+      : undefined;
+    const requester = this.requesters[tx.id]?.name;
+    return {
+      id: w.id, txId: w.txId, status: w.status, subject: w.subject, blocking: w.blocking, open: this.witnessOpen(w), invitedAt: w.invitedAt,
+      ...(w.respondedAt ? { respondedAt: w.respondedAt } : {}), ...(w.declaredAt ? { declaredAt: w.declaredAt } : {}),
+      payer: { ...(w.payerName ? { name: w.payerName } : {}), level: w.payerLevel },
+      request: {
+        vertical: tx.vertical, purpose: tx.purpose, amountMinor: tr.amountMinor, currency: tx.amount.currency, label: tr.label,
+        ...(requester ? { requesterName: requester } : {}), ...(tx.providerName ? { providerName: tx.providerName } : {}),
+        ...(tx.beneficiaryName && module?.beneficiaryMode === 'NAME' ? { beneficiaryName: tx.beneficiaryName } : {}),
+      },
+      ...(w.hasLink !== undefined ? { hasLink: w.hasLink } : {}), ...(w.linkDetail ? { linkDetail: w.linkDetail } : {}),
+      ...(w.statement ? { statement: w.statement } : {}),
+      ...(docs ? { documents: docs } : {}), ...(w.declaredAt ? { myDocuments: this.witnessDocsOf(w.id) } : {}),
+    };
+  }
+  /** Le témoin courant (reconnu par son numéro), non retiré ; sinon WITNESS_NOT_FOUND. */
+  private myWitness(id: string): MockWitness {
+    const user = this.requireUser();
+    const w = this.witnesses.find((x) => x.id === id && !x.removed);
+    if (!w || !user.phone || normalizePhone(user.phone) !== w.phone) throw new ApiError('WITNESS_NOT_FOUND', 'Invitation introuvable');
+    return w;
+  }
+  private witnessNotify(w: MockWitness, type: 'WITNESS_INVITED' | 'WITNESS_ACCEPTED' | 'WITNESS_DECLINED' | 'WITNESS_DECLARED'): void {
+    const at = this.clock().toISOString();
+    if (type === 'WITNESS_INVITED') this.pushNotification({ type, txId: w.txId, witnessId: w.id }, at, false);
+    else this.pushNotification({ type, txId: w.txId, trancheId: w.trancheId, witnessId: w.id }, at, false);
+  }
+
+  async designateWitness(trancheId: string, input: { phone: string; subject: string; blocking: boolean }): Promise<PayerWitness> {
+    this.requirePhone();
+    const user = this.requireUser();
+    const { tx, tr } = this.find(trancheId);
+    // Même ordre que designate_witness (_request_tranche puis payeur, demande ouverte, numéro, texte, exclusions).
+    if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    if (tr.onHold) throw new DomainError('REQUEST_ON_HOLD', 'Demande suspendue par un litige');
+    if (tx.status !== 'ACTIVE') throw new DomainError('TX_NOT_ACTIVE', 'L’opération n’est pas active');
+    if (!this.rolesFor(tx).includes('PAYER')) throw new DomainError('PAYER_ONLY', 'Réservé au payeur');
+    if (tr.status !== 'SUBMITTED' && tr.status !== 'INFO_REQUESTED') throw new ApiError('NOT_PAYABLE', 'Cette demande n’est plus à payer', { status: tr.status });
+    if (!isNormalizablePhone(input.phone)) throw new DomainError('PHONE_INVALID', 'Numéro du témoin invalide');
+    const m = messageError(input.subject);
+    if (m) throw new DomainError(m, 'Ce que le témoin doit confirmer : 3 à 2000 caractères');
+    const phone = normalizePhone(input.phone);
+    const d = this.submitted.get(tx.id);
+    const inOperation = [user.phone && normalizePhone(user.phone), tx.ownerId && this.phoneOf.get(tx.ownerId),
+      d?.counterpartyPhone && normalizePhone(d.counterpartyPhone), d?.provider?.invitedPhone && isNormalizablePhone(d.provider.invitedPhone) && normalizePhone(d.provider.invitedPhone),
+      this.salePayers[tx.id]?.phone].filter(Boolean);
+    if (inOperation.includes(phone)) throw new ApiError('WITNESS_NOT_ALLOWED', 'Le demandeur, un payeur ou le prestataire ne peut pas être témoin');
+    if (this.witnesses.some((w) => w.trancheId === tr.id && !w.removed && w.status !== 'DECLINED' && w.phone === phone)) {
+      throw new ApiError('WITNESS_DUPLICATE', 'Cette personne est déjà témoin de cette demande');
+    }
+    const w: MockWitness = {
+      id: newId('wit'), txId: tx.id, trancheId: tr.id, designatedBy: user.id, ...(user.name ? { payerName: user.name } : {}), payerLevel: this.levelOf(user),
+      phone, subject: input.subject.trim(), blocking: input.blocking, status: 'INVITED', removed: false, invitedAt: this.clock().toISOString(),
+      ...(this.knownUsers.get(phone) ? { name: this.knownUsers.get(phone) } : {}),
+    };
+    this.witnesses.push(w);
+    this.record(tx.id, 'WITNESS_INVITED', tr.id, undefined, 'payer');
+    this.witnessNotify(w, 'WITNESS_INVITED');
+    this.emit();
+    return this.payerWitness(w);
+  }
+  async updateWitness(witnessId: string, action: 'REMOVE' | 'STOP_WAITING'): Promise<PayerWitness> {
+    this.requireUser();
+    const w = this.witnesses.find((x) => x.id === witnessId);
+    const tx = w && this.txs.find((x) => x.id === w.txId);
+    if (!w || !tx || !this.rolesFor(tx).includes('PAYER')) throw new ApiError('WITNESS_NOT_FOUND', 'Témoin introuvable');
+    if (!witnessChangeable(w)) throw new ApiError('WITNESS_CLOSED', 'Le témoin a déjà répondu ou a été retiré');
+    if (action === 'REMOVE') { w.removed = true; this.record(tx.id, 'WITNESS_REMOVED', w.trancheId, undefined, 'payer'); }
+    else if (action === 'STOP_WAITING') {
+      if (!w.blocking) return this.payerWitness(w);
+      w.blocking = false; this.record(tx.id, 'WITNESS_WAIVED', w.trancheId, undefined, 'payer');
+    } else throw new DomainError('VALIDATION', 'Action inconnue');
+    this.emit();
+    return this.payerWitness(w);
+  }
+  async listWitnessInvitations(): Promise<WitnessView[]> {
+    const user = this.requireUser();
+    const phone = user.phone ? normalizePhone(user.phone) : undefined;
+    return this.witnesses.filter((w) => !w.removed && !!phone && w.phone === phone).reverse().map((w) => this.witnessView(w));
+  }
+  async getWitnessView(witnessId: string): Promise<WitnessView> { return this.witnessView(this.myWitness(witnessId)); }
+  async acceptWitness(witnessId: string, input: WitnessAcceptance): Promise<WitnessView> {
+    this.requirePhone();
+    const user = this.requireUser();
+    const w = this.myWitness(witnessId);
+    if (w.status !== 'INVITED') throw new ApiError('WITNESS_CLOSED', 'Vous avez déjà répondu à cette invitation');
+    if (!this.witnessOpen(w)) throw new ApiError('WITNESS_CLOSED', 'Cette demande n’attend plus de déclaration');
+    const code = witnessAcceptError(this.levelOf(user), input);
+    if (code === 'ENROLMENT_REQUIRED') throw new ApiError(code, 'Identité vérifiée requise pour être témoin', { required: 'N1', current: this.levelOf(user) });
+    if (code) throw new ApiError(code, code === 'CONSENT_REQUIRED' ? 'Reconnaissez que la déclaration n’est pas une certification' : 'Déclarez l’absence de lien ou votre lien');
+    if (input.consentVersion !== WITNESS_CONSENT_VERSION) throw new ApiError('CONSENT_REQUIRED', 'Version de consentement inconnue');
+    const detail = input.linkDetail?.trim();
+    Object.assign(w, { status: 'ACCEPTED', hasLink: input.hasLink, ...(input.hasLink && detail ? { linkDetail: detail } : {}),
+      respondedAt: this.clock().toISOString(), level: this.levelOf(user), ...(user.name ? { name: user.name } : {}) });
+    this.record(w.txId, 'WITNESS_ACCEPTED', w.trancheId, undefined, 'witness');
+    this.witnessNotify(w, 'WITNESS_ACCEPTED');
+    this.emit();
+    return this.witnessView(w);
+  }
+  async declineWitness(witnessId: string): Promise<WitnessView> {
+    const w = this.myWitness(witnessId);
+    if (w.status !== 'INVITED') throw new ApiError('WITNESS_CLOSED', 'Vous avez déjà répondu à cette invitation');
+    w.status = 'DECLINED'; w.respondedAt = this.clock().toISOString();
+    this.record(w.txId, 'WITNESS_DECLINED', w.trancheId, undefined, 'witness');
+    this.witnessNotify(w, 'WITNESS_DECLINED');
+    this.emit();
+    return this.witnessView(w);
+  }
+  async submitWitnessStatement(witnessId: string, input: WitnessStatementInput): Promise<WitnessView> {
+    this.requirePhone();
+    const w = this.myWitness(witnessId);
+    if (w.status !== 'ACCEPTED') throw new ApiError('WITNESS_CLOSED', w.status === 'INVITED' ? 'Acceptez d’abord l’invitation' : 'Déclaration déjà envoyée');
+    if (!this.witnessOpen(w)) throw new ApiError('WITNESS_CLOSED', 'Cette demande n’attend plus de déclaration');
+    const files = input.files ?? [];
+    const code = witnessStatementError(input.outcome, input.statement, files.length);
+    if (code) throw new ApiError(code, code === 'TOO_MANY_FILES' ? `Au plus ${WITNESS_MAX_FILES} pièces` : 'Déclaration invalide');
+    const docs: MockWitnessDoc[] = [];
+    for (const file of files) {
+      const mimeType = checkFile(file);
+      const h = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType, sizeBytes: file.sizeBytes }));
+      if (!h) throw new DomainError('HASH_REQUIRED', 'Empreinte de la pièce obligatoire');
+      docs.push({ id: newId('doc'), witnessId: w.id, txId: w.txId, trancheId: w.trancheId, name: file.name, mimeType, uri: file.uri, contentHash: h, at: this.clock().toISOString() });
+    }
+    this.witnessDocs.push(...docs);
+    Object.assign(w, { status: input.outcome, statement: input.statement.trim(), declaredAt: this.clock().toISOString() });
+    this.record(w.txId, 'WITNESS_DECLARED', w.trancheId, input.outcome, 'witness');
+    this.witnessNotify(w, 'WITNESS_DECLARED');
+    this.emit();
+    return this.witnessView(w);
+  }
+
   // ——— Lot X v2 (X4) : enrôlement (miroir de submit_enrolment et my_enrolment) ———
 
   private levelOf(user: MockUser): EnrolmentLevel { return this.enrolments[user.id]?.level ?? user.enrolmentLevel ?? 'N0'; }
@@ -1705,7 +1891,27 @@ export class MockApi implements TransactionApi {
       this.emit();
       return { id: info.id, url: info.uri, name: info.name, mimeType: info.mimeType, contentHash: info.contentHash };
     }
+    // Lot F : pièce d’un témoin : les payeurs et le témoin qui l’a jointe, jamais le demandeur ni le prestataire.
+    const wd = this.witnessDocs.find((d) => d.id === documentId);
+    if (wd) {
+      const wtx = this.txById(wd.txId);
+      const w = this.witnesses.find((x) => x.id === wd.witnessId);
+      const mine = !!w && !!user.phone && normalizePhone(user.phone) === w.phone;
+      if (!mine && (this.isCreatorOf(wtx) || !this.rolesFor(wtx).includes('PAYER'))) throw new DomainError('NOT_FOUND', 'Pièce introuvable');
+      this.record(wtx.id, 'DOCUMENT_VIEWED', wd.trancheId, 'WITNESS_EVIDENCE', mine ? 'witness' : 'payer');
+      this.emit();
+      return { id: wd.id, url: wd.uri, name: wd.name, mimeType: wd.mimeType, contentHash: wd.contentHash };
+    }
     const hit = this.submittedDocuments().find((x) => x.doc.id === documentId);
+    // Lot F (décision A) : témoin ayant accepté : pièce non sensible, jamais le module Santé ; ouverture journalisée « témoin ».
+    const asWitness = !!hit && !!user.phone && this.witnesses.some((w) => w.txId === hit.tx.id && !w.removed && w.status !== 'INVITED'
+      && w.status !== 'DECLINED' && w.phone === normalizePhone(user.phone!)) && !this.isCreatorOf(hit.tx);
+    if (hit && asWitness) {
+      if (hit.tx.vertical === 'HEALTH' || isSensitiveKind(findModule(hit.tx.vertical, this.modules), hit.doc.kind)) throw new DomainError('NOT_FOUND', 'Pièce introuvable');
+      this.record(hit.tx.id, 'DOCUMENT_VIEWED', undefined, hit.doc.kind, 'witness');
+      this.emit();
+      return access(hit.doc);
+    }
     if (!hit || !(this.isParty(hit.tx) || this.isCreatorOf(hit.tx))) throw new DomainError('NOT_FOUND', 'Pièce introuvable');
     this.record(hit.tx.id, 'DOCUMENT_VIEWED', undefined, hit.doc.kind, (this.rolesFor(hit.tx)[0] ?? 'creator').toLowerCase());
     this.docViews[`${user.id}:${hit.doc.id}`] ??= this.clock().toISOString();

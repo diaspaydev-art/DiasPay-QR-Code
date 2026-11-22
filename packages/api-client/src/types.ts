@@ -2,7 +2,7 @@ import type {
   CreatorRole, Currency, TxRole, DisputeOutcome, DisputeStatus, DraftDocument, DraftDocumentInput, FundsState, ModuleCode, Money, NeedDraft, PlanType, ReleaseMode,
   RequestMessageKind, RequestModule, SettlementMode, TrancheStatus, TxStatus,
   EnrolmentCaseStatus, EnrolmentDocumentInput, ConsentInput, DocumentSide, EnrolmentDocumentStatus, IdDocumentType, EnrolmentLevel, KycResult, FxQuote, PaymentMethod,
-  TimelineActor, TimelineEvent, RejectionReason, DashboardGroup, SaleInput,
+  TimelineActor, TimelineEvent, RejectionReason, DashboardGroup, SaleInput, WitnessOutcome, WitnessStatus,
 } from '@diaspay/domain';
 import type { ProviderSummary } from './need';
 
@@ -137,6 +137,52 @@ export interface RequestView {
   documents: RequestViewDocument[];
   plan: { type?: PlanType; acceptedAt?: string; tranches: RequestViewTranche[] };
   timeline: TimelineEntry[];
+  /** Lot F (T2) : témoins de cette demande, retirés compris ; le payeur est le seul lecteur de la déclaration (décision F). */
+  witnesses: PayerWitness[];
+  /** Lot F (T2) : témoins bloquants sans réponse ; tant qu’il y en a, accept_and_pay répond WITNESS_PENDING (W-06). */
+  witnessPending: number;
+}
+
+/** Lot F (T2) : pièce jointe par un témoin à sa déclaration (empreinte obligatoire, immuable). */
+export interface WitnessDocument { id: string; name: string; mimeType: string; contentHash: string; uploadedAt: string }
+/** Lot F (T2) : témoin vu par le payeur (miroir de _witness_payer_json, 0054). */
+export interface PayerWitness {
+  id: string; trancheId: string; status: WitnessStatus; blocking: boolean; subject: string;
+  /** Nom et niveau du compte du témoin ; absents tant que le numéro invité n’a pas de compte. */
+  name?: string; level?: EnrolmentLevel;
+  /** Le numéro saisi par le payeur, seulement tant que le témoin n’a pas de compte. */
+  invitedPhone?: string;
+  /** Lien déclaré par le témoin (décision B) : false = aucun lien d’intérêt ; absent avant sa réponse. */
+  hasLink?: boolean; linkDetail?: string;
+  statement?: string; removed: boolean;
+  invitedAt: string; respondedAt?: string; declaredAt?: string;
+  /** Pièces du témoin, une fois sa déclaration rendue. */
+  documents?: WitnessDocument[];
+}
+/** Lot F (T2) : invitation vue par le témoin (miroir de _witness_json, 0054) : sa demande, rien d’autre (W-07). */
+export interface WitnessView {
+  id: string; txId: string; status: WitnessStatus; subject: string; blocking: boolean;
+  /** La demande attend-elle encore une déclaration (demande ouverte, opération active) ? */
+  open: boolean;
+  invitedAt: string; respondedAt?: string; declaredAt?: string;
+  /** Payeur qui invite : nom et niveau vérifiés ; jamais son numéro. */
+  payer: { name?: string; level?: EnrolmentLevel };
+  request: {
+    vertical: ModuleCode; purpose: string; amountMinor: number; currency: Currency; label: string;
+    requesterName?: string; providerName?: string; beneficiaryName?: string;
+  };
+  hasLink?: boolean; linkDetail?: string; statement?: string;
+  /** Pièces non sensibles de la demande, après acceptation seulement (jamais le module Santé, décision A). */
+  documents?: Array<{ id: string; kind: string; name: string; mimeType: string }>;
+  /** Pièces jointes par le témoin à sa déclaration. */
+  myDocuments?: WitnessDocument[];
+}
+/** Lot F (T2) : réponse du témoin à l’invitation (identité vérifiée, consentement, lien ; W-02, W-03). */
+export interface WitnessAcceptance { hasLink: boolean; linkDetail?: string; notCertification: boolean; consentVersion: string; locale: 'fr' | 'en' }
+/** Lot F (T2) : déclaration du témoin (W-04) ; fichiers envoyés sous `<opération>/WITNESS/<témoin>/`, empreinte obligatoire. */
+export interface WitnessStatementInput {
+  outcome: WitnessOutcome; statement: string;
+  files?: Array<{ name: string; mimeType?: string; sizeBytes: number; uri: string; contentHash?: string }>;
 }
 
 /** Lot D (T2) : échéance vue par l’initiateur (éléments des libellés du Dr et de « En retard »). */
@@ -198,6 +244,9 @@ export type NotificationEvent =
   // Lot X version 2 : paiement exécuté (règlement direct), plan accepté par le payeur.
   | { type: 'REQUEST_PAID'; txId: string; trancheId: string }
   | { type: 'PLAN_ACCEPTED'; txId: string }
+  // Lot F (T2) : invitation (au témoin), réponse et déclaration du témoin (aux payeurs). Jamais le contenu de la déclaration.
+  | { type: 'WITNESS_INVITED'; txId: string; witnessId: string }
+  | { type: 'WITNESS_ACCEPTED' | 'WITNESS_DECLINED' | 'WITNESS_DECLARED'; txId: string; trancheId: string; witnessId: string }
   // Lot B (T6) : dossier d’enrôlement (aucune opération : txId vide). Motif pour une pièce à reprendre ou un refus.
   | { type: 'ENROLMENT_SUBMITTED' | 'ENROLMENT_IN_REVIEW' | 'ENROLMENT_APPROVED'; txId: string; caseId: string; level: EnrolmentLevel }
   | { type: 'ENROLMENT_RESUBMIT'; txId: string; caseId: string; level: EnrolmentLevel; reason: string; documentKind?: string; side?: DocumentSide }
@@ -330,6 +379,25 @@ export interface TransactionApi {
    * initiateur : UNKNOWN_REFERENCE (même réponse, tentative comptée) ; sinon TOKEN_REVOKED, TOKEN_USED, TOKEN_EXPIRED, NOT_PAYABLE.
    */
   claimPresentation(reference: string): Promise<PresentationClaim>;
+
+  // Lot F (T2) : témoins (parcours 10 ; W-01 à W-07). La sollicitation par le demandeur est reportée (décision G).
+  /**
+   * Payeur : désigne un témoin par son numéro pour une demande ouverte ; blocking : attendre sa déclaration avant de payer
+   * (K2). Jamais le demandeur, un payeur ou le prestataire (WITNESS_NOT_ALLOWED) ; une fois par personne (WITNESS_DUPLICATE).
+   */
+  designateWitness(trancheId: string, input: { phone: string; subject: string; blocking: boolean }): Promise<PayerWitness>;
+  /** Payeur : retirer le témoin ou ne plus attendre sa déclaration, tant qu’aucune déclaration n’est arrivée (décision C). */
+  updateWitness(witnessId: string, action: 'REMOVE' | 'STOP_WAITING'): Promise<PayerWitness>;
+  /** Témoin : ses invitations (non retirées), de la plus récente à la plus ancienne. */
+  listWitnessInvitations(): Promise<WitnessView[]>;
+  /** Témoin : une invitation ; tout autre utilisateur : WITNESS_NOT_FOUND. */
+  getWitnessView(witnessId: string): Promise<WitnessView>;
+  /** Témoin : accepte (N1 au moins, consentement WITNESS_DECLARATION, aucun lien ou lien déclaré, « pas une certification »). */
+  acceptWitness(witnessId: string, input: WitnessAcceptance): Promise<WitnessView>;
+  /** Témoin : décline l’invitation (lève l’attente du payeur). */
+  declineWitness(witnessId: string): Promise<WitnessView>;
+  /** Témoin : déclaration unique et immuable, pièces facultatives (3 au plus) avec empreinte. */
+  submitWitnessStatement(witnessId: string, input: WitnessStatementInput): Promise<WitnessView>;
 
   // Lot 3 : création d’un besoin.
   searchProviders(query: string, vertical: ModuleCode): Promise<ProviderSummary[]>;

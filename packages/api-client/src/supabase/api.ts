@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, checkSaleInput, emptyDraft, normalizeReference, withoutSaleModule } from '@diaspay/domain';
+import { PAYMENT_METHODS, IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, WITNESS_MAX_FILES, checkContentHash, checkFile, checkFileCount, checkSaleInput, emptyDraft, normalizeReference, withoutSaleModule, witnessStatementError } from '@diaspay/domain';
 import type {
   ConsentInput, CreatorRole, Currency, DisputeOutcome, DraftDocument, DraftDocumentInput, EnrolmentDocumentInput, EnrolmentLevel, ModuleCode, NeedDraft, PaymentMethod,
   RequestModule, RejectionReason, SaleInput,
@@ -7,13 +7,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
 import type { FileHasher, ProviderSummary } from '../need';
 import type {
-  AppNotification, DisputeView, DocumentAccess, InfoDocument, RequestView, RequesterRequest, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, PresentationClaim, PresentationQr, Receipt, ReferenceInfo, RequestMessage, Sale, Tranche, TrancheToken, Transaction,
+  AppNotification, DisputeView, DocumentAccess, InfoDocument, PayerWitness, RequestView, WitnessAcceptance, WitnessStatementInput, WitnessView, RequesterRequest, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, PresentationClaim, PresentationQr, Receipt, ReferenceInfo, RequestMessage, Sale, Tranche, TrancheToken, Transaction,
   TransactionApi,
 } from '../types';
 import type { Database, Json } from './database.types';
 import {
   TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toIso, toDispute, toRequestView, toRequesterRequests, toTimeline, toMessage, toModule, toNotification, toProvider,
-  toReceipt, toReferenceInfo, toToken, toTransaction, toEnrolment, toEnrolmentCase, toQuote,
+  toReceipt, toReferenceInfo, toToken, toTransaction, toEnrolment, toEnrolmentCase, toQuote, toPayerWitness, toWitnessView, toWitnessViews,
 } from './convert';
 import type { TxWithRelations } from './convert';
 import { toDomainError, unwrap, unwrapMaybe } from './errors';
@@ -492,6 +492,69 @@ export class SupabaseApi implements TransactionApi {
       trancheId: String(c.trancheId), txId: String(c.txId), initiatorName: String(c.initiatorName ?? ''),
       amountMinor: Number(c.amountMinor), currency: c.currency as Currency,
     };
+  }
+
+  // ——— Lot F (T2) : témoins ———
+
+  async designateWitness(trancheId: string, input: { phone: string; subject: string; blocking: boolean }): Promise<PayerWitness> {
+    return toPayerWitness(unwrap(await this.sb.rpc('designate_witness', {
+      p_tranche: trancheId, p_phone: input.phone, p_subject: input.subject, p_blocking: input.blocking,
+    }), 'designateWitness'));
+  }
+  async updateWitness(witnessId: string, action: 'REMOVE' | 'STOP_WAITING'): Promise<PayerWitness> {
+    return toPayerWitness(unwrap(await this.sb.rpc('update_witness', { p_witness: witnessId, p_action: action }), 'updateWitness'));
+  }
+  async listWitnessInvitations(): Promise<WitnessView[]> {
+    return toWitnessViews(unwrap(await this.sb.rpc('witness_invitations'), 'listWitnessInvitations'));
+  }
+  async getWitnessView(witnessId: string): Promise<WitnessView> {
+    return toWitnessView(unwrap(await this.sb.rpc('witness_request_view', { p_witness: witnessId }), 'getWitnessView'));
+  }
+  async acceptWitness(witnessId: string, input: WitnessAcceptance): Promise<WitnessView> {
+    return toWitnessView(unwrap(await this.sb.rpc('accept_witness', {
+      p_witness: witnessId, p_has_link: input.hasLink, p_link_detail: input.linkDetail ?? '', p_not_certification: input.notCertification,
+      p_consent_version: input.consentVersion, p_locale: input.locale,
+    }), 'acceptWitness'));
+  }
+  async declineWitness(witnessId: string): Promise<WitnessView> {
+    return toWitnessView(unwrap(await this.sb.rpc('decline_witness', { p_witness: witnessId }), 'declineWitness'));
+  }
+  /**
+   * Déclaration (submit_witness_statement). Contrôles de l’état AVANT l’envoi des fichiers (sinon la règle de stockage
+   * refuserait l’envoi et l’erreur remonterait brute) ; chaque fichier est haché, puis envoyé par adresse signée sous
+   * `<opération>/WITNESS/<témoin>/`, chemin neuf à chaque pièce (aucun écrasement).
+   */
+  async submitWitnessStatement(witnessId: string, input: WitnessStatementInput): Promise<WitnessView> {
+    const files = input.files ?? [];
+    const v = await this.getWitnessView(witnessId);
+    if (v.status !== 'ACCEPTED' || !v.open) {
+      throw new ApiError('WITNESS_CLOSED', v.status === 'INVITED' ? 'Acceptez d’abord l’invitation' : 'Déclaration déjà envoyée ou demande close');
+    }
+    const code = witnessStatementError(input.outcome, input.statement, files.length);
+    if (code) throw new ApiError(code, code === 'TOO_MANY_FILES' ? `Au plus ${WITNESS_MAX_FILES} pièces` : 'Déclaration invalide');
+    const sent: Array<{ path: string; name: string; mimeType: string; sizeBytes: number; contentHash: string }> = [];
+    for (const file of files) {
+      const mimeType = checkFile(file);
+      let contentHash: string | undefined;
+      try {
+        contentHash = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType, sizeBytes: file.sizeBytes }));
+      } catch (e) {
+        throw e instanceof ApiError || (e as { code?: string }).code === 'HASH_INVALID' ? e : new ApiError('UPLOAD_FAILED', 'Lecture du fichier impossible');
+      }
+      if (!contentHash) throw new ApiError('HASH_REQUIRED', 'Empreinte de la pièce obligatoire');
+      const path = storagePath(`${v.txId}/WITNESS`, witnessId, newUuid(), mimeType);
+      const signed = unwrap(await this.sb.storage.from(BUCKET).createSignedUploadUrl(path), 'createSignedUploadUrl');
+      try {
+        await this.uploader({ url: signed.signedUrl, headers: { 'content-type': mimeType, apikey: this.opts.anonKey } },
+          { uri: file.uri, mimeType, sizeBytes: file.sizeBytes });
+      } catch (e) {
+        throw e instanceof ApiError ? e : new ApiError('UPLOAD_FAILED', 'L’envoi a échoué');
+      }
+      sent.push({ path, name: file.name, mimeType, sizeBytes: file.sizeBytes, contentHash });
+    }
+    return toWitnessView(unwrap(await this.sb.rpc('submit_witness_statement', {
+      p_witness: witnessId, p_outcome: input.outcome, p_statement: input.statement, p_files: sent as unknown as Json,
+    }), 'submitWitnessStatement'));
   }
 
   // ——— Lot X v2 (X4) : enrôlement ———

@@ -22,7 +22,7 @@ function view(over: Partial<RequestView> = {}): RequestView {
     trancheId: 'tr-1', txId: 'tx-1', seq: 1, label: 'Échéance 1', trancheCount: 3, status: 'SUBMITTED', txStatus: 'ACTIVE', settlementMode: 'DIRECT',
     vertical: 'EDUCATION', purpose: 'Scolarité 2026-2027', amountMinor: 150_000, currency: 'XAF', totalAmountMinor: 450_000, refundedMinor: 0,
     onHold: false, disputeOpen: false, requester: { name: 'Awa Ndongo', level: 'N1', role: 'REQUESTER' },
-    provider: { name: 'Collège Les Palmiers', verified: true }, documents: [], plan: { tranches: [] }, timeline: [], ...over,
+    provider: { name: 'Collège Les Palmiers', verified: true }, documents: [], plan: { tranches: [] }, timeline: [], witnesses: [], witnessPending: 0, ...over,
   };
 }
 

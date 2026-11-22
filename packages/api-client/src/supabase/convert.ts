@@ -2,16 +2,16 @@
  * Conversion entre les lignes du serveur (snake_case, bigint, NULL) et les types du domaine.
  * Aucune valeur inattendue ne traverse : un statut ou un montant hors domaine lève UNEXPECTED.
  */
-import { TIMELINE_ACTORS, isRejectionReason, isTimelineEvent, BENEFICIARY_MODES, DISPUTE_OUTCOMES, DISPUTE_STATUSES, ENROLMENT_CASE_STATUSES, ENROLMENT_DOCUMENT_STATUSES, ENROLMENT_LEVELS, KYC_RESULTS, PAYMENT_METHODS, MODULE_CODE_RE, PLATFORM_REVIEWS, TRANCHE_STATUSES, TX_STATUSES } from '@diaspay/domain';
+import { TIMELINE_ACTORS, WITNESS_STATUSES, isRejectionReason, isTimelineEvent, BENEFICIARY_MODES, DISPUTE_OUTCOMES, DISPUTE_STATUSES, ENROLMENT_CASE_STATUSES, ENROLMENT_DOCUMENT_STATUSES, ENROLMENT_LEVELS, KYC_RESULTS, PAYMENT_METHODS, MODULE_CODE_RE, PLATFORM_REVIEWS, TRANCHE_STATUSES, TX_STATUSES } from '@diaspay/domain';
 import type {
   Currency, DisputeOutcome, DisputeStatus, DocumentKind, DraftDocument, FundsState, ModuleCode, ModuleDocument, SettlementMode, NeedDraft, PlanType, PlatformReview, ReleaseMode, RequestMessageKind, RequestModule, TrancheStatus,
   TxRole, TxStatus, EnrolmentCaseStatus, EnrolmentLevel, KycResult, PaymentMethod, BeneficiaryMode,
-  DocumentSide, EnrolmentDocumentStatus, IdDocumentType, TimelineActor, TimelineEvent, DashboardGroup, RejectionReason,
+  DocumentSide, EnrolmentDocumentStatus, IdDocumentType, TimelineActor, TimelineEvent, DashboardGroup, RejectionReason, WitnessStatus,
 } from '@diaspay/domain';
 import { ApiError } from '../need';
 import type { ProviderSummary } from '../need';
 import type {
-  AppNotification, AuditEntry, DisputeView, RequestView, RequesterRequest, TimelineEntry, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, NotificationEvent, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, AuditEntry, DisputeView, PayerWitness, RequestView, RequesterRequest, WitnessDocument, WitnessView, TimelineEntry, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, NotificationEvent, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
 } from '../types';
 import type { Database, Json } from './database.types';
 
@@ -181,6 +181,8 @@ const NOTIFICATION_TYPES = [
   'PAYMENT_REQUEST_RECEIVED', 'INFO_REQUESTED', 'INFO_ANSWERED', 'REQUEST_REJECTED', 'REQUEST_PAID', 'PLAN_ACCEPTED',
   // Lot B (T6) : alertes d’enrôlement.
   'ENROLMENT_SUBMITTED', 'ENROLMENT_IN_REVIEW', 'ENROLMENT_RESUBMIT', 'ENROLMENT_APPROVED', 'ENROLMENT_REJECTED',
+  // Lot F (T2) : témoins.
+  'WITNESS_INVITED', 'WITNESS_ACCEPTED', 'WITNESS_DECLINED', 'WITNESS_DECLARED',
 ];
 
 /** Le serveur écrit l’événement dans payload (déclencheur sur audit_log) ; jamais de texte affiché. */
@@ -434,7 +436,66 @@ export function toRequestView(v: Json): RequestView {
       }),
     },
     timeline: toTimeline((o.timeline ?? []) as Json),
+    witnesses: ((o.witnesses ?? []) as unknown[]).map((x) => toPayerWitness(x as Json)),
+    witnessPending: Number(o.witnessPending ?? 0),
   };
+}
+
+// ——— Lot F (T2) : témoins ———
+
+const witnessStatus = (x: unknown) => oneOf<WitnessStatus>(x, WITNESS_STATUSES, 'statut du témoin');
+const optLevel = (x: unknown) => (x == null ? undefined : oneOf<EnrolmentLevel>(x, ENROLMENT_LEVELS, 'niveau'));
+const optIso = (x: unknown) => (str(x) ? toIso(String(x)) : undefined);
+function toWitnessDocuments(v: unknown): WitnessDocument[] {
+  return ((v ?? []) as unknown[]).map((x) => {
+    const d = asObject(x as Json, 'pièce du témoin');
+    return { id: String(d.id), name: String(d.name ?? ''), mimeType: String(d.mimeType ?? ''), contentHash: String(d.contentHash ?? ''),
+             uploadedAt: toIso(String(d.uploadedAt)) };
+  });
+}
+export function toPayerWitness(v: Json): PayerWitness {
+  const o = asObject(v, 'témoin');
+  const level = optLevel(o.level);
+  return {
+    id: String(o.id), trancheId: String(o.trancheId), status: witnessStatus(o.status), blocking: o.blocking === true, subject: String(o.subject ?? ''),
+    ...(str(o.name) ? { name: String(o.name) } : {}), ...(level ? { level } : {}),
+    ...(str(o.invitedPhone) ? { invitedPhone: String(o.invitedPhone) } : {}),
+    ...(typeof o.hasLink === 'boolean' ? { hasLink: o.hasLink } : {}), ...(str(o.linkDetail) ? { linkDetail: String(o.linkDetail) } : {}),
+    ...(str(o.statement) ? { statement: String(o.statement) } : {}), removed: o.removed === true,
+    invitedAt: toIso(String(o.invitedAt)),
+    ...(optIso(o.respondedAt) ? { respondedAt: optIso(o.respondedAt) } : {}), ...(optIso(o.declaredAt) ? { declaredAt: optIso(o.declaredAt) } : {}),
+    ...(o.documents ? { documents: toWitnessDocuments(o.documents) } : {}),
+  };
+}
+export function toWitnessView(v: Json): WitnessView {
+  const o = asObject(v, 'invitation de témoin');
+  const payer = asObject((o.payer ?? {}) as Json, 'payeur');
+  const r = asObject((o.request ?? {}) as Json, 'demande');
+  const level = optLevel(payer.level);
+  return {
+    id: String(o.id), txId: String(o.txId), status: witnessStatus(o.status), subject: String(o.subject ?? ''), blocking: o.blocking === true,
+    open: o.open === true, invitedAt: toIso(String(o.invitedAt)),
+    ...(optIso(o.respondedAt) ? { respondedAt: optIso(o.respondedAt) } : {}), ...(optIso(o.declaredAt) ? { declaredAt: optIso(o.declaredAt) } : {}),
+    payer: { ...(str(payer.name) ? { name: String(payer.name) } : {}), ...(level ? { level } : {}) },
+    request: {
+      vertical: moduleCode(r.vertical), purpose: String(r.purpose ?? ''), amountMinor: toMinor(r.amountMinor),
+      currency: oneOf<Currency>(r.currency, CURRENCIES, 'devise'), label: String(r.label ?? ''),
+      ...(str(r.requesterName) ? { requesterName: String(r.requesterName) } : {}),
+      ...(str(r.providerName) ? { providerName: String(r.providerName) } : {}),
+      ...(str(r.beneficiaryName) ? { beneficiaryName: String(r.beneficiaryName) } : {}),
+    },
+    ...(typeof o.hasLink === 'boolean' ? { hasLink: o.hasLink } : {}), ...(str(o.linkDetail) ? { linkDetail: String(o.linkDetail) } : {}),
+    ...(str(o.statement) ? { statement: String(o.statement) } : {}),
+    ...(o.documents ? { documents: (o.documents as unknown[]).map((x) => {
+      const d = asObject(x as Json, 'pièce de la demande');
+      return { id: String(d.id), kind: String(d.kind), name: String(d.name ?? ''), mimeType: String(d.mimeType ?? '') };
+    }) } : {}),
+    ...(o.myDocuments ? { myDocuments: toWitnessDocuments(o.myDocuments) } : {}),
+  };
+}
+export function toWitnessViews(v: Json): WitnessView[] {
+  if (!Array.isArray(v)) bad('invitations de témoin', v);
+  return (v as unknown[]).map((x) => toWitnessView(x as Json));
 }
 
 // ——— Lot D (T2) : lecture du demandeur ———

@@ -89,14 +89,22 @@ export function alertKeys(n: AppNotification, txs: readonly Transaction[], f: Al
       return { title: `alert_${e.type}_title`, body: `alert_${e.type}_body`, params: { level: e.level } };
     case 'ENROLMENT_RESUBMIT': case 'ENROLMENT_REJECTED':
       return { title: `alert_${e.type}_title`, body: `alert_${e.type}_body`, params: { level: e.level, reason: e.reason } };
+    // Lot F : invitation (au témoin : aucune donnée de la demande dans l’alerte), réponse et déclaration (au payeur).
+    case 'WITNESS_INVITED': return { title: 'alert_WITNESS_INVITED_title', body: 'alert_WITNESS_INVITED_body', params: {} };
+    case 'WITNESS_ACCEPTED': case 'WITNESS_DECLINED': case 'WITNESS_DECLARED':
+      return { title: `alert_${e.type}_title`, body: `alert_${e.type}_body`, params: base };
   }
 }
+
+/** Lot F : l’invitation à témoigner ouvre l’invitation (le témoin n’est pas partie de l’opération). */
+export const witnessInvitationOf = (n: AppNotification): string | undefined => (n.event.type === 'WITNESS_INVITED' ? n.event.witnessId : undefined);
 
 /** Tous les types d’événement (parité des libellés). */
 export const ALERT_TYPES = [
   'TX_VALIDATED', 'TX_REJECTED', 'PAYMENT_READY', 'TRANCHE_CONFIRMED', 'TRANCHE_RELEASED', 'DISPUTE_OPENED', 'DISPUTE_RESOLVED',
   'PAYMENT_REQUEST_RECEIVED', 'INFO_REQUESTED', 'INFO_ANSWERED', 'REQUEST_REJECTED', 'REQUEST_PAID', 'PLAN_ACCEPTED',
   'ENROLMENT_SUBMITTED', 'ENROLMENT_IN_REVIEW', 'ENROLMENT_RESUBMIT', 'ENROLMENT_APPROVED', 'ENROLMENT_REJECTED',
+  'WITNESS_INVITED', 'WITNESS_ACCEPTED', 'WITNESS_DECLINED', 'WITNESS_DECLARED',
 ] as const satisfies ReadonlyArray<AppNotification['event']['type']>;
 
 /** Toutes les issues d’un litige portées par une alerte (parité des libellés outcome_*). */

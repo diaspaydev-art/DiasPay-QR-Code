@@ -298,14 +298,14 @@ isOneToOne: false
                   ]
                 },"documents": {
                   Row: {
-                    "content_hash": string | null,"created_at": string,"deleted_at": string | null,"file_name": string | null,"hash_algo": string | null,"id": string,"kind": string,"mime_type": string,"size_bytes": number,"storage_path": string,"tranche_id": string | null,"tx_id": string,"uploaded_by": string,"_doc_sensitive": boolean | null,"_doc_view_payload": Json | null
+                    "content_hash": string | null,"created_at": string,"deleted_at": string | null,"file_name": string | null,"hash_algo": string | null,"id": string,"kind": string,"mime_type": string,"size_bytes": number,"storage_path": string,"tranche_id": string | null,"tx_id": string,"uploaded_by": string,"witness_id": string | null,"_doc_sensitive": boolean | null,"_doc_view_payload": Json | null
                   }
                   ComputedFields: "_doc_sensitive" | "_doc_view_payload"
                   Insert: {
-                    "content_hash"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"file_name"?: string | null,"hash_algo"?: string | null,"id"?: string,"kind": string,"mime_type": string,"size_bytes": number,"storage_path": string,"tranche_id"?: string | null,"tx_id": string,"uploaded_by": string
+                    "content_hash"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"file_name"?: string | null,"hash_algo"?: string | null,"id"?: string,"kind": string,"mime_type": string,"size_bytes": number,"storage_path": string,"tranche_id"?: string | null,"tx_id": string,"uploaded_by": string,"witness_id"?: string | null
                   }
                   Update: {
-                    "content_hash"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"file_name"?: string | null,"hash_algo"?: string | null,"id"?: string,"kind"?: string,"mime_type"?: string,"size_bytes"?: number,"storage_path"?: string,"tranche_id"?: string | null,"tx_id"?: string,"uploaded_by"?: string
+                    "content_hash"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"file_name"?: string | null,"hash_algo"?: string | null,"id"?: string,"kind"?: string,"mime_type"?: string,"size_bytes"?: number,"storage_path"?: string,"tranche_id"?: string | null,"tx_id"?: string,"uploaded_by"?: string,"witness_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -343,6 +343,12 @@ isOneToOne: false
       columns: ["uploaded_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "documents_witness_id_fkey"
+      columns: ["witness_id"]
+isOneToOne: false
+      referencedRelation: "witnesses"
       referencedColumns: ["id"]
     }
                   ]
@@ -1368,6 +1374,68 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"witnesses": {
+                  Row: {
+                    "blocking": boolean,"consent_id": string | null,"created_at": string,"declared_at": string | null,"designated_by": string,"has_link": boolean | null,"id": string,"invited_phone": string,"link_detail": string | null,"removed_at": string | null,"responded_at": string | null,"statement": string | null,"status": string,"subject": string,"tranche_id": string,"tx_id": string,"user_id": string | null,"_witness_json": Json | null,"_witness_open": boolean | null,"_witness_payer_json": Json | null
+                  }
+                  ComputedFields: "_witness_json" | "_witness_open" | "_witness_payer_json"
+                  Insert: {
+                    "blocking"?: boolean,"consent_id"?: string | null,"created_at"?: string,"declared_at"?: string | null,"designated_by": string,"has_link"?: boolean | null,"id"?: string,"invited_phone": string,"link_detail"?: string | null,"removed_at"?: string | null,"responded_at"?: string | null,"statement"?: string | null,"status"?: string,"subject": string,"tranche_id": string,"tx_id": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "blocking"?: boolean,"consent_id"?: string | null,"created_at"?: string,"declared_at"?: string | null,"designated_by"?: string,"has_link"?: boolean | null,"id"?: string,"invited_phone"?: string,"link_detail"?: string | null,"removed_at"?: string | null,"responded_at"?: string | null,"statement"?: string | null,"status"?: string,"subject"?: string,"tranche_id"?: string,"tx_id"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "witnesses_consent_id_fkey"
+      columns: ["consent_id"]
+isOneToOne: false
+      referencedRelation: "consents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "witnesses_designated_by_fkey"
+      columns: ["designated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "witnesses_tranche_id_fkey"
+      columns: ["tranche_id"]
+isOneToOne: false
+      referencedRelation: "bo_evidence_queue"
+      referencedColumns: ["tranche_id"]
+    },{
+      foreignKeyName: "witnesses_tranche_id_fkey"
+      columns: ["tranche_id"]
+isOneToOne: false
+      referencedRelation: "payment_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "witnesses_tranche_id_fkey"
+      columns: ["tranche_id"]
+isOneToOne: false
+      referencedRelation: "tranches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "witnesses_tx_id_fkey"
+      columns: ["tx_id"]
+isOneToOne: false
+      referencedRelation: "bo_dossiers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "witnesses_tx_id_fkey"
+      columns: ["tx_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "witnesses_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -1848,6 +1916,9 @@ isOneToOne: false
 "_is_initiator":
 { Args: { "p_tx": string }; Returns: boolean
                            },
+"_iso":
+{ Args: { "p": string }; Returns: string
+                           },
 "_issue_tranche_token":
 { Args: { "p_tranche": string }; Returns: undefined
                            },
@@ -1857,6 +1928,32 @@ isOneToOne: false
 "_mock_mode":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"_my_witness":
+{ Args: { "p_witness": string }; Returns: {
+              "blocking": boolean,
+"consent_id": string | null,
+"created_at": string,
+"declared_at": string | null,
+"designated_by": string,
+"has_link": boolean | null,
+"id": string,
+"invited_phone": string,
+"link_detail": string | null,
+"removed_at": string | null,
+"responded_at": string | null,
+"statement": string | null,
+"status": string,
+"subject": string,
+"tranche_id": string,
+"tx_id": string,
+"user_id": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "witnesses"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "_norm_hash":
 { Args: { "p": string }; Returns: string
                            },
@@ -2306,6 +2403,36 @@ isOneToOne: false
 "_valid_phone":
 { Args: { "p": string }; Returns: boolean
                            },
+"_witness_can_read":
+{ Args: { "p_tranche": string,"p_tx": string }; Returns: boolean
+                           },
+"_witness_documents":
+{ Args: { "p_witness": string }; Returns: Json
+                           },
+"_witness_in_operation":
+{ Args: { "p_phone": string,"p_tx": string,"p_user": string }; Returns: boolean
+                           },
+"_witness_json":
+{ Args: { "w": Omit<Database["public"]['Tables']["witnesses"]['Row'], Database["public"]['Tables']["witnesses"]['ComputedFields']> }; Returns: Json
+                           },
+"_witness_notify":
+{ Args: { "p_type": string,"w": Omit<Database["public"]['Tables']["witnesses"]['Row'], Database["public"]['Tables']["witnesses"]['ComputedFields']> }; Returns: undefined
+                           },
+"_witness_of_storage":
+{ Args: { "p_name": string }; Returns: boolean
+                           },
+"_witness_open":
+{ Args: { "w": Omit<Database["public"]['Tables']["witnesses"]['Row'], Database["public"]['Tables']["witnesses"]['ComputedFields']> }; Returns: boolean
+                           },
+"_witness_payer_json":
+{ Args: { "w": Omit<Database["public"]['Tables']["witnesses"]['Row'], Database["public"]['Tables']["witnesses"]['ComputedFields']> }; Returns: Json
+                           },
+"_witness_pending":
+{ Args: { "p_tranche": string }; Returns: number
+                           },
+"_witness_upload_ok":
+{ Args: { "p_name": string }; Returns: boolean
+                           },
 "accept_and_pay":
 { Args: { "p_idempotency_key": string,"p_quote_id": string,"p_request": string }; Returns: Json
                            },
@@ -2341,6 +2468,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"accept_witness":
+{ Args: { "p_consent_version": string,"p_has_link": boolean,"p_link_detail": string,"p_locale"?: string,"p_not_certification": boolean,"p_witness": string }; Returns: Json
+                           },
 "activate_due_tranches":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -2675,6 +2805,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"decline_witness":
+{ Args: { "p_witness": string }; Returns: Json
+                           },
 "delete_draft":
 { Args: { "p_tx": string }; Returns: undefined
                            },
@@ -2745,6 +2878,9 @@ isOneToOne: false
                            },
 "demo_settle_refund":
 { Args: { "p_outcome"?: string,"p_refund": string }; Returns: Json
+                           },
+"designate_witness":
+{ Args: { "p_blocking"?: boolean,"p_phone": string,"p_subject": string,"p_tranche": string }; Returns: Json
                            },
 "document_reuse":
 { Args: { "p_hash": string,"p_tx"?: string }; Returns: Json
@@ -3337,6 +3473,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"submit_witness_statement":
+{ Args: { "p_files"?: Json,"p_outcome": string,"p_statement": string,"p_witness": string }; Returns: Json
+                           },
 "suspend_operation":
 { Args: { "p_reason": string,"p_tx": string }; Returns: {
               "accepted_at": string | null,
@@ -3434,8 +3573,17 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"update_witness":
+{ Args: { "p_action": string,"p_witness": string }; Returns: Json
+                           },
 "verify_audit":
 { Args: { "p_tx": string }; Returns: boolean
+                           },
+"witness_invitations":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"witness_request_view":
+{ Args: { "p_witness": string }; Returns: Json
                            }
           }
           Enums: {
