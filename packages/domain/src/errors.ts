@@ -121,6 +121,9 @@ export const ERROR_CODES = {
   KYC_PENDING: 'S — résultat de la vérification automatique d’identité attendu',
   LIMITS_NOT_CONFIGURED: 'D S — plafonds du niveau non configurés : paiement refusé par prudence (point ouvert 1)',
   LIMIT_EXCEEDED: 'D S — plafond du niveau dépassé (detail : window OPERATION, DAY ou MONTH, limit, used)',
+  // Lot C (T5) : devis et moyens de paiement
+  PAYMENT_METHOD_UNAVAILABLE: 'D S — moyen de paiement non déclaré pour la devise débitée (app_config.payment_methods, point ouvert 15)',
+  FEES_NOT_CONFIGURED: 'S — frais non fixés (barème absent) : paiement refusé hors développement (point ouvert 9)',
   // Litiges
   DISPUTE_NOT_ALLOWED: 'D S — litige impossible dans cet état ou après le délai',
   NO_OPEN_DISPUTE: 'D S C — aucun litige en cours',

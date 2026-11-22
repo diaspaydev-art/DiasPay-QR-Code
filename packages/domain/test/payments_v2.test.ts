@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ATTEMPT_STATUSES, PaymentEngine, REFUND_STATUSES, computeFees, convertMinor } from '../src';
+import { ATTEMPT_STATUSES, DEV_PAYMENT_METHODS, PaymentEngine, REFUND_STATUSES, computeFees, convertMinor } from '../src';
 import type { PaymentContext } from '../src';
 
 // Lot X version 2 (X5) : devis, contributions, statuts du modèle cible, exécution manuelle d’un remboursement.
@@ -30,16 +30,21 @@ describe('X5 v2 : devis', () => {
     const sched = { serviceBps: 100, fxBps: 50, methodBps: { CARD: 200 } };
     expect(computeFees(15_245, sched, 'CARD', true)).toEqual({ serviceMinor: 153, fxMinor: 77, methodMinor: 305 });
     expect(computeFees(15_245, sched, 'CARD', false).fxMinor).toBe(0);
-    expect(computeFees(15_245, undefined, 'CARD', true)).toEqual({ serviceMinor: 0, fxMinor: 0, methodMinor: 0 });
+    // Lot C (T5) : barème absent : frais « à fixer » (null), jamais 0 ; pas de change : 0.
+    expect(computeFees(15_245, undefined, 'CARD', true)).toEqual({ serviceMinor: null, fxMinor: null, methodMinor: null });
+    expect(computeFees(15_245, undefined, 'CARD', false).fxMinor).toBe(0);
   });
   it('devis : NOT_CONFIGURED sans durée de vie, QUOTE_UNAVAILABLE sans taux, simulé et marqué sinon', () => {
     const e = new PaymentEngine(() => new Date('2026-11-12T10:00:00Z'));
     const base = { trancheId: 'T1', payerId: 'P', amount: { amountMinor: 100_000, currency: 'XAF' as const } };
     expect(code(() => e.createQuote({ ...base, debitCurrency: 'EUR', rates: RATES }))).toBe('NOT_CONFIGURED');
     expect(code(() => e.createQuote({ ...base, debitCurrency: 'USD', rates: RATES, ttlSeconds: 300 }))).toBe('QUOTE_UNAVAILABLE');
-    const q = e.createQuote({ ...base, debitCurrency: 'EUR', rates: RATES, ttlSeconds: 300, method: 'CARD', fees: { serviceBps: 100, fxBps: 50, methodBps: { CARD: 200 } } });
+    const q = e.createQuote({ ...base, debitCurrency: 'EUR', rates: RATES, ttlSeconds: 300, method: 'CARD', methods: DEV_PAYMENT_METHODS, fees: { serviceBps: 100, fxBps: 50, methodBps: { CARD: 200 } } });
     expect(q).toMatchObject({ source: 'SIMULATED', simulated: true, debitAmountMinor: 15_245, totalDebitMinor: 15_780, expiresAt: '2026-11-12T10:05:00.000Z' });
-    expect(e.createQuote({ ...base, ttlSeconds: 300 })).toMatchObject({ source: 'IDENTITY', rate: '1', totalDebitMinor: 100_000 });
+    expect(e.createQuote({ ...base, ttlSeconds: 300 })).toMatchObject({ source: 'IDENTITY', rate: '1', totalDebitMinor: null, feesConfigured: false, devOnlyTotalMinor: 100_000 });
+    // Lot C (T5) : moyen non déclaré pour la devise débitée ; SIMULATED refusé hors développement.
+    expect(code(() => e.createQuote({ ...base, ttlSeconds: 300, method: 'CARD', methods: {} }))).toBe('PAYMENT_METHOD_UNAVAILABLE');
+    expect(code(() => e.createQuote({ ...base, ttlSeconds: 300, devMode: false }))).toBe('PAYMENT_METHOD_UNAVAILABLE');
   });
 });
 
@@ -118,7 +123,7 @@ describe('X5 v2 : accepter et payer, contributions, remboursement manuel', () =>
   it('journal : montant dans la devise de la demande, frais dans la devise débitée, équilibre par devise', () => {
     const s = setup();
     const q = s.e.createQuote({ trancheId: 'T1', payerId: 'P', amount: { amountMinor: 100_000, currency: 'XAF' }, debitCurrency: 'EUR', rates: RATES,
-      ttlSeconds: 300, method: 'CARD', fees: { serviceBps: 100, fxBps: 50, methodBps: { CARD: 200 } } });
+      ttlSeconds: 300, method: 'CARD', methods: DEV_PAYMENT_METHODS, fees: { serviceBps: 100, fxBps: 50, methodBps: { CARD: 200 } } });
     s.pay('cle-paiement-01', q.id);
     s.st.status = 'ACCEPTED';
     s.ev('e1', 'PAYMENT_SUCCEEDED', 'cle-paiement-01');

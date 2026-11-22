@@ -254,6 +254,8 @@ export interface TransactionApi {
    * son expiration. payTranche en demande un dans la devise de la demande, puis accepte et paie.
    */
   getQuote(trancheId: string, debitCurrency?: Currency, method?: PaymentMethod): Promise<PaymentQuote>;
+  /** Lot C (T5) : moyens de paiement déclarés par le serveur pour une devise débitée (aucune liste en dur dans l’écran). */
+  paymentMethods(currency: Currency): Promise<PaymentMethod[]>;
   /** Payeur : accepte la demande et la paie avec ce devis (plafond du niveau contrôlé). Même clé : même tentative. */
   acceptAndPay(trancheId: string, quoteId: string, idempotencyKey?: string): Promise<Transaction>;
   getTranche(trancheId: string): Promise<{ tx: Transaction; tranche: Tranche }>;

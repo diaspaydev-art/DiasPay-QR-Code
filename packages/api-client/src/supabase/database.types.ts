@@ -472,14 +472,14 @@ isOneToOne: false
                   ]
                 },"fx_quotes": {
                   Row: {
-                    "attempt_id": string | null,"debit_amount_minor": number,"debit_currency": Database["public"]['Enums']["currency"],"expires_at": string,"fee_fx_minor": number,"fee_method_minor": number,"fee_service_minor": number,"id": string,"method": string,"payer_id": string,"quoted_at": string,"rate": number,"request_amount_minor": number,"request_currency": Database["public"]['Enums']["currency"],"simulated": boolean,"source": string,"total_debit_minor": number,"tranche_id": string,"tx_id": string,"used_at": string | null,"_quote_json": Json | null
+                    "attempt_id": string | null,"debit_amount_minor": number,"debit_currency": Database["public"]['Enums']["currency"],"expires_at": string,"fee_fx_minor": number | null,"fee_method_minor": number | null,"fee_service_minor": number | null,"id": string,"method": string,"payer_id": string,"quoted_at": string,"rate": number,"request_amount_minor": number,"request_currency": Database["public"]['Enums']["currency"],"simulated": boolean,"source": string,"total_debit_minor": number | null,"tranche_id": string,"tx_id": string,"used_at": string | null,"_quote_json": Json | null
                   }
                   ComputedFields: "_quote_json"
                   Insert: {
-                    "attempt_id"?: string | null,"debit_amount_minor": number,"debit_currency": Database["public"]['Enums']["currency"],"expires_at": string,"fee_fx_minor"?: number,"fee_method_minor"?: number,"fee_service_minor"?: number,"id"?: string,"method": string,"payer_id": string,"quoted_at"?: string,"rate": number,"request_amount_minor": number,"request_currency": Database["public"]['Enums']["currency"],"simulated": boolean,"source": string,"total_debit_minor": number,"tranche_id": string,"tx_id": string,"used_at"?: string | null
+                    "attempt_id"?: string | null,"debit_amount_minor": number,"debit_currency": Database["public"]['Enums']["currency"],"expires_at": string,"fee_fx_minor"?: number | null,"fee_method_minor"?: number | null,"fee_service_minor"?: number | null,"id"?: string,"method": string,"payer_id": string,"quoted_at"?: string,"rate": number,"request_amount_minor": number,"request_currency": Database["public"]['Enums']["currency"],"simulated": boolean,"source": string,"total_debit_minor"?: number | null,"tranche_id": string,"tx_id": string,"used_at"?: string | null
                   }
                   Update: {
-                    "attempt_id"?: string | null,"debit_amount_minor"?: number,"debit_currency"?: Database["public"]['Enums']["currency"],"expires_at"?: string,"fee_fx_minor"?: number,"fee_method_minor"?: number,"fee_service_minor"?: number,"id"?: string,"method"?: string,"payer_id"?: string,"quoted_at"?: string,"rate"?: number,"request_amount_minor"?: number,"request_currency"?: Database["public"]['Enums']["currency"],"simulated"?: boolean,"source"?: string,"total_debit_minor"?: number,"tranche_id"?: string,"tx_id"?: string,"used_at"?: string | null
+                    "attempt_id"?: string | null,"debit_amount_minor"?: number,"debit_currency"?: Database["public"]['Enums']["currency"],"expires_at"?: string,"fee_fx_minor"?: number | null,"fee_method_minor"?: number | null,"fee_service_minor"?: number | null,"id"?: string,"method"?: string,"payer_id"?: string,"quoted_at"?: string,"rate"?: number,"request_amount_minor"?: number,"request_currency"?: Database["public"]['Enums']["currency"],"simulated"?: boolean,"source"?: string,"total_debit_minor"?: number | null,"tranche_id"?: string,"tx_id"?: string,"used_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -1890,6 +1890,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_payment_methods":
+{ Args: { "p_currency": string }; Returns: (string)[]
+                           },
 "_phone_verified":
 { Args: { "p_uid": string }; Returns: boolean
                            },
@@ -2934,6 +2937,9 @@ isOneToOne: false
                            },
 "payer_request_view":
 { Args: { "p_tranche": string }; Returns: Json
+                           },
+"payment_methods":
+{ Args: { "p_currency": string }; Returns: (string)[]
                            },
 "payment_simulator_tick":
 { Args: Record<PropertyKey, never>; Returns: number

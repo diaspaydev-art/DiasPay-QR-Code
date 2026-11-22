@@ -349,13 +349,17 @@ export function toEnrolment(v: Json): EnrolmentView {
 export function toQuote(v: Json): PaymentQuote {
   const o = asObject(v, 'devis');
   const fees = asObject((o.fees ?? {}) as Json, 'frais du devis');
+  // Lot C (T5) : frais et total NULL = « à fixer », jamais remplacés par 0.
+  const fee = (x: unknown) => (x == null ? null : toMinor(x));
   return {
     id: String(o.id), trancheId: String(o.trancheId),
     requestCurrency: oneOf<Currency>(o.requestCurrency, CURRENCIES, 'devise'), requestAmountMinor: toMinor(o.requestAmountMinor),
     debitCurrency: oneOf<Currency>(o.debitCurrency, CURRENCIES, 'devise'), rate: String(o.rate), source: String(o.source), simulated: o.simulated === true,
     method: oneOf<PaymentMethod>(o.method, PAYMENT_METHODS, 'moyen de paiement'), debitAmountMinor: toMinor(o.debitAmountMinor),
-    fees: { serviceMinor: toMinor(fees.serviceMinor ?? 0), fxMinor: toMinor(fees.fxMinor ?? 0), methodMinor: toMinor(fees.methodMinor ?? 0) },
-    totalDebitMinor: toMinor(o.totalDebitMinor), quotedAt: toIso(String(o.quotedAt)), expiresAt: toIso(String(o.expiresAt)),
+    fees: { serviceMinor: fee(fees.serviceMinor), fxMinor: fee(fees.fxMinor), methodMinor: fee(fees.methodMinor) },
+    totalDebitMinor: fee(o.totalDebitMinor), feesConfigured: o.feesConfigured === true,
+    ...(o.devOnlyTotalMinor != null ? { devOnlyTotalMinor: toMinor(o.devOnlyTotalMinor) } : {}),
+    quotedAt: toIso(String(o.quotedAt)), expiresAt: toIso(String(o.expiresAt)),
   };
 }
 

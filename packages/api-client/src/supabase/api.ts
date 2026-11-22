@@ -1,4 +1,4 @@
-import { IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, emptyDraft, normalizeReference } from '@diaspay/domain';
+import { PAYMENT_METHODS, IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, emptyDraft, normalizeReference } from '@diaspay/domain';
 import type {
   ConsentInput, CreatorRole, Currency, DisputeOutcome, DraftDocument, DraftDocumentInput, EnrolmentDocumentInput, EnrolmentLevel, ModuleCode, NeedDraft, PaymentMethod,
   RequestModule, RejectionReason,
@@ -134,6 +134,11 @@ export class SupabaseApi implements TransactionApi {
     return toQuote(unwrap(await this.sb.rpc('get_quote', { p_request: trancheId, ...(debitCurrency ? { p_debit_currency: debitCurrency } : {}), p_method: method }), 'getQuote'));
   }
 
+  /** Lot C (T5) : moyens déclarés pour la devise débitée (payment_methods, 0043). */
+  async paymentMethods(currency: Currency): Promise<PaymentMethod[]> {
+    const list = unwrap(await this.sb.rpc('payment_methods', { p_currency: currency }), 'paymentMethods') as unknown as string[];
+    return (list ?? []).filter((m): m is PaymentMethod => (PAYMENT_METHODS as readonly string[]).includes(m) && m !== 'SIMULATED');
+  }
   async acceptAndPay(trancheId: string, quoteId: string, idempotencyKey: string = newUuid()): Promise<Transaction> {
     const a = unwrap(await this.sb.rpc('accept_and_pay', { p_request: trancheId, p_idempotency_key: idempotencyKey, p_quote_id: quoteId }), 'acceptAndPay') as Record<string, unknown>;
     return this.afterPayment(a, 'acceptAndPay');

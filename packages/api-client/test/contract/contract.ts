@@ -48,6 +48,8 @@ export interface Harness {
   enrolee?(): Promise<{ api: ContractApi; kyc: 'APPROVED' | 'RESUBMIT_BACK' }>;
   /** Lot B (T6) : fichier de pièce d’identité à envoyer (photo ou PDF). */
   identityFile(name: string): { uri: string; mimeType: string; sizeBytes: number };
+  /** Lot C (T5) : fait expirer un devis (simulateur seulement ; côté serveur, contrôlé par 10_lotc.sql). */
+  expireQuote?(quoteId: string): Promise<void>;
   timeout: number;
 }
 
@@ -635,11 +637,13 @@ export function contractSuite(h: Harness): void {
       expect(await code(requester.getQuote(tr.id))).toBe('PAYER_ONLY');
       const payer = await h.as('PAYER');
       const same = await payer.getQuote(tr.id);
-      expect(same).toMatchObject({ source: 'IDENTITY', rate: '1', requestCurrency: 'XAF', debitCurrency: 'XAF', debitAmountMinor: 180_000, totalDebitMinor: 180_000 });
+      // Lot C (T5) : sans barème, frais et total « à fixer » (null) ; en développement, débit sans frais marqué dev_only [P-03].
+      expect(same).toMatchObject({ source: 'IDENTITY', rate: '1', requestCurrency: 'XAF', debitCurrency: 'XAF', debitAmountMinor: 180_000,
+        totalDebitMinor: null, feesConfigured: false, devOnlyTotalMinor: 180_000, fees: { serviceMinor: null, fxMinor: 0, methodMinor: null } });
       const eur = await payer.getQuote(tr.id, 'EUR');
       // 180 000 XAF / 655,957 = 274,41 € (arrondi au supérieur) ; aucun frais sans barème.
-      expect(eur).toMatchObject({ source: 'SIMULATED', simulated: true, debitCurrency: 'EUR', debitAmountMinor: 27_441, totalDebitMinor: 27_441,
-        fees: { serviceMinor: 0, fxMinor: 0, methodMinor: 0 } });
+      expect(eur).toMatchObject({ source: 'SIMULATED', simulated: true, debitCurrency: 'EUR', debitAmountMinor: 27_441, totalDebitMinor: null,
+        devOnlyTotalMinor: 27_441, fees: { serviceMinor: null, fxMinor: null, methodMinor: null } });
       expect(Date.parse(eur.expiresAt)).toBeGreaterThan(Date.parse(eur.quotedAt));
       expect(await code(payer.getQuote(tr.id, 'USD'))).toBe('QUOTE_UNAVAILABLE');
       expect(await code(payer.acceptAndPay(tr.id, newUuid(), newUuid()))).toBe('QUOTE_INVALID');
@@ -648,6 +652,26 @@ export function contractSuite(h: Harness): void {
       expect(paid.tranches[0]).toMatchObject({ status: 'PAID', fundsState: 'NONE' });
       expect((await payer.acceptAndPay(tr.id, eur.id, key)).tranches[0]!.status).toBe('PAID');   // même clé : même résultat
       expect(await code(payer.getQuote(tr.id))).toBe('TX_NOT_ACTIVE');                            // opération close après paiement
+    }, h.timeout);
+
+    it('lot C (T5) : moyens déclarés par le serveur, moyen choisi dans le devis (tentative : 10_lotc.sql) ; devis expiré refusé, nouveau devis accepté [P-03, P-05]', async () => {
+      const requester = await h.as('REQUESTER');
+      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      const payer = await h.as('PAYER');
+      const methods = await payer.paymentMethods('EUR');
+      expect(methods.length).toBeGreaterThan(0);
+      expect(methods).not.toContain('SIMULATED');
+      const card = await payer.getQuote(tr.id, 'EUR', 'CARD');
+      expect(card).toMatchObject({ method: 'CARD', debitCurrency: 'EUR', feesConfigured: false });
+      if (h.expireQuote) {
+        await h.expireQuote(card.id);
+        expect(await code(payer.acceptAndPay(tr.id, card.id, newUuid()))).toBe('QUOTE_EXPIRED');
+      }
+      const fresh = await payer.getQuote(tr.id, 'EUR', 'MOBILE_MONEY');
+      const paid = await payer.acceptAndPay(tr.id, fresh.id, newUuid());
+      expect(paid.tranches[0]!.status).toBe('PAID');
+      expect(await code(payer.acceptAndPay(tr.id, fresh.id, newUuid()))).not.toBe('OK');   // devis à usage unique
     }, h.timeout);
   });
 }

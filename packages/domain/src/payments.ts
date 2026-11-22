@@ -238,18 +238,36 @@ export function convertMinor(amountMinor: number, from: Currency, to: Currency, 
   return null;
 }
 
-/** Barème des frais (réglage fee_schedule, point ouvert 9) en points de base ; absent : aucun frais. */
+/**
+ * Barème des frais (réglage fee_schedule, point ouvert 9) en points de base. Lot C (T5, décision 1) : barème absent, ou poste
+ * absent du barème : frais NULL, affiché « à fixer » ; jamais 0 inventé.
+ */
 export interface FeeSchedule { serviceBps?: number; fxBps?: number; methodBps?: Partial<Record<PaymentMethod, number>> }
-export interface QuoteFees { serviceMinor: number; fxMinor: number; methodMinor: number }
-/** Frais par poste, arrondis au supérieur en unités de la devise débitée (miroir de _quote_fees). */
+export interface QuoteFees { serviceMinor: number | null; fxMinor: number | null; methodMinor: number | null }
+/** Frais par poste, arrondis au supérieur en unités de la devise débitée (miroir de _quote_fees, 0043). Pas de change : 0. */
 export function computeFees(debitMinor: number, schedule: FeeSchedule | undefined, method: PaymentMethod, crossCurrency: boolean): QuoteFees {
-  const f = (bps: number | undefined) => Number(ceilDiv(BigInt(debitMinor) * BigInt(bps ?? 0), 10_000n));
+  const f = (bps: number | undefined) => (bps === undefined ? null : Number(ceilDiv(BigInt(debitMinor) * BigInt(bps), 10_000n)));
   return { serviceMinor: f(schedule?.serviceBps), fxMinor: crossCurrency ? f(schedule?.fxBps) : 0, methodMinor: f(schedule?.methodBps?.[method]) };
 }
+/** Total débité : NULL (« à fixer ») dès qu’un frais manque. */
+export function quoteTotal(debitMinor: number, fees: QuoteFees): number | null {
+  return fees.serviceMinor === null || fees.fxMinor === null || fees.methodMinor === null
+    ? null : debitMinor + fees.serviceMinor + fees.fxMinor + fees.methodMinor;
+}
+/** Moyens de paiement déclarés par devise débitée (app_config.payment_methods, décision 2). Absent : aucun. */
+export type PaymentMethodsByCurrency = Partial<Record<Currency, readonly PaymentMethod[]>>;
+/** Liste de développement (dev_only, paramètre ouvert 15), comme 0043 en mock_mode. */
+export const DEV_PAYMENT_METHODS: PaymentMethodsByCurrency = Object.freeze({
+  XAF: ['CARD', 'BANK_TRANSFER', 'MOBILE_MONEY'], EUR: ['CARD', 'BANK_TRANSFER', 'MOBILE_MONEY'], USD: ['CARD', 'BANK_TRANSFER', 'MOBILE_MONEY'],
+});
 
 export interface FxQuote {
   id: string; trancheId: string; payerId?: string; requestCurrency: Currency; requestAmountMinor: number; debitCurrency: Currency;
-  rate: string; source: string; simulated: boolean; method: PaymentMethod; debitAmountMinor: number; fees: QuoteFees; totalDebitMinor: number;
+  rate: string; source: string; simulated: boolean; method: PaymentMethod; debitAmountMinor: number; fees: QuoteFees; totalDebitMinor: number | null;
+  /** Lot C (T5) : tous les frais sont fixés (sinon total « à fixer »). */
+  feesConfigured: boolean;
+  /** Lot C (T5) : en développement, montant débité sans frais quand ils ne sont pas fixés (dev_only). */
+  devOnlyTotalMinor?: number;
   quotedAt: string; expiresAt: string; usedAt?: string; attemptId?: string;
 }
 
@@ -364,6 +382,8 @@ export class PaymentEngine {
   get contributions(): readonly Contribution[] { return this.contributionsList; }
   attemptsOf(trancheId: string): readonly PaymentAttempt[] { return this.attempts.filter((a) => a.trancheId === trancheId); }
   attempt(id: string): PaymentAttempt | undefined { return this.attempts.find((a) => a.id === id); }
+  /** Tests seulement : fait expirer un devis (miroir d’une mise à jour d’expires_at par l’administrateur). */
+  expireQuoteForTest(id: string, at: string): void { const q = this.quotesList.find((x) => x.id === id); if (q) q.expiresAt = at; }
   quote(id: string): FxQuote | undefined { const q = this.quotesList.find((x) => x.id === id); return q && { ...q, fees: { ...q.fees } }; }
   event(provider: string, eventId: string): StoredEvent | undefined { return this.events.find((e) => e.provider === provider && e.eventId === eventId); }
 
@@ -412,9 +432,15 @@ export class PaymentEngine {
   createQuote(input: {
     trancheId: string; payerId?: string; amount: Money; debitCurrency?: Currency; method?: PaymentMethod; ttlSeconds?: number;
     rates?: FxRates; fees?: FeeSchedule; providerQuote?: ProviderQuote | null;
+    /** Lot C (T5) : moyens déclarés par devise débitée ; SIMULATED accepté en développement seulement. */
+    methods?: PaymentMethodsByCurrency; devMode?: boolean;
   }): FxQuote {
     const method = input.method ?? 'SIMULATED';
     if (!PAYMENT_METHODS.includes(method)) throw new DomainError('VALIDATION', 'Moyen de paiement inconnu');
+    const debitCur = input.debitCurrency ?? input.amount.currency;
+    if (method === 'SIMULATED' ? !(input.devMode ?? true) : !(input.methods?.[debitCur] ?? []).includes(method)) {
+      throw new DomainError('PAYMENT_METHOD_UNAVAILABLE', 'Moyen de paiement indisponible pour cette devise');
+    }
     if (!input.ttlSeconds || input.ttlSeconds <= 0) throw new DomainError('NOT_CONFIGURED', 'Durée de vie des devis non configurée');
     const debit = input.debitCurrency ?? input.amount.currency;
     let conv: { debitMinor: number; rate: string } | null; let source: string; let simulated: boolean;
@@ -429,7 +455,8 @@ export class PaymentEngine {
     const q: FxQuote = {
       id: this.id('qt'), trancheId: input.trancheId, payerId: input.payerId, requestCurrency: input.amount.currency, requestAmountMinor: input.amount.amountMinor,
       debitCurrency: debit, rate: conv.rate, source, simulated, method, debitAmountMinor: conv.debitMinor, fees,
-      totalDebitMinor: conv.debitMinor + fees.serviceMinor + fees.fxMinor + fees.methodMinor,
+      totalDebitMinor: quoteTotal(conv.debitMinor, fees), feesConfigured: quoteTotal(conv.debitMinor, fees) !== null,
+      ...(quoteTotal(conv.debitMinor, fees) === null && (input.devMode ?? true) ? { devOnlyTotalMinor: conv.debitMinor } : {}),
       quotedAt: now.toISOString(), expiresAt: new Date(now.getTime() + input.ttlSeconds * 1000).toISOString(),
     };
     this.quotesList.push(q);
@@ -480,7 +507,7 @@ export class PaymentEngine {
       id: this.id('pay'), txId: input.txId, trancheId: input.trancheId, idempotencyKey: key, provider: input.provider ?? 'SIMULATED',
       method, status: 'INITIATED', amountMinor: c.amountMinor, currency: input.currency, providerRef: input.providerRef, createdBy: input.createdBy,
       contributionId: c.id, quoteId: q?.id, debitCurrency: q?.debitCurrency ?? input.currency, debitAmountMinor: q?.debitAmountMinor ?? c.amountMinor,
-      feesMinor: q ? q.totalDebitMinor - q.debitAmountMinor : 0, createdAt: this.clock().toISOString(),
+      feesMinor: q && q.totalDebitMinor !== null ? q.totalDebitMinor - q.debitAmountMinor : 0, createdAt: this.clock().toISOString(),
     };
     this.attempts.push(a);
     if (q) { q.usedAt = this.clock().toISOString(); q.attemptId = a.id; }

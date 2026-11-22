@@ -171,6 +171,8 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `AUDIT_IMMUTABLE` | S | Journal d’enrôlement (`enrolment_events`) en ajout seul |
 | `LIMITS_NOT_CONFIGURED` | D, S | Aucune ligne de plafonds pour le niveau du payeur et la devise : paiement refusé par prudence (réglage `limits_when_missing`, point ouvert 1) |
 | `LIMIT_EXCEEDED` | D, S | Plafond du niveau dépassé (detail : `window` OPERATION, DAY ou MONTH, `limit`, `used`) |
+| `PAYMENT_METHOD_UNAVAILABLE` | D, S | Lot C (0043) : moyen de paiement non déclaré pour la devise débitée (`app_config.payment_methods`, point ouvert 15) ; `SIMULATED` en développement seulement |
+| `FEES_NOT_CONFIGURED` | S | Lot C (0043) : frais « à fixer » (barème `fee_schedule` absent ou incomplet) : `accept_and_pay` refuse hors `mock_mode` (point ouvert 9) |
 
 ## Litiges
 

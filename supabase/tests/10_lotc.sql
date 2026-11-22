@@ -244,6 +244,72 @@ select t.check((select array_agg(status::text order by seq) from tranches where 
 select t.hint($$select get_quote(t.tr('p2'))$$, 'NOT_PAYABLE', 'T4 : échéance future non payable malgré le principe accepté [P-10]');
 select t.admin();
 
+-- ===================== T5 : devis et moyens de paiement (0043) =====================
+select t.submit_health('fdc10000-0000-4000-8000-000000000006', 'q1');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check(payment_methods('EUR') = array['CARD','BANK_TRANSFER','MOBILE_MONEY'] and payment_methods('XYZ') = array[]::text[],
+  'T5 : moyens déclarés par le serveur pour la devise débitée (liste dev_only) ; devise inconnue : aucun');
+insert into t.res select 'q1', get_quote(t.tr('q1'), 'EUR', 'CARD');
+select t.check((select v->'fees' = '{"serviceMinor":null,"fxMinor":null,"methodMinor":null}'::jsonb and v->'totalDebitMinor' = 'null'::jsonb
+                       and (v->>'feesConfigured')::boolean = false and (v->>'devOnlyTotalMinor')::bigint = (v->>'debitAmountMinor')::bigint
+                       and v->>'method' = 'CARD' from t.res where k = 'q1'),
+  'T5 : sans barème : chaque frais et le total « à fixer » (null), jamais 0 ; débit sans frais marqué dev_only [P-03]');
+select t.check((select (v->>'rate')::numeric > 0 and v->>'source' = 'SIMULATED' and (v->>'expiresAt')::timestamptz > now() from t.res where k = 'q1'),
+  'T5 : taux, source et échéance du devis [P-03]');
+select t.admin();
+-- Barème partiel : le poste absent reste « à fixer » ; barème complet : total calculé.
+insert into app_config(key, value) values ('fee_schedule', '{"serviceBps": 100, "methodBps": {"CARD": 200}}')
+  on conflict (key) do update set value = excluded.value;
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check((select q->'fees'->'fxMinor' = 'null'::jsonb and (q->'fees'->>'serviceMinor')::bigint > 0 and q->'totalDebitMinor' = 'null'::jsonb
+                from (select get_quote(t.tr('q1'), 'EUR', 'CARD') q) x),
+  'T5 : barème partiel : le frais de change absent reste « à fixer », total « à fixer »');
+select t.admin();
+update app_config set value = '{"serviceBps": 100, "fxBps": 50, "methodBps": {"CARD": 200}}' where key = 'fee_schedule';
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.check((select (q->>'feesConfigured')::boolean and (q->>'totalDebitMinor')::bigint = (q->>'debitAmountMinor')::bigint
+                  + (q->'fees'->>'serviceMinor')::bigint + (q->'fees'->>'fxMinor')::bigint + (q->'fees'->>'methodMinor')::bigint
+                  and not q ? 'devOnlyTotalMinor'
+                from (select get_quote(t.tr('q1'), 'EUR', 'CARD') q) x),
+  'T5 : barème complet : total débité = montant + chaque frais');
+select t.admin();
+delete from app_config where key = 'fee_schedule';
+-- Moyen non déclaré, liste vide.
+update app_config set value = '{"EUR": ["CARD"]}' where key = 'payment_methods';
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.hint($$select get_quote(t.tr('q1'), 'EUR', 'MOBILE_MONEY')$$, 'PAYMENT_METHOD_UNAVAILABLE', 'T5 : moyen non déclaré pour la devise : refusé');
+select t.check(payment_methods('XAF') = array[]::text[], 'T5 : aucun moyen déclaré pour XAF : liste vide');
+select t.hint($$select get_quote(t.tr('q1'), null, 'CARD')$$, 'PAYMENT_METHOD_UNAVAILABLE', 'T5 : liste vide : aucun moyen, refus');
+-- Devis expiré refusé, nouveau devis accepté ; le moyen choisi arrive jusqu’à la tentative.
+insert into t.res select 'q2', get_quote(t.tr('q1'), 'EUR', 'CARD');
+select t.admin();
+alter table fx_quotes disable trigger fx_quotes_frozen;
+update fx_quotes set quoted_at = now() - interval '10 minutes', expires_at = now() - interval '5 minutes' where id = (select (v->>'id')::uuid from t.res where k = 'q2');
+alter table fx_quotes enable trigger fx_quotes_frozen;
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.hint($$select accept_and_pay(t.tr('q1'), 'lotc-t5-exp-0001', (select (v->>'id')::uuid from t.res where k = 'q2'))$$, 'QUOTE_EXPIRED', 'T5 : devis expiré refusé [P-05]');
+insert into t.res select 'q3', get_quote(t.tr('q1'), 'EUR', 'CARD');
+insert into t.res select 'a3', accept_and_pay(t.tr('q1'), 'lotc-t5-pay-0001', (select (v->>'id')::uuid from t.res where k = 'q3'));
+select t.admin();
+select t.check((select method || '|' || debit_currency || '|' || fees_minor from payment_attempts where idempotency_key = 'lotc-t5-pay-0001') = 'CARD|EUR|0',
+  'T5 : nouveau devis accepté ; le moyen choisi (CARD) et la devise arrivent jusqu’à la tentative ; frais dev_only 0');
+-- Hors développement : frais non fixés = refus ; moyen SIMULATED refusé.
+update app_config set value = '{"EUR": ["CARD"], "XAF": ["CARD"]}' where key = 'payment_methods';
+select t.submit_health('fdc10000-0000-4000-8000-000000000007', 'q4');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+insert into t.res select 'q4', get_quote(t.tr('q4'), null, 'CARD');
+select t.admin();
+update app_config set value = 'false' where key = 'mock_mode';
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.hint($$select accept_and_pay(t.tr('q4'), 'lotc-t5-prod-0001', (select (v->>'id')::uuid from t.res where k = 'q4'))$$, 'FEES_NOT_CONFIGURED',
+  'T5 : hors développement, frais « à fixer » : paiement refusé (aucun total inventé)');
+select t.hint($$select get_quote(t.tr('q4'), null, 'SIMULATED')$$, 'PAYMENT_METHOD_UNAVAILABLE', 'T5 : hors développement, moyen SIMULATED refusé');
+select t.admin();
+update app_config set value = 'true' where key = 'mock_mode';
+update app_config set value = '{"XAF": ["CARD", "BANK_TRANSFER", "MOBILE_MONEY"], "EUR": ["CARD", "BANK_TRANSFER", "MOBILE_MONEY"], "USD": ["CARD", "BANK_TRANSFER", "MOBILE_MONEY"]}' where key = 'payment_methods';
+select t.check(not has_function_privilege('anon', 'payment_methods(text)', 'execute') and not has_function_privilege('authenticated', '_payment_methods(text)', 'execute')
+           and not has_function_privilege('authenticated', '_quote_fees(bigint, text, boolean)', 'execute'), 'T5 : droits : rien pour anon ; fonctions internes non exécutables');
+
 -- ===================== Fin =====================
 select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                             where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),

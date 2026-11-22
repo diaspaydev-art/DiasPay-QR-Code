@@ -2,7 +2,7 @@ import {
   DEFAULT_MODULES, DomainError, PaymentEngine, RELEASE_RULES, SimulatedPaymentAdapter, answerInfoDecision, findModule, maxFilesFor, platformReviewDecision,
   requiredValidationsFor, sortModules, appendEntry, checkApproveRelease, checkContentHash, checkFile, checkFileCount, confirmService as confirmServiceRule,
   disputeOpening, effectiveCreatorRole, emptyDraft,
-  otherDossiersWithHash, isTimelineEvent, rejectWithReasonDecision,
+  otherDossiersWithHash, isTimelineEvent, rejectWithReasonDecision, DEV_PAYMENT_METHODS,
   formatReference, isAutoReleasable, messageError, normalizeReference, paymentOutcome, rejectRequestDecision, requestInfoDecision,
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
@@ -11,7 +11,7 @@ import {
 import type {
   Actor, ChainedAuditEntry, CreatorRole, DisputeOutcome, DraftDocument, FundsState, DraftDocumentInput, IncomingWebhook, LedgerState, ModuleCode, NeedDraft,
   RequestModule, RequestMessageKind, TrancheStatus, TxRole,
-  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor, RejectionReason,
+  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor, RejectionReason, PaymentMethodsByCurrency,
 } from '@diaspay/domain';
 import type {
   AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
@@ -73,6 +73,10 @@ export interface MockApiOptions {
   quoteTtlSeconds?: number;
   fxRates?: FxRates;
   feeSchedule?: FeeSchedule;
+  /** Lot C (T5) : moyens déclarés par devise débitée (défaut : liste de développement, comme 0043 en mock_mode). */
+  paymentMethods?: PaymentMethodsByCurrency;
+  /** Lot C (T5) : faux pour simuler un serveur hors mock_mode (FEES_NOT_CONFIGURED, SIMULATED refusé). */
+  devMode?: boolean;
 }
 
 /** Jeton révoqué (lot X) : conservé pour refuser explicitement sa référence (TOKEN_REVOKED). */
@@ -233,6 +237,8 @@ export class MockApi implements TransactionApi {
   private readonly quoteTtl: number;
   private readonly fxRates: FxRates;
   private readonly feeSchedule?: FeeSchedule;
+  private readonly methods: PaymentMethodsByCurrency;
+  private readonly devMode: boolean;
   /** Lot X (X5) : moteur de paiement (miroir de 0010) et partenaire simulé, qui répond par des événements signés. */
   private payments: PaymentEngine;
   private readonly paymentPort: SimulatedPaymentAdapter;
@@ -269,6 +275,8 @@ export class MockApi implements TransactionApi {
     this.quoteTtl = options.quoteTtlSeconds ?? 300;           // DÉVELOPPEMENT, comme fx_quote_ttl_seconds en mock_mode
     this.fxRates = options.fxRates ?? { 'EUR/XAF': '655.957' };
     this.feeSchedule = options.feeSchedule;
+    this.methods = options.paymentMethods ?? DEV_PAYMENT_METHODS;
+    this.devMode = options.devMode ?? true;
     this.payments = new PaymentEngine(clock);
     // Secret du simulateur (pas un secret réel) : les événements sont signés et vérifiés comme ceux d’un partenaire.
     this.paymentPort = new SimulatedPaymentAdapter({ secret: 'diaspay-simulateur', sink: (w) => this.receiveWebhook(w), clock, newId: () => newId('evt') });
@@ -615,10 +623,16 @@ export class MockApi implements TransactionApi {
     if (tr.status !== 'SUBMITTED') throw new DomainError('NOT_PAYABLE', 'Cette demande n’est pas à payer');
     const q = this.payments.createQuote({
       trancheId, payerId: this.payerKey(), amount: { amountMinor: tr.amountMinor, currency: tx.amount.currency }, debitCurrency, method,
-      ttlSeconds: this.quoteTtl, rates: this.fxRates, fees: this.feeSchedule, providerQuote: null,
+      ttlSeconds: this.quoteTtl, rates: this.fxRates, fees: this.feeSchedule, providerQuote: null, methods: this.methods, devMode: this.devMode,
     });
     this.record(tx.id, 'QUOTE_ISSUED', tr.id, undefined, 'payer');
     return toPaymentQuote(q);
+  }
+
+  /** Lot C (T5) : moyens déclarés pour une devise débitée (miroir de payment_methods). */
+  async paymentMethods(currency: Currency): Promise<PaymentMethod[]> {
+    this.requireUser();
+    return [...(this.methods[currency] ?? [])].filter((m) => m !== 'SIMULATED');
   }
 
   /** Accepter et payer (miroir de accept_and_pay) : devis valide, plafond du niveau, contribution et tentative INITIATED. */
@@ -642,6 +656,8 @@ export class MockApi implements TransactionApi {
     }
     if (q.usedAt) throw new DomainError('QUOTE_USED', 'Devis déjà utilisé');
     if (q.expiresAt <= this.clock().toISOString()) throw new DomainError('QUOTE_EXPIRED', 'Devis expiré : demandez-en un nouveau');
+    // Lot C (T5) : frais non fixés : refus hors développement (miroir de accept_and_pay, 0043).
+    if (q.totalDebitMinor === null && !this.devMode) throw new DomainError('FEES_NOT_CONFIGURED', 'Frais non configurés : paiement impossible pour l’instant');
     const level = this.user ? this.levelOf(this.user) : 'N0';
     const now = this.clock();
     const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -697,6 +713,8 @@ export class MockApi implements TransactionApi {
     });
   }
 
+  /** Tests seulement (contrat) : fait expirer un devis. */
+  expireQuoteForTest(quoteId: string): void { this.payments.expireQuoteForTest(quoteId, new Date(this.clock().getTime() - 1000).toISOString()); }
   /** Test et démonstration : état du moteur de paiement (tentatives, journal, rapprochement). */
   paymentLedger(): PaymentEngine { return this.payments; }
   async getTranche(trancheId: string) {

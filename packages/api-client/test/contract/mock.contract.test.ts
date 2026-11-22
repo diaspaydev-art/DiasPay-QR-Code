@@ -28,6 +28,7 @@ contractSuite({
     api.setKycOutcome('RESUBMIT_BACK');
     return { api, kyc: 'RESUBMIT_BACK' };
   },
+  expireQuote: async (id) => { api.expireQuoteForTest(id); },
   identityFile: (name) => ({ uri: `file:///${name}.jpg`, mimeType: 'image/jpeg', sizeBytes: 2_000 }),
   timeout: 5_000,
 });
