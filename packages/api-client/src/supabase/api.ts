@@ -7,12 +7,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
 import type { FileHasher, ProviderSummary } from '../need';
 import type {
-  AppNotification, DisputeView, DocumentAccess, RequestView, RequesterRequest, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, DisputeView, DocumentAccess, InfoDocument, RequestView, RequesterRequest, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
   TransactionApi,
 } from '../types';
 import type { Database, Json } from './database.types';
 import {
-  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toDispute, toRequestView, toRequesterRequests, toTimeline, toMessage, toModule, toNotification, toProvider,
+  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toIso, toDispute, toRequestView, toRequesterRequests, toTimeline, toMessage, toModule, toNotification, toProvider,
   toReceipt, toReferenceInfo, toToken, toTransaction, toEnrolment, toEnrolmentCase, toQuote,
 } from './convert';
 import type { TxWithRelations } from './convert';
@@ -195,6 +195,35 @@ export class SupabaseApi implements TransactionApi {
   /** Lot C (T2) : chronologie en liste blanche (request_timeline) ; la lecture directe de audit_log est réservée au personnel. */
   async timeline(txId: string): Promise<TimelineEntry[]> {
     return toTimeline(unwrap(await this.sb.rpc('request_timeline', { p_tx: txId }), 'timeline'));
+  }
+  /** Lot D (T4) : pièce jointe à une réponse (add_info_document) ; fichier envoyé par adresse signée sous `<opération>/INFO_ANSWER/`. */
+  async addInfoDocument(trancheId: string, file: { name: string; mimeType?: string; sizeBytes: number; uri: string; contentHash?: string }): Promise<InfoDocument> {
+    const mimeType = checkFile(file);
+    let hashed: string | undefined;
+    try {
+      hashed = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType, sizeBytes: file.sizeBytes }));
+    } catch (e) {
+      throw e instanceof ApiError || (e as { code?: string }).code === 'HASH_INVALID' ? e : new ApiError('UPLOAD_FAILED', 'Lecture du fichier impossible');
+    }
+    if (!hashed) throw new ApiError('HASH_REQUIRED', 'Empreinte de la pièce obligatoire');
+    const contentHash = hashed;
+    const row = unwrapMaybe(await this.sb.from('tranches').select('tx_id').eq('id', trancheId).maybeSingle(), 'addInfoDocument');
+    if (!row) throw new ApiError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    const path = storagePath(row.tx_id, 'INFO_ANSWER', newUuid(), mimeType);
+    const signed = unwrap(await this.sb.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: true }), 'createSignedUploadUrl');
+    try {
+      await this.uploader({ url: signed.signedUrl, headers: { 'content-type': mimeType, 'x-upsert': 'true', apikey: this.opts.anonKey } },
+        { uri: file.uri, mimeType, sizeBytes: file.sizeBytes });
+    } catch (e) {
+      throw e instanceof ApiError ? e : new ApiError('UPLOAD_FAILED', 'L’envoi a échoué');
+    }
+    const o = unwrap(await this.sb.rpc('add_info_document', {
+      p_tranche: trancheId, p_path: path, p_name: file.name, p_mime: mimeType, p_size: file.sizeBytes, p_hash: contentHash,
+    }), 'addInfoDocument') as Record<string, unknown>;
+    return {
+      id: String(o.id), trancheId, name: String(o.name ?? file.name), mimeType, sizeBytes: file.sizeBytes, contentHash,
+      reuseCount: Number(o.reuseCount ?? 0), uploadedAt: toIso(String(o.uploadedAt)),
+    };
   }
   /** Lot D (T2) : demandes de l’initiateur (requester_requests). */
   async listMyRequests(): Promise<RequesterRequest[]> {

@@ -33,3 +33,35 @@ export function sortForDashboard(list: readonly RequesterRequest[]): RequesterRe
 
 /** Abréviation du type de besoin (pastille de P4 : « LOY »). */
 export const verticalBadge = (label: string) => label.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3).toUpperCase();
+
+/** Lot D (T4) : étapes de la fiche de suivi (F6-01), d’après l’échéance mise en avant et la chronologie. */
+export type StepState = 'done' | 'current' | 'todo' | 'stopped';
+export interface TrackStep { key: 'SUBMITTED' | 'RECEIVED' | 'UNDER_REVIEW' | 'INFO_REQUESTED' | 'PAID' | 'CANCELLED' | 'REJECTED' | 'EXPIRED'; at?: string; state: StepState }
+export function stepsOf(r: RequesterRequest, now: Date): TrackStep[] {
+  const tr = featured(r, now);
+  if (!tr) return [];
+  const last = (ev: string) => [...r.timeline].reverse().find((e) => e.event === ev && (!e.trancheId || e.trancheId === tr.id))?.at;
+  const submitted = last('REQUEST_SUBMITTED');
+  const received = tr.firstViewedAt ?? last('REQUEST_VIEWED');
+  const review = r.payerDocumentsViewedAt;
+  const asked = tr.status === 'INFO_REQUESTED' ? last('INFO_REQUESTED') : undefined;
+  const steps: TrackStep[] = [
+    { key: 'SUBMITTED', at: submitted, state: 'done' },
+    { key: 'RECEIVED', at: received, state: received ? 'done' : 'todo' },
+    { key: 'UNDER_REVIEW', at: review, state: review ? 'done' : 'todo' },
+  ];
+  if (asked) steps.push({ key: 'INFO_REQUESTED', at: asked, state: 'current' });
+  const final = tr.status === 'CANCELLED' || tr.status === 'REJECTED' || tr.status === 'EXPIRED' ? tr.status : null;
+  if (final) steps.push({ key: final, at: undefined, state: 'stopped' });
+  else steps.push({ key: 'PAID', at: tr.paidAt, state: tr.status === 'PAID' || tr.status === 'REFUNDED' ? 'done' : 'todo' });
+  if (tr.status === 'DRAFT') steps[0] = { key: 'SUBMITTED', state: 'todo' };
+  // Étape en cours : la première encore à venir après une étape faite (si aucune question ni fin).
+  if (!asked && !final && !steps.some((s) => s.state === 'current')) {
+    const i = steps.findIndex((s) => s.state === 'todo');
+    if (i > 0) steps[i] = { ...steps[i]!, state: 'current' };
+  }
+  return steps;
+}
+
+/** Prénom affiché (« Répondre à Paul »). */
+export const firstName = (name: string | undefined) => (name ?? '').trim().split(/\s+/)[0] ?? '';

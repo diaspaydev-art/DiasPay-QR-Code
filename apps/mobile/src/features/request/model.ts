@@ -11,7 +11,8 @@ export const TO_DECIDE: readonly Tranche['status'][] = ['SUBMITTED', 'INFO_REQUE
 
 /**
  * Où ouvrir une opération depuis l’alerte, la liste ou l’accueil : le payeur qui a une demande à décider arrive dans
- * l’espace de vérification (DiasPay Link, dans l’application seulement) ; sinon le détail de l’opération.
+ * l’espace de vérification (DiasPay Link, dans l’application seulement) ; l’initiateur, dans sa fiche de suivi (lot D) ;
+ * sinon le détail de l’opération.
  */
 export function openRoute(tx: Transaction, userId: string | undefined, trancheId?: string): Href {
   if (placeIn(tx, userId).payer && tx.status !== 'DRAFT') {
@@ -19,6 +20,8 @@ export function openRoute(tx: Transaction, userId: string | undefined, trancheId
       ?? tx.tranches.find((r) => TO_DECIDE.includes(r.status));
     if (target) return `/request/${target.id}` as Href;
   }
+  // Lot D (T4) : l’initiateur (qui n’en est pas le payeur) suit sa demande dans sa fiche de suivi (F6-01).
+  if (placeIn(tx, userId).initiator && !placeIn(tx, userId).payer && tx.status !== 'DRAFT') return `/sent/${tx.id}` as Href;
   return `/tx/${tx.id}` as Href;
 }
 

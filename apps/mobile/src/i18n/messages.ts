@@ -711,6 +711,14 @@ export const fr = {
   dashboardGroups: 'Groupes de demandes', group_TO_DO: 'À traiter', group_IN_PROGRESS: 'En cours', group_DONE: 'Terminées',
   groupEmpty_TO_DO: 'Rien à traiter', groupEmpty_IN_PROGRESS: 'Aucune demande en cours', groupEmpty_DONE: 'Aucune demande terminée',
   groupEmptyText: 'Les demandes que vous envoyez apparaissent ici, avec leur état mis à jour en temps réel.',
+  // Lot D (T4) : fiche de suivi (F6-01) et réponse (F6-02).
+  piecesLabel: 'Pièces', bureauRejected: 'Refusée par le bureau de contrôle : {reason}', payerRefused: 'Refusée par le payeur : {reason}.',
+  payerAsks: '{name} demande : « {question} »', replyTo: 'Répondre à {name}', replyTitle: 'Répondre', answerSendFull: 'Envoyer la réponse',
+  answerSent: 'Réponse envoyée : la demande est de nouveau soumise.', noQuestion: 'Aucune question en cours sur cette demande.',
+  pieceAdded: 'Ajoutée', addPieceOptional: 'Joindre une pièce (facultatif)',
+  pieceReusedWarning: 'Cette pièce figure déjà dans une autre demande : le payeur en sera informé.',
+  replyNote: 'Les pièces déjà déposées ne changent pas ; une pièce jointe ici s’ajoute à la demande.',
+  doc_INFO_ANSWER: 'Pièce jointe à une réponse', tl_DOCUMENT_ADDED: 'Pièce ajoutée par {who}',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1419,6 +1427,14 @@ export const en: Record<Key, string> = {
   dashboardGroups: 'Request groups', group_TO_DO: 'To handle', group_IN_PROGRESS: 'In progress', group_DONE: 'Finished',
   groupEmpty_TO_DO: 'Nothing to handle', groupEmpty_IN_PROGRESS: 'No request in progress', groupEmpty_DONE: 'No finished request',
   groupEmptyText: 'The requests you send appear here, with their status updated in real time.',
+  // Lot D (T4): request follow-up (F6-01) and answer (F6-02).
+  piecesLabel: 'Documents', bureauRejected: 'Declined by the control office: {reason}', payerRefused: 'Declined by the payer: {reason}.',
+  payerAsks: '{name} asks: “{question}”', replyTo: 'Answer {name}', replyTitle: 'Answer', answerSendFull: 'Send the answer',
+  answerSent: 'Answer sent: the request is submitted again.', noQuestion: 'No question pending on this request.',
+  pieceAdded: 'Added', addPieceOptional: 'Attach a document (optional)',
+  pieceReusedWarning: 'This document already appears in another request: the payer will be told.',
+  replyNote: 'Documents already filed do not change; a document attached here is added to the request.',
+  doc_INFO_ANSWER: 'Document attached to an answer', tl_DOCUMENT_ADDED: 'Document added by {who}',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

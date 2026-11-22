@@ -34,7 +34,8 @@ describe('lot C (T3) : ouverture depuis l’alerte, la liste ou l’accueil [P-0
   });
   it('rien à décider, ou pas payeur : détail de l’opération', () => {
     expect(openRoute(tx({}, ['PAID']), ME)).toBe('/tx/tx-1');
-    expect(openRoute(tx({ myRoles: ['REQUESTER'], initiatorId: ME }), ME)).toBe('/tx/tx-1');
+    expect(openRoute(tx({ myRoles: ['REQUESTER'], initiatorId: ME }), ME)).toBe('/sent/tx-1');   // lot D : fiche de suivi de l’initiateur
+    expect(openRoute(tx({ myRoles: ['PROVIDER'] }), ME)).toBe('/tx/tx-1');
   });
 });
 

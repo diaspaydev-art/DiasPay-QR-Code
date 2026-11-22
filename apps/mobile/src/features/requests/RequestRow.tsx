@@ -28,7 +28,7 @@ export function RequestRow({ r }: { r: RequesterRequest }): ReactNode {
   const title = r.tranches.length > 1 && tr ? `${r.purpose}, ${t('instalmentOf', { n: tr.seq, total: r.tranches.length }).toLowerCase()}` : r.purpose;
   const amount = money({ amountMinor: tr?.amountMinor ?? r.totalAmountMinor, currency: r.currency });
   return (
-    <Card style={st.row} onPress={() => router.push(`/tx/${r.txId}`)}
+    <Card style={st.row} onPress={() => router.push(`/sent/${r.txId}`)}
       accessibilityLabel={[verticalLabel(r.vertical, locale), title, payer, label, tracking?.overdue ? t('overdue') : '', amount].filter(Boolean).join(', ')}>
       <View style={st.icon}><Icon name={verticalIcon(r.vertical)} size={22} color={palette.green} /></View>
       <View style={{ flex: 1, gap: 3 }}>

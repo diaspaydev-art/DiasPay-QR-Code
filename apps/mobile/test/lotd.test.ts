@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RequesterRequest } from '@diaspay/api-client';
-import { featured, groupCounts, sortForDashboard, trackingOfRequest, verticalBadge } from '../src/features/requests/model';
+import { featured, firstName, groupCounts, sortForDashboard, stepsOf, trackingOfRequest, verticalBadge } from '../src/features/requests/model';
 
 const now = new Date('2026-11-21T10:00:00.000Z');
 function req(over: Partial<RequesterRequest> = {}): RequesterRequest {
@@ -30,5 +30,21 @@ describe('lot D (T3) : tableau de bord du demandeur [S-01, S-02]', () => {
     expect(list.map((r) => r.txId)).toEqual(['c', 'b', 'a']);
     expect(verticalBadge('Loyer')).toBe('LOY');
     expect(verticalBadge('Éducation')).toBe('EDU');
+  });
+});
+
+describe('lot D (T4) : étapes de la fiche de suivi (F6-01) [S-01, S-03]', () => {
+  const at = (h: number) => `2026-11-1${h}T08:00:00.000Z`;
+  it('soumise, reçue, en vérification, question en cours ; payée à venir', () => {
+    const r = req({ payerDocumentsViewedAt: at(3), timeline: [
+      { at: at(2), event: 'REQUEST_SUBMITTED', actor: 'SYSTEM', trancheId: 't1' }, { at: at(4), event: 'INFO_REQUESTED', actor: 'PAYER', trancheId: 't1' }],
+      tranches: [{ ...req().tranches[0]!, status: 'INFO_REQUESTED', firstViewedAt: at(2) }] });
+    expect(stepsOf(r, now).map((s) => `${s.key}:${s.state}`)).toEqual(['SUBMITTED:done', 'RECEIVED:done', 'UNDER_REVIEW:done', 'INFO_REQUESTED:current', 'PAID:todo']);
+  });
+  it('soumise seulement : « Reçue » est l’étape en cours ; annulée : arrêt', () => {
+    expect(stepsOf(req(), now).map((s) => s.state)).toEqual(['done', 'current', 'todo', 'todo']);
+    const c = req({ tranches: [{ ...req().tranches[0]!, status: 'CANCELLED' }] });
+    expect(stepsOf(c, now).at(-1)).toMatchObject({ key: 'CANCELLED', state: 'stopped' });
+    expect(firstName('Paul Ngono')).toBe('Paul');
   });
 });

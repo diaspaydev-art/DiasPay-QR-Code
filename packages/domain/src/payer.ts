@@ -4,10 +4,10 @@ import type { Currency } from './types';
 
 /**
  * Chronologie lisible par une partie (décision 8 du lot C) : seuls ces événements du journal sont montrés, dans cet ordre de
- * survenue ; miroir de _timeline_events (0041, TOKEN_ISSUED ajouté par 0048). Tout le reste (devis, simulations, changements techniques) est écarté.
+ * survenue ; miroir de _timeline_events (0041 ; TOKEN_ISSUED ajouté par 0048, DOCUMENT_ADDED par 0050). Tout le reste (devis, simulations, changements techniques) est écarté.
  */
 export const TIMELINE_EVENTS = [
-  'REQUEST_SUBMITTED', 'TOKEN_ISSUED', 'REQUEST_VIEWED', 'DOCUMENT_VIEWED', 'INFO_REQUESTED', 'INFO_ANSWERED', 'PLAN_ACCEPTED',
+  'REQUEST_SUBMITTED', 'TOKEN_ISSUED', 'REQUEST_VIEWED', 'DOCUMENT_VIEWED', 'DOCUMENT_ADDED', 'INFO_REQUESTED', 'INFO_ANSWERED', 'PLAN_ACCEPTED',
   'REQUEST_ACCEPTED', 'PAYMENT_STARTED', 'PAYMENT_SUCCEEDED', 'PAYMENT_FAILED', 'REQUEST_PAID', 'REQUEST_REJECTED',
   'REQUEST_EXPIRED', 'TOKEN_REVOKED', 'TOKEN_REISSUED', 'DISPUTE_OPENED', 'DISPUTE_RESOLVED', 'OPERATION_SUSPENDED',
   'OPERATION_RESUMED', 'TX_VALIDATED', 'TX_CLOSED',

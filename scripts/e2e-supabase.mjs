@@ -101,11 +101,11 @@ async function resetAccount(phone = PHONE) {
 /** Lot C (T4) : compte demandeur des tests automatisés (+33 6 39 98 00 12), qui adresse une demande au compte de test. */
 const REQUESTER_PHONE = '+33639980012';
 /** providerName distinct par demande : l’alerte (« {type} · {provider} vous adresse… ») désigne alors sans ambiguïté la bonne demande. */
-async function requestFromOther(purpose, providerName) {
-  const { sb } = await testSession(REQUESTER_PHONE);
+async function requestFromOther(purpose, providerName, from = REQUESTER_PHONE, to = PHONE) {
+  const { sb } = await testSession(from);
   const id = crypto.randomUUID();
   const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-  const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: PHONE, amountMinor: '95000', currency: 'XAF', purpose,
+  const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: to, amountMinor: '95000', currency: 'XAF', purpose,
     beneficiaryReference: 'RM-34', desiredDate: due, planType: 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
     tranches: [{ label: 'Soins', amountMinor: '95000', dueDate: due }] };
   for (const [fn, args] of [['save_draft', { p_draft: draft }],
@@ -117,6 +117,20 @@ async function requestFromOther(purpose, providerName) {
   const { data: tr } = await sb.from('tranches').select('id').eq('tx_id', id).single();
   await sb.auth.signOut();
   return { txId: id, trancheId: tr.id };
+}
+/** Lot D (T4) : question posée par le compte payeur indiqué (par l’API, comme le ferait son application). */
+async function askInfo(phone, trancheId, question) {
+  const { sb } = await testSession(phone);
+  const { error } = await sb.rpc('request_info', { p_tranche: trancheId, p_message: question });
+  await sb.auth.signOut();
+  if (error) throw new Error(`question du payeur : ${error.message}`);
+}
+/** Lot D (T4) : pièces jointes aux réponses d’une demande, vues par l’initiateur (compte de test). */
+async function infoAnswerDocuments(trancheId) {
+  const { sb } = await testSession();
+  const { data } = await sb.from('documents').select('kind, content_hash').eq('tranche_id', trancheId).eq('kind', 'INFO_ANSWER');
+  await sb.auth.signOut();
+  return data ?? [];
 }
 /** Dernier message d’une demande, lu par le demandeur (motif du refus). */
 async function requesterLastMessage(trancheId) {
@@ -438,6 +452,29 @@ try {
   await tap('Confirmer (Face ID, empreinte ou code)');
   await see('Demande payée', 120_000);
   step('réessayer avec un nouveau devis : « Demande payée »');
+
+  // Lot D (T4) : le compte de test est l’initiateur d’une demande adressée au compte 12, qui pose une question ; réponse
+  // depuis la fiche de suivi, avec une pièce nouvelle [S-01, S-03].
+  for (let i = 0; i < 5 && !(await topmost(page.getByText('Transactions', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
+  const sentReq = await requestFromOther(`Loyer E2E ${Date.now()}`, 'Bailleur E2E (test)', PHONE, REQUESTER_PHONE);
+  await askInfo(REQUESTER_PHONE, sentReq.trancheId, 'Pouvez-vous joindre la quittance d’octobre ?');
+  await tap('Transactions');
+  await tap('Envoyées');
+  await click(page.getByRole('radio', { name: /À traiter$/ }));
+  await see('Informations complémentaires demandées', 20_000, false);
+  await click(page.locator('[aria-label*="Bailleur E2E"], [aria-label*="Loyer E2E"]'));
+  await see('Pouvez-vous joindre la quittance d’octobre ?', 20_000, false);
+  step('tableau de bord : « À traiter » ; fiche de suivi : question du payeur mise en avant');
+  await click(page.getByRole('button', { name: /^Répondre à / }));
+  await fill('Votre réponse', 'Voici la quittance d’octobre, signée par le bailleur.');
+  const [answerChooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Joindre une pièce (facultatif)')]);
+  await answerChooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await see('Ajoutée', 30_000);
+  await tap('Envoyer la réponse');
+  await see('Soumise', 20_000, false);   // le payeur (API) n’a pas ouvert la demande : « Soumise »
+  const added = await infoAnswerDocuments(sentReq.trancheId);
+  if (added.length !== 1 || !/^[0-9a-f]{64}$/.test(added[0]?.content_hash ?? '')) throw new Error(`pièce de la réponse absente côté serveur : ${JSON.stringify(added)}`);
+  step('réponse avec une pièce nouvelle (empreinte) : la demande redevient « Soumise » [S-03]');
   for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
 
   // Profil, langue, sécurité.

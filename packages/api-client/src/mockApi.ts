@@ -15,7 +15,7 @@ import type {
 } from '@diaspay/domain';
 import type {
   AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
-  TrancheToken, Transaction, TransactionApi, RequestView, RequesterRequest, TimelineEntry,
+  TrancheToken, Transaction, TransactionApi, RequestView, RequesterRequest, TimelineEntry, InfoDocument,
 } from './types';
 import { ApiError, MemoryDraftStore, SEED_PROVIDERS, foldText, newId, uriHasher } from './need';
 import type { DraftStore, FileHasher, ProviderSummary, StateStore } from './need';
@@ -923,6 +923,28 @@ export class MockApi implements TransactionApi {
       };
     });
   }
+  /** Lot D (T4) : pièce jointe à une réponse (miroir de add_info_document, 0050). */
+  async addInfoDocument(trancheId: string, file: { name: string; mimeType?: string; sizeBytes: number; uri: string; contentHash?: string }): Promise<InfoDocument> {
+    this.requirePhone();
+    this.requireUser();
+    const { tx, tr } = this.find(trancheId);
+    if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    if (!this.isCreatorOf(tx)) throw new DomainError('INITIATOR_ONLY', 'Réservé à l’initiateur de la demande');
+    if (tr.status !== 'INFO_REQUESTED') throw new DomainError('DOCUMENT_LOCKED', 'Pièces non modifiables : aucune question en cours sur cette demande');
+    const mimeType = checkFile(file);
+    const h = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType, sizeBytes: file.sizeBytes }));
+    if (!h) throw new DomainError('HASH_REQUIRED', 'Empreinte de la pièce obligatoire');
+    const since = [...this.messages].reverse().find((m) => m.trancheId === tr.id && m.kind === 'INFO_REQUEST')?.at ?? '';
+    if (this.infoDocs.filter((d) => d.trancheId === tr.id && d.at >= since).length >= 3) throw new DomainError('TOO_MANY_FILES', 'Au plus 3 pièces par réponse');
+    const all = [...this.submittedDocuments().map((x) => ({ txId: x.tx.id, contentHash: x.doc.contentHash, txStatus: x.tx.status })),
+      ...this.infoDocs.map((d) => ({ txId: d.txId, contentHash: d.contentHash, txStatus: this.txs.find((x) => x.id === d.txId)?.status ?? 'ACTIVE' }))];
+    const reuseCount = otherDossiersWithHash(h, all, tx.id).length;
+    const doc = { id: newId('doc'), txId: tx.id, trancheId: tr.id, kind: 'INFO_ANSWER', name: file.name, mimeType, uri: file.uri, contentHash: h, at: this.clock().toISOString() };
+    this.infoDocs.push(doc);
+    this.record(tx.id, 'DOCUMENT_ADDED', tr.id, 'INFO_ANSWER', this.creators[tx.id] === 'PROVIDER' ? 'provider' : 'requester');
+    this.emit();
+    return { id: doc.id, trancheId: tr.id, name: doc.name, mimeType, sizeBytes: file.sizeBytes, contentHash: h, reuseCount, uploadedAt: doc.at };
+  }
   /** Lot D (T4) : pièces ajoutées en réponse à une question (miroir de add_info_document). */
   private infoDocs: Array<{ id: string; txId: string; trancheId: string; kind: string; name: string; mimeType: string; uri: string; contentHash: string; at: string }> = [];
 
@@ -967,7 +989,11 @@ export class MockApi implements TransactionApi {
         uploadedBy: this.timelineActor(tx, 'creator'),
         ...(this.docViews[`${user.id}:${doc.id}`] ? { viewedAt: this.docViews[`${user.id}:${doc.id}`] } : {}),
         reuseCount: doc.contentHash ? otherDossiersWithHash(doc.contentHash, all, tx.id).length : 0,
-      })),
+      })).concat(this.infoDocs.filter((d) => d.txId === tx.id && d.trancheId === tr.id).map((d) => ({
+        id: d.id, kind: d.kind, name: d.name, mimeType: d.mimeType, uploadedAt: d.at, uploadedBy: this.timelineActor(tx, 'creator'),
+        ...(this.docViews[`${user.id}:${d.id}`] ? { viewedAt: this.docViews[`${user.id}:${d.id}`] } : {}),
+        reuseCount: otherDossiersWithHash(d.contentHash, all, tx.id).length,
+      }))),
       plan: {
         ...(tx.planType ? { type: tx.planType } : {}), ...(tx.acceptedAt ? { acceptedAt: tx.acceptedAt } : {}),
         tranches: tx.tranches.map((r) => ({
@@ -1564,6 +1590,17 @@ export class MockApi implements TransactionApi {
       if (!doc) continue;
       if (d.correctionOf) { this.record(d.correctionOf, 'DOCUMENT_VIEWED', undefined, doc.kind, 'creator'); this.emit(); }
       return access(doc);
+    }
+    // Lot D (T4) : pièce jointe à une réponse, visible des parties comme les autres pièces.
+    const info = this.infoDocs.find((d) => d.id === documentId);
+    if (info) {
+      const itx = this.txById(info.txId);
+      if (!(this.isParty(itx) || this.isCreatorOf(itx))) throw new DomainError('NOT_FOUND', 'Pièce introuvable');
+      this.record(itx.id, 'DOCUMENT_VIEWED', info.trancheId, info.kind, (this.rolesFor(itx)[0] ?? 'creator').toLowerCase());
+      if (this.rolesFor(itx).includes('PAYER')) this.payerDocViews[itx.id] ??= this.clock().toISOString();
+      this.docViews[`${user.id}:${info.id}`] ??= this.clock().toISOString();
+      this.emit();
+      return { id: info.id, url: info.uri, name: info.name, mimeType: info.mimeType, contentHash: info.contentHash };
     }
     const hit = this.submittedDocuments().find((x) => x.doc.id === documentId);
     if (!hit || !(this.isParty(hit.tx) || this.isCreatorOf(hit.tx))) throw new DomainError('NOT_FOUND', 'Pièce introuvable');

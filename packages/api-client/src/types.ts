@@ -167,6 +167,9 @@ export interface RequesterRequest {
   timeline: TimelineEntry[];
 }
 
+/** Lot D (T4) : pièce jointe à une réponse. */
+export interface InfoDocument { id: string; trancheId: string; name: string; mimeType: string; sizeBytes: number; contentHash: string; reuseCount: number; uploadedAt: string }
+
 // ——— Lot 3 bis : alertes, litiges, reçus ———
 
 /** Événement métier. Une alerte stocke l’événement, jamais un texte : la langue de l’interface fait le libellé. */
@@ -300,6 +303,11 @@ export interface TransactionApi {
   getRequestView(trancheId: string): Promise<RequestView>;
   /** Lot D (T2) : demandes de l’initiateur, pour son tableau de bord et ses fiches de suivi (S-01, S-02, S-07). */
   listMyRequests(): Promise<RequesterRequest[]>;
+  /**
+   * Lot D (T4) : pièce NOUVELLE jointe à la réponse de l’initiateur, pendant « Informations demandées » seulement (empreinte
+   * obligatoire, 3 au plus, journalisée ; réutilisation ailleurs signalée par un nombre). Les pièces existantes ne changent pas.
+   */
+  addInfoDocument(trancheId: string, file: { name: string; mimeType?: string; sizeBytes: number; uri: string; contentHash?: string }): Promise<InfoDocument>;
 
   // Lot 3 : création d’un besoin.
   searchProviders(query: string, vertical: ModuleCode): Promise<ProviderSummary[]>;

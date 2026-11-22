@@ -149,6 +149,61 @@ select t.admin();
 select t.check(not has_function_privilege('anon', 'requester_requests()', 'execute')
            and not has_function_privilege('authenticated', '_tranche_overdue(tranche_status, date)', 'execute'), 'T2 : droits : rien pour anon ; fonction interne fermée');
 
+-- ===================== T4 : réponse à une question, pièce facultative (0050) =====================
+-- a1 : question en cours (posée en T2). Empreinte et liste des pièces avant la réponse.
+create table t.before as select id, storage_path, content_hash, mime_type, size_bytes, kind from documents where tx_id = 'fdd10000-0000-4000-8000-000000000001';
+grant select on t.before to authenticated;
+create function t.info_doc(p_key text, p_hash text, p_name text default 'quittance.pdf') returns jsonb language sql as $$
+  select add_info_document(t.tr(p_key), (select tx_id from tranches where id = t.tr(p_key))::text || '/INFO_ANSWER/' || gen_random_uuid() || '.pdf',
+                           p_name, 'application/pdf', 2000, p_hash)
+$$;
+grant execute on function t.info_doc(text, text, text) to authenticated;
+-- Insertion directe dans documents : plus aucune règle ne la permet (refus silencieux de la RLS ou erreur).
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select t.fails($$insert into documents(tx_id, tranche_id, kind, storage_path, mime_type, size_bytes, uploaded_by)
+                 values ('fdd10000-0000-4000-8000-000000000001', t.tr('a1'), 'INFO_ANSWER', 'fdd10000-0000-4000-8000-000000000001/INFO_ANSWER/x.pdf',
+                         'application/pdf', 100, auth.uid())$$, 'T4 : insertion directe d’une pièce refusée (docs_insert_info retirée)');
+select t.admin();
+select t.check(not exists (select 1 from pg_policies where tablename = 'documents' and policyname = 'docs_insert_info')
+           and not exists (select 1 from pg_policies where schemaname = 'storage' and policyname = 'dossiers_insert_info'),
+  'T4 : règles d’insertion directe retirées (documents et stockage)');
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select t.hint($$select t.info_doc('a1', null)$$, 'HASH_REQUIRED', 'T4 : pièce sans empreinte refusée');
+select t.hint($$select t.info_doc('a1', 'pas-une-empreinte')$$, 'HASH_INVALID', 'T4 : empreinte mal formée refusée');
+select t.hint($$select add_info_document(t.tr('a1'), 'fdd10000-0000-4000-8000-000000000001/QUOTE/x.pdf', 'x.pdf', 'application/pdf', 2000, repeat('b', 64))$$,
+  'VALIDATION', 'T4 : chemin hors INFO_ANSWER refusé');
+select t.hint($$select add_info_document(t.tr('a1'), 'fdd10000-0000-4000-8000-000000000001/INFO_ANSWER/x.exe', 'x.exe', 'application/x-msdownload', 2000, repeat('b', 64))$$,
+  'FILE_TYPE', 'T4 : format refusé');
+insert into t.res select 'd1', t.info_doc('a1', repeat('a', 64));
+select t.check((select v->>'kind' = 'INFO_ANSWER' and v->>'trancheId' = t.tr('a1')::text and (v->>'reuseCount')::int = 2 from t.res where k = 'd1'),
+  'T4 : pièce ajoutée pendant « Informations demandées » ; réutilisation signalée par un nombre, sans blocage [S-03, D-05]');
+select t.info_doc('a1', repeat('c', 64)); select t.info_doc('a1', repeat('d', 64));
+select t.hint($$select t.info_doc('a1', repeat('e', 64))$$, 'TOO_MANY_FILES', 'T4 : 3 pièces au plus par réponse');
+select t.admin();
+select t.check((select count(*) from documents d join t.before b using (id)
+                 where d.storage_path = b.storage_path and d.content_hash is not distinct from b.content_hash and d.mime_type = b.mime_type
+                   and d.size_bytes = b.size_bytes and d.kind = b.kind) = (select count(*) from t.before)
+           and (select count(*) from documents where tx_id = 'fdd10000-0000-4000-8000-000000000001' and kind = 'INFO_ANSWER') = 3,
+  'T4 : pièces existantes inchangées, trois pièces nouvelles');
+select t.check(exists (select 1 from audit_log where tranche_id = t.tr('a1') and event = 'DOCUMENT_ADDED' and payload->>'document_id' = (select v->>'id' from t.res where k = 'd1')),
+  'T4 : ajout journalisé (DOCUMENT_ADDED)');
+-- Le payeur ne peut pas ajouter de pièce (réservé à l’initiateur) ; un étranger ne voit pas la demande.
+select t.login('fdd00000-0000-4000-8000-000000000001');
+select t.hint($$select t.info_doc('a1', repeat('f', 64))$$, 'INITIATOR_ONLY', 'T4 : le payeur n’ajoute pas de pièce');
+select t.check(exists (select 1 from jsonb_array_elements(request_timeline('fdd10000-0000-4000-8000-000000000001')) e where e->>'event' = 'DOCUMENT_ADDED' and e->>'actor' = 'REQUESTER'),
+  'T4 : le payeur voit « pièce ajoutée par le demandeur » dans la chronologie');
+select t.login('fdd00000-0000-4000-8000-000000000008');
+select t.hint($$select t.info_doc('a1', repeat('f', 64))$$, 'TRANCHE_NOT_FOUND', 'T4 : étranger : demande introuvable [T-02]');
+-- Réponse : texte obligatoire ; la demande redevient « Soumise » ; ensuite plus aucune pièce.
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select t.hint($$select answer_info(t.tr('a1'), '  ')$$, 'REASON_REQUIRED', 'T4 : réponse sans texte refusée [S-03]');
+select t.check((select status from answer_info(t.tr('a1'), 'Voici la quittance signée.')) = 'SUBMITTED', 'T4 : réponse : la demande redevient « Soumise » [S-03]');
+select t.hint($$select t.info_doc('a1', repeat('9', 64))$$, 'DOCUMENT_LOCKED', 'T4 : hors « Informations demandées » : pièce refusée');
+select t.check(t.mine('fdd10000-0000-4000-8000-000000000001')->>'group' = 'IN_PROGRESS' and not (t.mine('fdd10000-0000-4000-8000-000000000001') ? 'question'),
+  'T4 : après la réponse : plus de question en cours, « En cours »');
+select t.admin();
+select t.check(not has_function_privilege('anon', 'add_info_document(uuid, text, text, text, integer, text)', 'execute'), 'T4 : droits : rien pour anon');
+
 -- ===================== Fin =====================
 select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                             where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),

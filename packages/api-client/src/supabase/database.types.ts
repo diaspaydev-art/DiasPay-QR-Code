@@ -2374,6 +2374,9 @@ isOneToOne: false
 "add_document":
 { Args: { "p_hash"?: string,"p_kind": string,"p_mime": string,"p_name": string,"p_path": string,"p_size": number,"p_tx": string }; Returns: Json
                            },
+"add_info_document":
+{ Args: { "p_hash": string,"p_mime": string,"p_name": string,"p_path": string,"p_size": number,"p_tranche": string }; Returns: Json
+                           },
 "answer_info":
 { Args: { "p_message": string,"p_tranche": string }; Returns: {
               "amount_minor": number,
