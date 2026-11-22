@@ -72,6 +72,16 @@ prestation sont refusés, sauf en développement (`expo start`) et dans l’expo
 - **Tests** : SQL `10_lotc.sql` ; suite de contrat et bout en bout comme au lot B. Le bout en bout pose le scénario
   « échec » du simulateur (`sim_payment_scenario`) : lancer les suites l’une après l’autre.
 
+## Suivi du demandeur et demande d’un prestataire (lot D)
+
+- **Accueil** (F3-01) : « À payer par vous » et « Vos demandes envoyées » ; **Transactions > Envoyées** : tableau de bord en
+  trois groupes (À traiter, En cours, Terminées), libellés du Dr et « En retard », en temps réel.
+- **Fiche de suivi** : payeur (nom affiché), établissement, pièces, question du payeur, étapes, historique ; réponse par un
+  texte et une pièce nouvelle (`add_info_document`) ; annulation avant tout paiement ; échéancier consolidé.
+- **Prestataire N2 ou N3** : accueil avec décomptes réels, « Nouvelle demande de paiement » adressée à un payeur par son numéro.
+- **Tests** : SQL `11_lotd.sql` ; suites qui lisent `.env.local` lancées l’une après l’autre, `scripts/db.sh seed-staff` avant
+  chacune.
+
 ## Parcours de démarrage (lot 1)
 | Situation | Parcours |
 |---|---|

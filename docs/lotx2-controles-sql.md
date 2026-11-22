@@ -496,3 +496,20 @@ Aucun contrôle supprimé sans remplaçant. Les nouveaux contrôles du lot C son
   le refus du parcours X2 porte un code de motif ; le devis en euros attend des frais `null`.
 - Tests propres au simulateur (`lot3b`, `mockApi`, `need`) : lecture du journal complet par `journal()` (réservé aux tests),
   `timeline()` étant désormais la chronologie en liste blanche.
+
+## Lot D : contrôles modifiés (0049 à 0051)
+
+Aucun contrôle supprimé sans remplaçant. Les nouveaux contrôles du lot D sont dans `11_lotd.sql` (45 vérifications).
+
+- `03_lotx.sql`, « pièces d’une réponse : politiques d’insertion (table et bucket) » devient « pièces d’une réponse :
+  add_info_document, règle d’envoi resserrée, plus d’insertion directe » → 0050 supprime `docs_insert_info`, remplace
+  `dossiers_insert_info` par `dossiers_insert_info_answer` et crée `add_info_document` (décision D-2).
+- `03_lotx.sql`, « un étranger ne joint pas de pièce », « l’initiateur joint une pièce à sa réponse », « plus de pièce de
+  réponse hors demande d’informations » : l’insertion directe dans `documents` est remplacée par `add_info_document` (seule
+  voie depuis 0050) ; mêmes attendus (refus de l’étranger, une pièce pour l’initiateur pendant la question, refus ensuite).
+- `10_lotc.sql`, « liste blanche du serveur = liste validée » : la liste écrite dans le test reçoit `DOCUMENT_ADDED` (0050) et
+  `REQUEST_CANCELLED` (0051), validés au lot D.
+- `apps/mobile/test/lotc.test.ts`, ouverture d’une opération : un initiateur qui n’en est pas le payeur est dirigé vers sa
+  fiche de suivi (`/sent/<opération>`) au lieu du détail (`/tx/<opération>`) ; un prestataire non initiateur garde le détail.
+- Contrat, test X3 (demande d’un prestataire) : enrichi (identité vérifiée vue par le payeur, place `PROVIDER` dans la lecture
+  du demandeur).

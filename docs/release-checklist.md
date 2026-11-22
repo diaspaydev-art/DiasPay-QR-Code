@@ -115,3 +115,10 @@
 65. **Journal d’audit** : `audit_log` lisible par le personnel seulement (politique `audit_read_staff`, 0041) ; les parties ne voient que la chronologie en liste blanche (`request_timeline`, `payer_request_view`).
 66. **Refus à motif** : `reject_request(uuid, text)` non exécutable par `authenticated` (0048) : `select has_function_privilege('authenticated', 'reject_request(uuid, text)', 'execute')` doit répondre faux.
 67. **Simulateur du partenaire** : `sim_payment_scenario` à `SUCCESS` et aucune tâche du simulateur hors `mock_mode`. Le bout en bout mobile pose `FAILURE` le temps d’un scénario : ne jamais lancer deux suites en même temps sur le même projet (une suite SQL concurrente échoue alors).
+
+## Suivi du demandeur et demande d’un prestataire (lot D)
+
+68. **Pièces de réponse** : aucune politique d’insertion directe dans `documents` (`docs_insert_info` absente) ; côté stockage, seule `dossiers_insert_info_answer` (initiateur, question en cours, sous-dossier `INFO_ANSWER`) autorise l’envoi d’un fichier de réponse (décision D-2) : `select policyname from pg_policies where tablename in ('documents','objects') and policyname like '%info%'`.
+69. **Annulation** : `transition_tx(…, 'CANCELLED')` refuse pendant un paiement (`PAYMENT_IN_PROGRESS`, 0051) ; aucune annulation d’une seule échéance d’un plan (décision D-3).
+70. **Onglet Transactions** : ramené aux trois filtres de la maquette (Toutes, À payer, Envoyées) avant le pilote ; le retour après l’envoi d’un dossier mène à « Envoyées » (décision D-6).
+71. **Accueil du prestataire** : décomptes réels seulement (en attente de décision, payées ce mois), aucune statistique ; « Nouvelle demande de paiement » réservée aux niveaux N2 et N3 côté serveur (`ENROLMENT_REQUIRED`).
