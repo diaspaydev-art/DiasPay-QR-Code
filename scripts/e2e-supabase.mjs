@@ -18,8 +18,10 @@
  * - Variables lues dans l’environnement (pnpm test:e2e:supabase les prend dans apps/mobile/.env.local) :
  *   SUPABASE_TEST_URL, SUPABASE_TEST_ANON_KEY (clé publique). Jamais affichées.
  * - Chrome installé, piloté par playwright-core (aucun navigateur téléchargé ; CHROME_PATH pour un autre exécutable).
- * - Lot B : E2E_STAFF_PASSWORD obligatoire, lu dans l’environnement seulement (comptes de test e-mail, `scripts/db.sh seed-staff` exécuté juste avant pour remettre
- *   lotb.e2e@diaspay.test sans numéro), connexion par e-mail puis étape du téléphone (+33 6 39 98 00 22, code fixe).
+ * - Lot B : E2E_STAFF_PASSWORD obligatoire, lu dans l’environnement seulement (comptes de test e-mail créés par
+ *   `scripts/db.sh seed-staff` ; lotb.e2e@diaspay.test est remis sans numéro au début de son étape par `scripts/db.sh
+ *   reset-account`), connexion par e-mail puis étape du téléphone (+33 6 39 98 00 22, code fixe).
+ * - Erreur de fréquence de Supabase (« only request this after N seconds ») : attente du délai puis nouvel essai.
  *   L’inscription avec code reçu par e-mail n’est pas couverte ici : le service d’e-mail de développement ne livre pas
  *   les codes (suite de contrat sur le simulateur).
  * - Ne couvre pas : biométrie, caméra (scan), réencodage des photos, stockage sécurisé, notifications : tests sur téléphone.
@@ -51,10 +53,24 @@ if (!STAFF_PASSWORD) { console.error('E2E_STAFF_PASSWORD absent de l’environne
 const { createClient } = createRequire(path.join(ROOT, 'packages/api-client/package.json'))('@supabase/supabase-js');
 
 /** Session du compte de test, côté test (lecture du serveur et nettoyage). */
+/**
+ * Erreur de fréquence de Supabase (« For security purposes, you can only request this after N seconds ») : attendre le délai
+ * indiqué puis réessayer, deux fois au plus. Les suites ne dépendent ni de leur vitesse ni de leur ordre.
+ */
+const RATE_LIMIT = /only request this after (\d+) seconds?/i;
+async function withRateLimitRetry(label, fn) {
+  for (let i = 0; ; i++) {
+    const { error, ...rest } = await fn();
+    const m = error && RATE_LIMIT.exec(error.message ?? '');
+    if (!error) return rest;
+    if (!m || i >= 2) throw new Error(`${label} : ${error.message}`);
+    await new Promise((r) => setTimeout(r, (Number(m[1]) + 1) * 1000));
+  }
+}
+
 async function testSession(phone = PHONE) {
   const sb = createClient(URL, KEY, { auth: { persistSession: false } });
-  const { error: e1 } = await sb.auth.signInWithOtp({ phone });
-  if (e1) throw new Error(`connexion du compte de test : ${e1.message}`);
+  await withRateLimitRetry('connexion du compte de test', () => sb.auth.signInWithOtp({ phone }));
   const { data, error: e2 } = await sb.auth.verifyOtp({ phone, token: '123456', type: 'sms' });
   if (e2 || !data.session) throw new Error(`code du compte de test : ${e2?.message}`);
   return { sb, uid: data.session.user.id };
@@ -109,6 +125,11 @@ async function requesterLastMessage(trancheId) {
   return data?.[0];
 }
 
+/** Remet un compte de test du lot B à son état initial (scripts/db.sh reset-account). */
+function resetTestAccount(email) {
+  const r = spawnSync(path.join(ROOT, 'scripts/db.sh'), ['reset-account', email], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (r.status !== 0) throw new Error(`remise à zéro de ${email} impossible`);
+}
 /** Lot C (T6) : scénario du partenaire simulé côté serveur (app_config.sim_payment_scenario, mock_mode), par scripts/db.sh. */
 function simulatorScenario(scenario) {
   const r = spawnSync(path.join(ROOT, 'scripts/db.sh'), ['psql', '-q', '-c', `update app_config set value = '${scenario === 'FAILURE' ? 'FAILURE' : 'SUCCESS'}' where key = 'sim_payment_scenario'`],
@@ -202,6 +223,15 @@ async function see(text, timeout = 20_000, exact = true) {
     await sleep(500);
   }
 }
+/** « Recevoir le code » ; si l’application répond « Patientez… » (fréquence de Supabase), attendre puis réessayer (deux fois). */
+async function requestCodeInUi() {
+  for (let i = 0; ; i++) {
+    await tap('Recevoir le code');
+    await sleep(1500);
+    if (!(await topmost(page.getByText('Patientez avant de demander un nouveau code.', { exact: true }))) || i >= 2) return;
+    await sleep(6000);
+  }
+}
 async function fill(label, value) {
   const el = visible(page.locator(`input[aria-label="${label}"], textarea[aria-label="${label}"]`));
   await el.waitFor({ timeout: 20_000 });
@@ -227,7 +257,7 @@ try {
   if (await topmost(page.getByText('Continuer avec Apple'))) throw new Error('bouton Apple affiché sur le web');
   await tap('Continuer avec mon numéro');
   await fill('Téléphone', '6 39 98 00 11');
-  await tap('Recevoir le code');
+  await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
   await tap('Valider');
@@ -413,9 +443,10 @@ try {
   await sleep(1500);
   step('hors connexion : bandeau, dernières données affichées');
 
-  // Lot B (T3, T5) : compte créé par e-mail, sans numéro (seed-staff : lotb.e2e@diaspay.test, remis sans numéro) :
+  // Lot B (T3, T5) : compte créé par e-mail, sans numéro (lotb.e2e@diaspay.test, remis sans numéro au début de l’étape) :
   // connexion par adresse et mot de passe, puis l’étape du téléphone s’impose avant le profil [C-05].
   if (STAFF_PASSWORD) {
+    resetTestAccount('lotb.e2e@diaspay.test');   // remis sans numéro au début de l’étape (indépendant de seed-staff)
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.goto(main.base, { waitUntil: 'networkidle' });
     await sleep(1500);
@@ -433,7 +464,7 @@ try {
     await see('Étape 1 sur 3', 5_000);
     step('connexion par e-mail et mot de passe ; message identique pour un mauvais mot de passe ; étape du téléphone imposée');
     await fill('Téléphone', '6 39 98 00 22');
-    await tap('Recevoir le code');
+    await requestCodeInUi();
     await see('Code de vérification', 15_000);
     await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
     await page.keyboard.type('123456'); await sleep(200);

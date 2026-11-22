@@ -6,6 +6,7 @@
 #   scripts/db.sh seed-staff      # comptes du personnel de test (e-mail, mot de passe E2E_STAFF_PASSWORD) : développement seulement
 #   scripts/db.sh seed-evidence [tx] # dossier terrain avec une preuve de jalon en attente (écran Preuves) : développement seulement
 #   scripts/db.sh seed-enrolment "Nom" [adresse] # lot B : demande N2 en revue interne (bureau de contrôle) : développement seulement
+#   scripts/db.sh reset-account <adresse> # remet un compte de test du lot B à son état initial (suites de test) : développement seulement
 #   scripts/db.sh push            # applique les nouvelles migrations (supabase db push)
 #   scripts/db.sh seed            # comptes et prestataires de démonstration (refusé si mock_mode <> 'true')
 #   scripts/db.sh psql [args…]    # console psql sur le projet lié
@@ -101,6 +102,9 @@ PY
   seed-enrolment)
     : "${2:?raison sociale attendue}"
     run_sql supabase/seed-enrolment.sql -v legal_name="$2" -v owner="${3:-lotb.bureau@diaspay.test}" ;;
+  reset-account)
+    : "${2:?adresse du compte de test attendue (lotb.contrat, lotb.e2e ou lotb.n1)}"
+    run_sql supabase/reset-test-account.sql -v email="$2" ;;
   push) supabase db push --db-url "$DB_URL" ;;
   seed) run_sql supabase/seed.sql ;;
   types)

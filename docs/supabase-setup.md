@@ -231,7 +231,7 @@ dépose une demande N2 pour essayer le bureau de contrôle.
 
 | Commande | Ce qu’elle vérifie | Variables |
 |---|---|---|
-| `scripts/db.sh seed-staff` (avant les suites ci-dessous) | comptes du personnel et du lot B remis à zéro, relus (adresse confirmée, mot de passe posé), puis connexion d’essai par Supabase Auth ; échec explicite sinon | `SUPABASE_DB_PASSWORD`, `E2E_STAFF_PASSWORD` |
+| `scripts/db.sh seed-staff` (une fois : crée les comptes ; les suites remettent elles-mêmes à zéro, par `scripts/db.sh reset-account <adresse>`, le compte qu’un test suppose N0 ou sans numéro) | comptes du personnel et du lot B remis à zéro, relus (adresse confirmée, mot de passe posé), puis connexion d’essai par Supabase Auth ; échec explicite sinon | `SUPABASE_DB_PASSWORD`, `E2E_STAFF_PASSWORD` |
 | `( set -a; . ./.env.local; set +a; pnpm test:supabase )` | suite de contrat contre le projet hébergé (67 tests) | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `E2E_STAFF_PASSWORD` |
 | `( set -a; . ./.env.local; set +a; pnpm test:e2e:supabase )` | bout en bout mobile (export web) ; lot C : espace de vérification, décisions, devis, paiement, échec et nouvel essai | les mêmes, et `SUPABASE_DB_PASSWORD` : le scénario « échec » du simulateur est posé par `scripts/db.sh` (lancer les suites l’une après l’autre) |
 | `pnpm --filter @diaspay/web build && ( set -a; . ./.env.local; set +a; pnpm --filter @diaspay/web e2e )` | bureau de contrôle (Playwright) | `E2E_STAFF_PASSWORD` (environnement) ; URL et clé publique dans `apps/web/.env.local` |
@@ -242,6 +242,12 @@ l’environnement. `scripts/test-env.sh` (contrat, bout en bout mobile) et `apps
 valeur posée dans `apps/mobile/.env.local` ou `apps/web/.env.local` (avertissement, valeur jamais affichée) et s’arrêtent
 tout de suite si la variable manque. `seed-staff` écrit les comptes en SQL (pas par l’API d’administration) : il impose
 lui-même 12 caractères au moins (et jamais moins que `password_min_length`).
+
+**Suites indépendantes de l’ordre et de la vitesse** : chaque test qui suppose un compte N0 ou sans numéro le remet en place
+au début (`scripts/db.sh reset-account lotb.contrat@diaspay.test`, `lotb.e2e`, `lotb.n1` ; développement seulement) ; sur
+l’erreur de fréquence de Supabase (« only request this after N seconds »), les suites attendent le délai puis réessaient,
+deux fois au plus (`packages/api-client/test/contract/testEnv.ts`, `scripts/e2e-supabase.mjs`). Le code de l’application
+n’en dépend pas.
 
 Les tests SQL (`scripts/db.sh test`) et les tests sans réseau (`pnpm -r test`, `lotb.config.test.ts`) ne demandent
 aucune intervention.
