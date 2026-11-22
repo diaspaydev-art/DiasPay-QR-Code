@@ -100,12 +100,13 @@ async function resetAccount(phone = PHONE) {
 
 /** Lot C (T4) : compte demandeur des tests automatisés (+33 6 39 98 00 12), qui adresse une demande au compte de test. */
 const REQUESTER_PHONE = '+33639980012';
-async function requestFromOther(purpose) {
+/** providerName distinct par demande : l’alerte (« {type} · {provider} vous adresse… ») désigne alors sans ambiguïté la bonne demande. */
+async function requestFromOther(purpose, providerName) {
   const { sb } = await testSession(REQUESTER_PHONE);
   const id = crypto.randomUUID();
   const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
   const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: PHONE, amountMinor: '95000', currency: 'XAF', purpose,
-    beneficiaryReference: 'RM-34', desiredDate: due, planType: 'SINGLE', provider: { name: 'Cabinet E2E (test)', invitedPhone: '+237699000002' },
+    beneficiaryReference: 'RM-34', desiredDate: due, planType: 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
     tranches: [{ label: 'Soins', amountMinor: '95000', dueDate: due }] };
   for (const [fn, args] of [['save_draft', { p_draft: draft }],
     ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000 }],
@@ -369,8 +370,8 @@ try {
   step('alertes du serveur, tout marquer comme lu');
 
   // Lot C (T4) : demande reçue d’un autre compte : question, puis refus avec un motif stable [P-09].
-  const other = await requestFromOther(`Consultation E2E ${Date.now()}`);
-  await tap('Nouvelle demande de paiement', false);
+  const other = await requestFromOther(`Consultation E2E ${Date.now()}`, 'Cabinet Refus E2E (test)');
+  await tap('Cabinet Refus E2E (test) vous adresse une demande de paiement', false);
   await see('Demande de paiement', 20_000);
   await see('Demandeur', 20_000, false);
   await tap('Informations');
@@ -391,11 +392,13 @@ try {
 
   // Lot C (T6) : scénario « échec » du partenaire, double appui sans double paiement, puis nouvel essai réussi [P-06, P-08].
   for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
-  const failing = await requestFromOther(`Échec E2E ${Date.now()}`);
+  const failing = await requestFromOther(`Échec E2E ${Date.now()}`, 'Cabinet Échec E2E (test)');
   simulatorScenario('FAILURE');
   try {
     await tap('Alertes');
-    await tap('Nouvelle demande de paiement', false);
+    // L’alerte de CETTE demande (la précédente, refusée, a la même « Nouvelle demande de paiement » pour titre).
+    await tap('Cabinet Échec E2E (test) vous adresse une demande de paiement', false);
+    await see('Demande de paiement', 20_000);
     await tap('Accepter et payer');
     await see('Total débité', 20_000);
     await click(page.getByRole('button', { name: /^Payer / }));
