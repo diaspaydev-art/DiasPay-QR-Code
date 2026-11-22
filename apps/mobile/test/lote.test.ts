@@ -32,3 +32,27 @@ describe('lot E : étape de la vente', () => {
     expect(needsRenewal({ reference: 'r', expiresAt: '2026-11-22T10:01:30.000Z' }, now)).toBe(false);
   });
 });
+
+import { readScanned, readerError, shouldHandle } from '../src/features/store/reader';
+
+// Lot E (T4) : lecteur du client (F9-02b).
+describe('lot E : lecteur du client', () => {
+  const ref = '0123456789abcdef0123456789abcdef';
+  it('seul un QR DPP1 part au serveur ; tout le reste : message neutre', () => {
+    expect(readScanned(`DPP1:${ref}`)).toEqual({ kind: 'claim', reference: ref });
+    for (const other of [ref, `https://diaspay.app/p/${ref}`, 'DPQ1:0123456789abcdef01:K1:sig', 'WIFI:S:x;;', '']) {
+      expect(readScanned(other)).toEqual({ kind: 'notDiasPay' });
+    }
+  });
+  it('refus explicites ; code inconnu : OTHER', () => {
+    for (const c of ['TOKEN_EXPIRED', 'TOKEN_REVOKED', 'TOKEN_USED', 'UNKNOWN_REFERENCE', 'NOT_PAYABLE', 'TOO_MANY_ATTEMPTS']) expect(readerError(c)).toBe(c);
+    expect(readerError('NETWORK')).toBe('OTHER');
+    expect(readerError(undefined)).toBe('OTHER');
+  });
+  it('anti-rebond : même QR relu après 2 s seulement', () => {
+    expect(shouldHandle(null, 'a', 0)).toBe(true);
+    expect(shouldHandle({ text: 'a', at: 0 }, 'a', 1500)).toBe(false);
+    expect(shouldHandle({ text: 'a', at: 0 }, 'a', 2000)).toBe(true);
+    expect(shouldHandle({ text: 'a', at: 0 }, 'b', 10)).toBe(true);
+  });
+});

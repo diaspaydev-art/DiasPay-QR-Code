@@ -19,8 +19,8 @@ import { Text } from '@/ui/text';
 /**
  * F3-01 (lot D, T3) — Accueil : « À payer par vous » (la prochaine demande dont l’utilisateur est le payeur, ouverte dans
  * l’espace de vérification) et « Vos demandes envoyées » (dont il est l’initiateur, avec les libellés du Dr), puis
- * « Nouvelle demande ». La place vient de chaque opération, jamais du profil (S-07). Le bouton « Scanner » de la maquette
- * relève du lot E : il n’est pas affiché.
+ * « Nouvelle demande ». La place vient de chaque opération, jamais du profil (S-07). Lot E (T4) : « Scanner » ouvre le
+ * lecteur d’un QR de présentation en magasin (F9-02b).
  */
 export default function Home() {
   const { session } = useSession();
@@ -62,9 +62,17 @@ function ConsumerHome() {
   return (
     <Screen refreshing={q.isRefetching || rq.isRefetching} onRefresh={() => { void q.refetch(); void rq.refetch(); }}
       footer={canCreate && loaded && (next || sent.length > 0) ? <NewRequestButton onPress={newNeed} /> : undefined}>
-      <View>
-        <Text style={st.hello} accessibilityRole="header">{t('helloComma', { name })}</Text>
-        {sub ? <Text style={st.sub}>{sub}</Text> : null}
+      <View style={st.head}>
+        <View style={{ flex: 1 }}>
+          <Text style={st.hello} accessibilityRole="header">{t('helloComma', { name })}</Text>
+          {sub ? <Text style={st.sub}>{sub}</Text> : null}
+        </View>
+        {/* Lot E (T4) : lecteur d’un QR de présentation en magasin (F9-02b). */}
+        <Pressable accessibilityRole="button" accessibilityLabel={t('scanQrTitle')} onPress={() => router.push('/store/scan')}
+          style={({ pressed }) => [st.scanBtn, pressed ? { opacity: 0.85 } : null]}>
+          <Icon name="qr" size={20} color={palette.green} />
+          <Text style={st.scanText}>{t('scanQr')}</Text>
+        </Pressable>
       </View>
 
       {banner ? (
@@ -128,6 +136,9 @@ const st = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.greenTint, borderRadius: 12, padding: spacing.md, minHeight: 44 },
   bannerText: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.greenDark, fontWeight: '600' },
   hello: { fontSize: 30, fontWeight: '800', color: palette.ink, letterSpacing: -0.3 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  scanBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 44, paddingHorizontal: spacing.lg, borderRadius: 22, borderWidth: 1.5, borderColor: palette.green },
+  scanText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.green },
   sub: { fontSize: fontSize.body, color: palette.muted },
   toPay: { borderWidth: 1.5, borderColor: palette.green, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, backgroundColor: '#FFFFFF' },
   toPayHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },

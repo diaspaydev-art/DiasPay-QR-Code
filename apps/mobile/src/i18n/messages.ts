@@ -751,6 +751,21 @@ export const fr = {
   salePaid: 'Vente payée', salePaidAt: 'Payée à {time}, reçu envoyé au client',
   saleRejected: 'Refusée par le client', saleRejectedText: 'Aucun paiement n’a eu lieu.', redoSale: 'Refaire la vente',
   saleCancelled: 'Vente annulée', saleClosedText: 'Ce QR ne vaut plus rien.',
+  // Lot E (T4) : lecteur du client (F9-02b) et décision (F9-03).
+  scanQr: 'Scanner', scanQrTitle: 'Scanner un QR', storeAim: 'Visez le QR affiché sur l’écran du commerçant',
+  storeScanNote: 'Seuls les QR DiasPay sont reconnus. Scanner ne déclenche jamais de paiement : vous verrez d’abord le commerçant et le montant.',
+  storeNotDiasPay: 'Ce QR n’est pas un QR DiasPay de paiement en magasin.', storeChecking: 'Vérification auprès de DiasPay…',
+  storeErr_TOKEN_EXPIRED: 'Ce QR a expiré. Scannez le nouveau QR affiché par le commerçant.',
+  storeErr_TOKEN_REVOKED: 'Ce QR a été remplacé. Scannez le QR affiché maintenant par le commerçant.',
+  storeErr_TOKEN_USED: 'Ce QR a déjà été utilisé.', storeErr_UNKNOWN_REFERENCE: 'Ce QR n’est pas reconnu pour votre compte.',
+  storeErr_NOT_PAYABLE: 'Cette vente n’est plus payable.', storeErr_TOO_MANY_ATTEMPTS: 'Trop de tentatives. Réessayez dans une heure.',
+  storeErr_OTHER: 'Lecture impossible. Vérifiez votre connexion et réessayez.', scanAgain: 'Scanner de nouveau',
+  storeCameraDenied: 'Autorisez la caméra pour scanner le QR du commerçant.',
+  storeCameraUnavailable: 'Le lecteur utilise la caméra du téléphone : ouvrez DiasPay sur votre téléphone.',
+  storePayTitle: 'Paiement en magasin', storeMerchant: 'Commerçant', storePaidTo: 'Payé à',
+  storeServerNote: 'Vérifiez le nom et le montant : ils viennent du serveur DiasPay, pas du QR.',
+  storeRefuse: 'Refuser', storeRefused: 'Vente refusée. Le commerçant en est informé.',
+  storeNotOpen: 'Cette vente n’attend plus votre décision.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1499,6 +1514,21 @@ export const en: Record<Key, string> = {
   salePaid: 'Sale paid', salePaidAt: 'Paid at {time}, receipt sent to the customer',
   saleRejected: 'Declined by the customer', saleRejectedText: 'No payment was made.', redoSale: 'Redo the sale',
   saleCancelled: 'Sale cancelled', saleClosedText: 'This QR is no longer valid.',
+  // Lot E (T4): customer reader (F9-02b) and decision (F9-03).
+  scanQr: 'Scan', scanQrTitle: 'Scan a QR', storeAim: 'Aim at the QR shown on the merchant’s screen',
+  storeScanNote: 'Only DiasPay QRs are recognised. Scanning never triggers a payment: you will first see the merchant and the amount.',
+  storeNotDiasPay: 'This is not a DiasPay in-store payment QR.', storeChecking: 'Checking with DiasPay…',
+  storeErr_TOKEN_EXPIRED: 'This QR has expired. Scan the new QR shown by the merchant.',
+  storeErr_TOKEN_REVOKED: 'This QR has been replaced. Scan the QR the merchant is showing now.',
+  storeErr_TOKEN_USED: 'This QR has already been used.', storeErr_UNKNOWN_REFERENCE: 'This QR is not recognised for your account.',
+  storeErr_NOT_PAYABLE: 'This sale can no longer be paid.', storeErr_TOO_MANY_ATTEMPTS: 'Too many attempts. Try again in an hour.',
+  storeErr_OTHER: 'Could not read it. Check your connection and try again.', scanAgain: 'Scan again',
+  storeCameraDenied: 'Allow the camera to scan the merchant’s QR.',
+  storeCameraUnavailable: 'The reader uses the phone camera: open DiasPay on your phone.',
+  storePayTitle: 'In-store payment', storeMerchant: 'Merchant', storePaidTo: 'Paid to',
+  storeServerNote: 'Check the name and the amount: they come from the DiasPay server, not from the QR.',
+  storeRefuse: 'Decline', storeRefused: 'Sale declined. The merchant has been informed.',
+  storeNotOpen: 'This sale is no longer awaiting your decision.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

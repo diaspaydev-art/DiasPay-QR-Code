@@ -821,5 +821,17 @@ export function contractSuite(h: Harness): void {
       expect(view.requester).toMatchObject({ role: 'PROVIDER' });
       expect(await code((await h.as('PAYER')).issuePresentationQr(sale.trancheId))).toBe('INITIATOR_ONLY');
     }, h.timeout);
+
+    it('lot E (T4) : le client refuse la vente (motif OTHER, sans précision) ; le commerçant la voit refusée, QR sans valeur [M-05]', async () => {
+      const sale = await (await h.as('REQUESTER')).createSale({ amountMinor: 3_000, detail: 'Savon (test de contrat)' });
+      await (await h.as('PAYER')).claimPresentation(sale.qr.reference);
+      const done = await (await h.as('PAYER')).rejectRequest(sale.trancheId, 'OTHER');
+      expect(done.tranches.find((r) => r.id === sale.trancheId)?.status).toBe('REJECTED');
+      const mine = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === sale.txId)!;
+      expect(mine.tranches[0]!.status).toBe('REJECTED');
+      expect(mine.refusal).toMatchObject({ trancheId: sale.trancheId, reasonCode: 'OTHER' });
+      expect(mine.refusal?.note).toBeUndefined();
+      expect(await code((await h.as('REQUESTER')).issuePresentationQr(sale.trancheId))).toBe('NOT_PAYABLE');
+    }, h.timeout);
   });
 }
