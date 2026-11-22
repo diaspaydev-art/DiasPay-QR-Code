@@ -317,6 +317,9 @@ export function contractSuite(h: Harness): void {
       const payer = await h.as('PAYER');
       expect((await payer.listNotifications()).some((n) => n.event.type === 'PAYMENT_REQUEST_RECEIVED' && n.event.txId === sent.id)).toBe(true);
       expect((await payer.listTransactions()).some((x) => x.id === sent.id)).toBe(true);
+      // Lot D (T7) : le payeur la voit avec l’identité vérifiée du prestataire ; le prestataire la suit dans sa lecture [S-06].
+      expect((await payer.getRequestView(sent.tranches[0]!.id)).requester).toMatchObject({ role: 'PROVIDER', level: 'N2' });
+      expect((await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === sent.id)?.myRole).toBe('PROVIDER');
     }, t * 2);
 
     it('X4 : empreinte enregistrée, réutilisation signalée par un nombre, consultation journalisée', async () => {
@@ -725,6 +728,62 @@ export function contractSuite(h: Harness): void {
       const other = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
       const p2 = await h.as('PAYER');
       expect((await p2.acceptAndPay(other.tranches[0]!.id, (await p2.getQuote(other.tranches[0]!.id, undefined, 'CARD')).id, newUuid())).tranches[0]!.status).toBe('PAID');
+    }, h.timeout);
+
+    it('lot D (T2) : lecture du demandeur : ses seules demandes, payeur par son nom (jamais son numéro), question en cours, groupe [S-01, S-02, S-07, T-02]', async () => {
+      const requester = await h.as('REQUESTER');
+      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      const mine = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === tx0.id);
+      expect(mine).toMatchObject({ status: 'ACTIVE', group: 'IN_PROGRESS', myRole: 'REQUESTER', currency: 'XAF', totalAmountMinor: 180_000, overdue: false });
+      expect(mine!.tranches.map((r) => r.id)).toEqual([tr.id]);
+      expect(mine!.documents.map((d) => d.kind)).toContain('QUOTE');
+      expect(mine!.payer).toBeDefined();
+      expect(JSON.stringify(mine)).not.toContain(h.phones.PAYER.replace('+', ''));
+      expect(mine!.timeline.map((e) => e.event)).toContain('REQUEST_SUBMITTED');
+      // Le payeur n’en est pas l’initiateur : la demande n’est pas dans sa lecture (place tirée de l’opération).
+      const payer = await h.as('PAYER');
+      expect((await payer.listMyRequests()).some((r) => r.txId === tx0.id)).toBe(false);
+      await payer.requestInfo(tr.id, 'Pouvez-vous joindre le devis signé ?');
+      const asked = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === tx0.id)!;
+      expect(asked.group).toBe('TO_DO');
+      expect(asked.question).toMatchObject({ trancheId: tr.id, seq: 1, body: 'Pouvez-vous joindre le devis signé ?' });
+      if (h.partyIsolation) expect((await (await h.as('OTHER')).listMyRequests()).some((r) => r.txId === tx0.id)).toBe(false);
+    }, h.timeout);
+
+    it('lot D (T4) : réponse avec une pièce nouvelle, seulement pendant « Informations demandées » ; la demande redevient « Soumise » [S-03]', async () => {
+      const requester = await h.as('REQUESTER');
+      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      expect(await code(requester.addInfoDocument(tr.id, h.file('QUOTE')))).toBe('DOCUMENT_LOCKED');   // aucune question : pièces immuables
+      const payer = await h.as('PAYER');
+      await payer.requestInfo(tr.id, 'Pouvez-vous joindre la quittance ?');
+      expect(await code((await h.as('PAYER')).addInfoDocument(tr.id, h.file('QUOTE')))).toBe('INITIATOR_ONLY');
+      if (h.partyIsolation) expect(await code((await h.as('OTHER')).addInfoDocument(tr.id, h.file('QUOTE')))).toBe('TRANCHE_NOT_FOUND');
+      const doc = await (await h.as('REQUESTER')).addInfoDocument(tr.id, { ...h.file('QUOTE'), name: 'quittance.pdf' });
+      expect(doc).toMatchObject({ trancheId: tr.id, name: 'quittance.pdf' });
+      expect(doc.reuseCount).toBeGreaterThanOrEqual(0);
+      const back = await (await h.as('REQUESTER')).answerInfo(tr.id, 'Voici la quittance signée.');
+      expect(back.tranches[0]!.status).toBe('SUBMITTED');
+      expect(await code((await h.as('REQUESTER')).addInfoDocument(tr.id, h.file('QUOTE')))).toBe('DOCUMENT_LOCKED');
+      const mine = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === tx0.id)!;
+      expect(mine.documents.map((d) => d.kind)).toEqual(expect.arrayContaining(['QUOTE', 'INFO_ANSWER']));
+      expect(mine.question).toBeUndefined();
+      const view = await (await h.as('PAYER')).getRequestView(tr.id);
+      expect(view.documents.find((d) => d.id === doc.id)).toMatchObject({ kind: 'INFO_ANSWER', uploadedBy: 'REQUESTER' });
+      expect(view.timeline.map((e) => e.event)).toEqual(expect.arrayContaining(['DOCUMENT_ADDED', 'INFO_ANSWERED']));
+    }, h.timeout);
+
+    it('lot D (T5) : annulation avant tout paiement par l’initiateur seulement ; « Terminées », chronologie [S-04, S-07]', async () => {
+      const tx0 = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
+      if (h.partyIsolation) expect(await code((await h.as('PAYER')).cancelOperation(tx0.id))).not.toBe('OK');
+      const done = await (await h.as('REQUESTER')).cancelOperation(tx0.id);
+      expect(done.status).toBe('CANCELLED');
+      expect(done.tranches[0]!.status).toBe('CANCELLED');
+      const mine = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === tx0.id)!;
+      expect(mine.group).toBe('DONE');
+      expect(mine.timeline.map((e) => e.event)).toContain('REQUEST_CANCELLED');
+      expect(await code((await h.as('PAYER')).getQuote(tx0.tranches[0]!.id, undefined, 'CARD'))).toBe('TX_NOT_ACTIVE');
     }, h.timeout);
   });
 }

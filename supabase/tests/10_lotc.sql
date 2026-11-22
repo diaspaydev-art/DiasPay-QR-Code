@@ -84,11 +84,11 @@ begin
   insert into t.ids select p_key, id from tranches where tx_id = p_tx;
 end $$;
 grant execute on function t.submit_health(uuid, text, bigint) to authenticated;
--- Liste blanche attendue (décision 8 du lot C), écrite ici pour contrôler celle du serveur.
+-- Liste blanche attendue (décision 8 du lot C ; TOKEN_ISSUED, revue de T8 ; DOCUMENT_ADDED, lot D 0050 ; REQUEST_CANCELLED, 0051), écrite ici pour contrôler celle du serveur.
 create function t.whitelist() returns text[] language sql immutable as $$
-  select array['REQUEST_SUBMITTED','TOKEN_ISSUED','REQUEST_VIEWED','DOCUMENT_VIEWED','INFO_REQUESTED','INFO_ANSWERED','PLAN_ACCEPTED',
+  select array['REQUEST_SUBMITTED','TOKEN_ISSUED','REQUEST_VIEWED','DOCUMENT_VIEWED','DOCUMENT_ADDED','INFO_REQUESTED','INFO_ANSWERED','PLAN_ACCEPTED',
                'REQUEST_ACCEPTED','PAYMENT_STARTED','PAYMENT_SUCCEEDED','PAYMENT_FAILED','REQUEST_PAID','REQUEST_REJECTED',
-               'REQUEST_EXPIRED','TOKEN_REVOKED','TOKEN_REISSUED','DISPUTE_OPENED','DISPUTE_RESOLVED','OPERATION_SUSPENDED',
+               'REQUEST_CANCELLED','REQUEST_EXPIRED','TOKEN_REVOKED','TOKEN_REISSUED','DISPUTE_OPENED','DISPUTE_RESOLVED','OPERATION_SUSPENDED',
                'OPERATION_RESUMED','TX_VALIDATED','TX_CLOSED']
 $$;
 grant execute on function t.whitelist() to authenticated;

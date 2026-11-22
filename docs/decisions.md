@@ -560,3 +560,39 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 
 - **Date** : 21 novembre 2026 (lot C, T3)
 - **Choisi** : les boutons « danger » et « destructif » prennent la teinte d’erreur `#9B1C1C` ; le rouge du drapeau `#CE1126` reste réservé au logo (identité visuelle). Le changement touche aussi les écrans existants qui utilisaient ces boutons.
+
+## D-1 — Une lecture unique pour le demandeur, groupes du tableau de bord
+
+- **Date** : 22 novembre 2026 (lot D, T2 et T3 ; critères S-01, S-02, S-07, T-02)
+- **Choisi** : `requester_requests()` (0049) renvoie, pour chaque opération dont l’utilisateur est l’**initiateur**, le payeur par son nom affiché (« invité » tant que son numéro n’a pas de compte, jamais le numéro), l’établissement, les pièces, la question en cours, le dernier refus, le motif d’un rejet du bureau, les échéances, la chronologie (liste blanche du lot C), « En retard » et le groupe. Groupes (décision 3) : **À traiter** = question en cours ou échéance en retard ; **Terminées** = opération close ou annulée, y compris rejetée par la revue du bureau (motif visible) ; **En cours** = le reste. Règle pure miroir : `dashboardGroup` (`@diaspay/domain`). Le tableau de bord P4 est la vue « Envoyées » de l’onglet Transactions.
+
+## D-2 — Pièce jointe à une réponse : une seule voie, et une règle de stockage resserrée
+
+- **Date** : 22 novembre 2026 (lot D, T4, décision 1 ; critère S-03)
+- **Choisi** : `add_info_document` (0050) est la seule voie pour ajouter une pièce à une demande soumise : initiateur seul, pendant « Informations demandées » seulement (`DOCUMENT_LOCKED` sinon), empreinte SHA-256 obligatoire, JPEG, PNG ou PDF de 10 Mo au plus, 3 pièces au plus par question, chemin `<opération>/INFO_ANSWER/…`. La pièce est **nouvelle** (type `INFO_ANSWER`, rattachée à la demande) : les pièces existantes ne changent pas. Ajout journalisé (`DOCUMENT_ADDED`, dans la liste blanche de la chronologie) ; réutilisation ailleurs signalée par un nombre, sans blocage (D-05).
+- **Règles d’insertion directe** : `docs_insert_info` (table `documents`) est **supprimée**. Côté stockage, `dossiers_insert_info` est supprimée mais **remplacée** par `dossiers_insert_info_answer`, plus stricte (initiateur de l’opération, question en cours, sous-dossier `INFO_ANSWER`). La suppression pure, demandée en T1, rendait l’envoi impossible : Supabase ne signe une adresse d’envoi que si une règle d’insertion du stockage l’autorise. Le fichier déposé n’a aucune existence pour DiasPay tant que `add_info_document` ne l’a pas enregistré (empreinte, journal, contrôles). Validé à la revue de T8. Correctif 0052 : le service de stockage crée l’objet par `INSERT … RETURNING`, ce qui exige aussi une règle de lecture ; `dossiers_read_info_answer` reprend exactement les conditions de la règle d’insertion (initiateur, question en cours, `INFO_ANSWER`). Après la réponse, ce fichier ne se lit plus que par `get_document_access` (consultation journalisée). Côté client, l’état de la demande est contrôlé avant l’envoi ; un refus du stockage n’est traduit en `DOCUMENT_LOCKED` que si l’état relu le confirme.
+
+## D-3 — Annulation : la demande entière, ou les échéances restantes ; jamais pendant un paiement
+
+- **Date** : 22 novembre 2026 (lot D, T5, décision 2 ; critère S-04)
+- **Choisi** : option (b). Avant tout paiement, « Annuler la demande » (fiche de suivi) ; après un premier paiement, « Annuler les échéances restantes », depuis l’échéancier seulement : les échéances non payées sont annulées, les payées restent, l’opération est close ; jamais une seule échéance d’un plan (RG-01 et principe accepté par le payeur, P-10, intacts). `transition_tx` refuse désormais l’annulation pendant un paiement (`PAYMENT_IN_PROGRESS`), au lieu d’un retour sans effet (0051). Références révoquées par le déclencheur de 0028. `REQUEST_CANCELLED` rejoint la liste blanche (« Demande annulée par … »).
+
+## D-4 — Échéancier consolidé calculé, sans migration
+
+- **Date** : 22 novembre 2026 (lot D, T6 ; critère S-05)
+- **Choisi** : `planSummary` (`@diaspay/domain`) : payé = échéances payées nettes des remboursements, remboursé à part, restant = échéances encore dues (soumises, programmées, en paiement) ; les annulées, refusées ou échues ne sont plus dues.
+
+## D-5 — Demande d’un prestataire : l’écran suit le niveau, le serveur décide
+
+- **Date** : 22 novembre 2026 (lot D, T7 ; critère S-06)
+- **Choisi** : aucune migration (X3 suffisait). Un profil « Prestataire » a son accueil (F7-01, décomptes réels : en attente de décision, payées ce mois) ; « Nouvelle demande de paiement » ouvre F7-02 en N2 ou N3, sinon les niveaux ; le serveur refuse sous N2 (`ENROLMENT_REQUIRED`). Le profil ne choisit que l’écran d’accueil : chaque action dépend de la place dans l’opération (S-07). Pas de date d’échéance (demande payable tout de suite), franc CFA comme la maquette ; choix du type de besoin ajouté quand plusieurs sont ouverts.
+
+## D-6 — Six filtres dans l’onglet Transactions, provisoirement
+
+- **Date** : 22 novembre 2026 (lot D, T3 ; écart avec la maquette « Transactions », accepté à la revue de T8)
+- **Choisi** : l’onglet garde ses six filtres (Toutes, À payer, Envoyées, En cours, À valider, Clôturées) au lieu des trois de la maquette : « En cours » et « À valider » servent au retour après l’envoi d’un dossier (`need-done`). **À ramener aux trois filtres de la maquette lors de la finition avant le pilote** (liste de contrôle, point 70), en déplaçant ce retour vers « Envoyées ».
+
+## D-7 — Accueil F3-01
+
+- **Date** : 22 novembre 2026 (lot D, T3)
+- **Choisi** : « À payer par vous » (prochaine demande dont l’utilisateur est le payeur, avec « Demandée par … »), « Vos demandes envoyées » (trois au plus), « + Nouvelle demande » ; l’encadré « Fonds bloqués » et les compteurs du lot 1 sont retirés (absents de F3-01) ; le bouton « Scanner » relève du lot E et n’est pas affiché. Le texte « Nouveau besoin » devient « Nouvelle demande ».

@@ -5,7 +5,7 @@ export const fr = {
   hello: 'Bonjour {name}', roleLine: '{city} · {role}', payer: 'Payeur', provider: 'Prestataire',
   lockedFunds: 'Fonds bloqués (déblocage conditionnel)', counts: '{tx} transactions · {tr} tranches', todo: 'À faire',
   dueOn: 'Échéance le {date}', trancheOf: 'Tranche {n} sur {total}', payTranche: 'Payer la tranche', myTx: 'Mes transactions',
-  newNeed: 'Nouveau besoin', soon: 'Bientôt disponible', tabHome: 'Accueil', tabTx: 'Transactions', tabScan: 'Scanner',
+  newNeed: 'Nouvelle demande', soon: 'Bientôt disponible', tabHome: 'Accueil', tabTx: 'Transactions', tabScan: 'Scanner',
   tabAlerts: 'Alertes', tabProfile: 'Profil', all: 'Toutes', active: 'En cours', toReview: 'À valider', closed: 'Clôturées',
   // Lot A (T6) : libellés de suivi du Dr (livrable 6) et indicateur « en retard ».
   track_DRAFT: 'Brouillon', track_SUBMITTED: 'Soumise', track_RECEIVED: 'Reçue par le payeur', track_UNDER_REVIEW: 'En cours de vérification',
@@ -705,6 +705,41 @@ export const fr = {
   err_STEP_UP_REQUIRED: 'Pour ce montant, confirmez le paiement avec le code reçu par SMS.',
   // Lot C (revue T8) : TrustToken de la demande dans l’historique (0048).
   tl_TOKEN_ISSUED: 'TrustToken généré',
+  // Lot D (T3) : accueil (F3-01) et tableau de bord du demandeur (P4).
+  helloComma: 'Bonjour, {name}', identityVerifiedLevel: 'identité vérifiée {level}', requestedByName: 'Demandée par {name}',
+  sentRequests: 'Vos demandes envoyées', payerNamed: 'Payeur : {name}', payerInvited: 'Payeur invité, sans compte pour l’instant',
+  dashboardGroups: 'Groupes de demandes', group_TO_DO: 'À traiter', group_IN_PROGRESS: 'En cours', group_DONE: 'Terminées',
+  groupEmpty_TO_DO: 'Rien à traiter', groupEmpty_IN_PROGRESS: 'Aucune demande en cours', groupEmpty_DONE: 'Aucune demande terminée',
+  groupEmptyText: 'Les demandes que vous envoyez apparaissent ici, avec leur état mis à jour en temps réel.',
+  // Lot D (T4) : fiche de suivi (F6-01) et réponse (F6-02).
+  piecesLabel: 'Pièces', bureauRejected: 'Refusée par le bureau de contrôle : {reason}', payerRefused: 'Refusée par le payeur : {reason}.',
+  payerAsks: '{name} demande : « {question} »', replyTo: 'Répondre à {name}', replyTitle: 'Répondre', answerSendFull: 'Envoyer la réponse',
+  answerSent: 'Réponse envoyée : la demande est de nouveau soumise.', noQuestion: 'Aucune question en cours sur cette demande.',
+  pieceAdded: 'Ajoutée', addPieceOptional: 'Joindre une pièce (facultatif)',
+  pieceReusedWarning: 'Cette pièce figure déjà dans une autre demande : le payeur en sera informé.',
+  replyNote: 'Les pièces déjà déposées ne changent pas ; une pièce jointe ici s’ajoute à la demande.',
+  doc_INFO_ANSWER: 'Pièce jointe à une réponse', tl_DOCUMENT_ADDED: 'Pièce ajoutée par {who}',
+  // Lot D (T5) : annulation (F6-04).
+  cancelTitle: 'Annuler cette demande ?', cancelText: '{name} ne pourra plus la payer, et sa référence sera révoquée. Les pièces restent dans l’historique.',
+  cancelRequest: 'Annuler la demande', keepRequest: 'Garder la demande', cancelDone: 'Demande annulée.',
+  cancelRemainingTitle: 'Annuler les échéances restantes ?',
+  cancelRemainingText: 'Les échéances déjà payées restent acquises. {name} ne pourra plus payer les suivantes, et leurs références seront révoquées.',
+  cancelRemaining: 'Annuler les échéances restantes', cancelRemainingDone: 'Échéances restantes annulées.',
+  tl_REQUEST_CANCELLED: 'Demande annulée par {who}',
+  // Lot D (T6) : échéancier consolidé (F6-03).
+  seePlan: 'Voir l’échéancier ({n} échéances)', planTotal: 'Total', planPaid: 'Payé', planRemaining: 'Restant', planRefunded: 'Dont remboursé : {amount}',
+  paidOnShort: 'Payée le {date}', scheduledFor: 'Programmée, soumise le {date}',
+  planOverdueNote: 'Une échéance impayée après sa date est signalée « En retard ».',
+  // Lot D (T7) : demande d’un prestataire (F7-01 à F7-03).
+  sendToPayer: 'Envoyer au payeur', requestLabel: 'Demande', subject: 'Objet', amountFcfa: 'Montant (FCFA)', pupilOrBeneficiary: 'Élève ou bénéficiaire',
+  attachDoc: 'Joindre : {doc}',
+  providerLevelRequired: 'Adresser une demande à un payeur demande le niveau N2 (prestataire vérifié) ou N3 (institution).',
+  requestSentTo: 'Demande envoyée à {name}', requestSentToPayer: 'Demande envoyée au payeur',
+  requestSentText: 'Il la verra dans son application, avec votre identité vérifiée et la pièce. Vous serez prévenu de sa décision.',
+  followRequest: 'Suivre la demande', newPaymentRequest: 'Nouvelle demande de paiement',
+  institutionVerified: 'Institution vérifiée {level}', providerVerifiedLevel: 'Prestataire vérifié {level}', providerNotVerified: 'Identité de prestataire non vérifiée',
+  awaitingDecision: 'En attente de décision', paidThisMonth: 'Payées ce mois', latestRequests: 'Dernières demandes',
+  providerEmptyTitle: 'Aucune demande envoyée', providerEmptyText: 'Adressez une demande de paiement à un payeur : il la recevra dans son application.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -713,7 +748,7 @@ export const en: Record<Key, string> = {
   hello: 'Hello {name}', roleLine: '{city} · {role}', payer: 'Payer', provider: 'Provider',
   lockedFunds: 'Funds held (conditional release)', counts: '{tx} transactions · {tr} installments', todo: 'To do',
   dueOn: 'Due {date}', trancheOf: 'Installment {n} of {total}', payTranche: 'Pay installment', myTx: 'My transactions',
-  newNeed: 'New need', soon: 'Coming soon', tabHome: 'Home', tabTx: 'Transactions', tabScan: 'Scan',
+  newNeed: 'New request', soon: 'Coming soon', tabHome: 'Home', tabTx: 'Transactions', tabScan: 'Scan',
   tabAlerts: 'Alerts', tabProfile: 'Profile', all: 'All', active: 'Active', toReview: 'To review', closed: 'Closed',
   track_DRAFT: 'Draft', track_SUBMITTED: 'Submitted', track_RECEIVED: 'Received by the payer', track_UNDER_REVIEW: 'Under review',
   track_INFO_REQUESTED: 'Additional information requested', track_AWAITING_VALIDATION: 'Awaiting validation',
@@ -1407,6 +1442,41 @@ export const en: Record<Key, string> = {
   err_STEP_UP_REQUIRED: 'For this amount, confirm the payment with the code sent by text message.',
   // Lot C (T8 review): the request’s TrustToken in the history (0048).
   tl_TOKEN_ISSUED: 'TrustToken generated',
+  // Lot D (T3): home (F3-01) and the requester’s dashboard (P4).
+  helloComma: 'Hello, {name}', identityVerifiedLevel: 'verified identity {level}', requestedByName: 'Requested by {name}',
+  sentRequests: 'Your sent requests', payerNamed: 'Payer: {name}', payerInvited: 'Invited payer, no account yet',
+  dashboardGroups: 'Request groups', group_TO_DO: 'To handle', group_IN_PROGRESS: 'In progress', group_DONE: 'Finished',
+  groupEmpty_TO_DO: 'Nothing to handle', groupEmpty_IN_PROGRESS: 'No request in progress', groupEmpty_DONE: 'No finished request',
+  groupEmptyText: 'The requests you send appear here, with their status updated in real time.',
+  // Lot D (T4): request follow-up (F6-01) and answer (F6-02).
+  piecesLabel: 'Documents', bureauRejected: 'Declined by the control office: {reason}', payerRefused: 'Declined by the payer: {reason}.',
+  payerAsks: '{name} asks: “{question}”', replyTo: 'Answer {name}', replyTitle: 'Answer', answerSendFull: 'Send the answer',
+  answerSent: 'Answer sent: the request is submitted again.', noQuestion: 'No question pending on this request.',
+  pieceAdded: 'Added', addPieceOptional: 'Attach a document (optional)',
+  pieceReusedWarning: 'This document already appears in another request: the payer will be told.',
+  replyNote: 'Documents already filed do not change; a document attached here is added to the request.',
+  doc_INFO_ANSWER: 'Document attached to an answer', tl_DOCUMENT_ADDED: 'Document added by {who}',
+  // Lot D (T5): cancellation (F6-04).
+  cancelTitle: 'Cancel this request?', cancelText: '{name} will no longer be able to pay it, and its reference will be revoked. The documents stay in the history.',
+  cancelRequest: 'Cancel the request', keepRequest: 'Keep the request', cancelDone: 'Request cancelled.',
+  cancelRemainingTitle: 'Cancel the remaining instalments?',
+  cancelRemainingText: 'Instalments already paid stay paid. {name} will no longer be able to pay the next ones, and their references will be revoked.',
+  cancelRemaining: 'Cancel the remaining instalments', cancelRemainingDone: 'Remaining instalments cancelled.',
+  tl_REQUEST_CANCELLED: 'Request cancelled by {who}',
+  // Lot D (T6): consolidated plan (F6-03).
+  seePlan: 'See the plan ({n} instalments)', planTotal: 'Total', planPaid: 'Paid', planRemaining: 'Remaining', planRefunded: 'Of which refunded: {amount}',
+  paidOnShort: 'Paid on {date}', scheduledFor: 'Scheduled, submitted on {date}',
+  planOverdueNote: 'An instalment unpaid after its date is flagged “Overdue”.',
+  // Lot D (T7): provider request (F7-01 to F7-03).
+  sendToPayer: 'Send to the payer', requestLabel: 'Request', subject: 'Subject', amountFcfa: 'Amount (FCFA)', pupilOrBeneficiary: 'Pupil or beneficiary',
+  attachDoc: 'Attach: {doc}',
+  providerLevelRequired: 'Sending a request to a payer requires level N2 (verified provider) or N3 (institution).',
+  requestSentTo: 'Request sent to {name}', requestSentToPayer: 'Request sent to the payer',
+  requestSentText: 'They will see it in their app, with your verified identity and the document. You will be notified of their decision.',
+  followRequest: 'Follow the request', newPaymentRequest: 'New payment request',
+  institutionVerified: 'Verified institution {level}', providerVerifiedLevel: 'Verified provider {level}', providerNotVerified: 'Provider identity not verified',
+  awaitingDecision: 'Awaiting decision', paidThisMonth: 'Paid this month', latestRequests: 'Latest requests',
+  providerEmptyTitle: 'No request sent', providerEmptyText: 'Send a payment request to a payer: they will receive it in their app.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

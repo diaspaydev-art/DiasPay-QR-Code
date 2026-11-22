@@ -2,7 +2,7 @@ import {
   DEFAULT_MODULES, DomainError, PaymentEngine, RELEASE_RULES, SimulatedPaymentAdapter, answerInfoDecision, findModule, maxFilesFor, platformReviewDecision,
   requiredValidationsFor, sortModules, appendEntry, checkApproveRelease, checkContentHash, checkFile, checkFileCount, confirmService as confirmServiceRule,
   disputeOpening, effectiveCreatorRole, emptyDraft,
-  otherDossiersWithHash, isTimelineEvent, rejectWithReasonDecision, DEV_PAYMENT_METHODS,
+  otherDossiersWithHash, isTimelineEvent, rejectWithReasonDecision, DEV_PAYMENT_METHODS, dashboardGroup, isOverdue,
   formatReference, isAutoReleasable, messageError, normalizeReference, paymentOutcome, rejectRequestDecision, requestInfoDecision,
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
@@ -15,7 +15,7 @@ import type {
 } from '@diaspay/domain';
 import type {
   AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
-  TrancheToken, Transaction, TransactionApi, RequestView, TimelineEntry,
+  TrancheToken, Transaction, TransactionApi, RequestView, RequesterRequest, TimelineEntry, InfoDocument,
 } from './types';
 import { ApiError, MemoryDraftStore, SEED_PROVIDERS, foldText, newId, uriHasher } from './need';
 import type { DraftStore, FileHasher, ProviderSummary, StateStore } from './need';
@@ -418,7 +418,13 @@ export class MockApi implements TransactionApi {
   private refreshVisible(): void { this.visible = this.txs.filter((t) => t.status !== 'DRAFT'); }
   setPersona(p: Persona): void { this.persona = p; this.emit(); }
   private emit(): void { this.txs = [...this.txs]; this.refreshVisible(); this.listeners.forEach((l) => l()); this.scheduleSave(); }
-  setUser(user: MockUser | null): void { this.user = user; this.emit(); }
+  setUser(user: MockUser | null): void {
+    this.user = user;
+    // Lot D (T2) : annuaire du simulateur (numéro → nom affiché), pour le nom du payeur vu par l’initiateur.
+    if (user?.phone) this.knownUsers.set(user.phone, user.name);
+    this.emit();
+  }
+  private knownUsers = new Map<string, string | undefined>();
   /** Ajoute une ligne au journal chaîné de la transaction et met à jour l’ancre. */
   private record(txId: string, event: string, trancheId?: string, detail?: string, actor = 'system'): void {
     const chain = appendEntry(this.chains[txId] ?? [], { at: this.clock().toISOString(), actor, event, txId, trancheId, detail });
@@ -876,6 +882,72 @@ export class MockApi implements TransactionApi {
     if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TX_NOT_FOUND', 'Transaction introuvable');
     return this.partyTimeline(tx);
   }
+  /** Lot D (T2) : demandes de l’initiateur (miroir de requester_requests, 0049). */
+  async listMyRequests(): Promise<RequesterRequest[]> {
+    this.requireUser();
+    const now = this.clock();
+    const mine = this.txs.filter((tx) => tx.status !== 'DRAFT' && this.isCreatorOf(tx));
+    return mine.map((tx) => {
+      const draft = this.submitted.get(tx.id);
+      const phone = draft?.counterpartyPhone?.trim();
+      const creator = this.creators[tx.id] ?? 'PAYER';
+      const payerName = creator === 'PAYER' ? this.user?.name : phone && this.knownUsers.has(phone) ? this.knownUsers.get(phone) : undefined;
+      const invited = creator !== 'PAYER' && !(phone && this.knownUsers.has(phone));
+      const q = [...this.messages].reverse().find((m) => m.txId === tx.id && m.kind === 'INFO_REQUEST'
+        && tx.tranches.find((r) => r.id === m.trancheId)?.status === 'INFO_REQUESTED');
+      const rf = [...this.messages].reverse().find((m) => m.txId === tx.id && m.kind === 'NOTE' && tx.tranches.find((r) => r.id === m.trancheId)?.status === 'REJECTED');
+      return {
+        txId: tx.id, vertical: tx.vertical, purpose: tx.purpose, status: tx.status, settlementMode: tx.settlementMode, currency: tx.amount.currency,
+        totalAmountMinor: tx.amount.amountMinor, createdAt: tx.createdAt,
+        ...(tx.planType ? { planType: tx.planType } : {}), ...(tx.acceptedAt ? { acceptedAt: tx.acceptedAt } : {}),
+        ...(this.payerDocViews[tx.id] ? { payerDocumentsViewedAt: this.payerDocViews[tx.id] } : {}),
+        ...(tx.rejectionReason ? { rejectionReason: tx.rejectionReason } : {}),
+        ...(tx.beneficiaryName ? { beneficiaryName: tx.beneficiaryName } : {}), ...(tx.beneficiaryReference ? { beneficiaryReference: tx.beneficiaryReference } : {}),
+        myRole: creator === 'PROVIDER' ? 'PROVIDER' : 'REQUESTER',
+        payer: { invited, ...(payerName ? { name: payerName } : {}) },
+        provider: { name: tx.providerName, verified: this.providers.some((p) => p.verified && p.name === tx.providerName) },
+        documents: this.submittedDocuments().filter((x) => x.tx.id === tx.id)
+          .map(({ doc }) => ({ id: doc.id, kind: doc.kind, name: doc.name, uploadedAt: doc.uploadedAt ?? tx.submittedAt ?? tx.createdAt }))
+          .concat(this.infoDocs.filter((d) => d.txId === tx.id).map((d) => ({ id: d.id, kind: d.kind, name: d.name, uploadedAt: d.at, trancheId: d.trancheId }))),
+        ...(q ? { question: { trancheId: q.trancheId, seq: tx.tranches.find((r) => r.id === q.trancheId)!.seq, body: q.body, at: q.at } } : {}),
+        ...(rf ? { refusal: { trancheId: rf.trancheId, ...(rf.reasonCode ? { reasonCode: rf.reasonCode } : {}), ...(rf.body !== rf.reasonCode ? { note: rf.body } : {}) } } : {}),
+        tranches: tx.tranches.map((r) => ({
+          id: r.id, seq: r.seq, label: r.label, amountMinor: r.amountMinor, refundedMinor: r.refundedMinor, status: r.status, onHold: r.onHold,
+          ...(r.dueDate ? { dueDate: r.dueDate } : {}), ...(r.paidAt ? { paidAt: r.paidAt } : {}), ...(this.viewed[r.id] ? { firstViewedAt: this.viewed[r.id] } : {}),
+          ...(r.expiresAt ? { expiresAt: r.expiresAt } : {}),
+          disputeOpen: !!this.disputes[r.id] && this.disputes[r.id]!.status !== 'RESOLVED', overdue: isOverdue(r.status, r.dueDate, now),
+        })),
+        overdue: tx.tranches.some((r) => isOverdue(r.status, r.dueDate, now)),
+        group: dashboardGroup(tx.status, tx.tranches, now),
+        timeline: this.partyTimeline(tx),
+      };
+    });
+  }
+  /** Lot D (T4) : pièce jointe à une réponse (miroir de add_info_document, 0050). */
+  async addInfoDocument(trancheId: string, file: { name: string; mimeType?: string; sizeBytes: number; uri: string; contentHash?: string }): Promise<InfoDocument> {
+    this.requirePhone();
+    this.requireUser();
+    const { tx, tr } = this.find(trancheId);
+    if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    if (!this.isCreatorOf(tx)) throw new DomainError('INITIATOR_ONLY', 'Réservé à l’initiateur de la demande');
+    if (tr.status !== 'INFO_REQUESTED') throw new DomainError('DOCUMENT_LOCKED', 'Pièces non modifiables : aucune question en cours sur cette demande');
+    const mimeType = checkFile(file);
+    const h = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType, sizeBytes: file.sizeBytes }));
+    if (!h) throw new DomainError('HASH_REQUIRED', 'Empreinte de la pièce obligatoire');
+    const since = [...this.messages].reverse().find((m) => m.trancheId === tr.id && m.kind === 'INFO_REQUEST')?.at ?? '';
+    if (this.infoDocs.filter((d) => d.trancheId === tr.id && d.at >= since).length >= 3) throw new DomainError('TOO_MANY_FILES', 'Au plus 3 pièces par réponse');
+    const all = [...this.submittedDocuments().map((x) => ({ txId: x.tx.id, contentHash: x.doc.contentHash, txStatus: x.tx.status })),
+      ...this.infoDocs.map((d) => ({ txId: d.txId, contentHash: d.contentHash, txStatus: this.txs.find((x) => x.id === d.txId)?.status ?? 'ACTIVE' }))];
+    const reuseCount = otherDossiersWithHash(h, all, tx.id).length;
+    const doc = { id: newId('doc'), txId: tx.id, trancheId: tr.id, kind: 'INFO_ANSWER', name: file.name, mimeType, uri: file.uri, contentHash: h, at: this.clock().toISOString() };
+    this.infoDocs.push(doc);
+    this.record(tx.id, 'DOCUMENT_ADDED', tr.id, 'INFO_ANSWER', this.creators[tx.id] === 'PROVIDER' ? 'provider' : 'requester');
+    this.emit();
+    return { id: doc.id, trancheId: tr.id, name: doc.name, mimeType, sizeBytes: file.sizeBytes, contentHash: h, reuseCount, uploadedAt: doc.at };
+  }
+  /** Lot D (T4) : pièces ajoutées en réponse à une question (miroir de add_info_document). */
+  private infoDocs: Array<{ id: string; txId: string; trancheId: string; kind: string; name: string; mimeType: string; uri: string; contentHash: string; at: string }> = [];
+
   /** Lot C (T2) : espace de vérification du payeur (miroir de payer_request_view). */
   async getRequestView(trancheId: string): Promise<RequestView> {
     const user = this.requireUser();
@@ -917,7 +989,11 @@ export class MockApi implements TransactionApi {
         uploadedBy: this.timelineActor(tx, 'creator'),
         ...(this.docViews[`${user.id}:${doc.id}`] ? { viewedAt: this.docViews[`${user.id}:${doc.id}`] } : {}),
         reuseCount: doc.contentHash ? otherDossiersWithHash(doc.contentHash, all, tx.id).length : 0,
-      })),
+      })).concat(this.infoDocs.filter((d) => d.txId === tx.id && d.trancheId === tr.id).map((d) => ({
+        id: d.id, kind: d.kind, name: d.name, mimeType: d.mimeType, uploadedAt: d.at, uploadedBy: this.timelineActor(tx, 'creator'),
+        ...(this.docViews[`${user.id}:${d.id}`] ? { viewedAt: this.docViews[`${user.id}:${d.id}`] } : {}),
+        reuseCount: otherDossiersWithHash(d.contentHash, all, tx.id).length,
+      }))),
       plan: {
         ...(tx.planType ? { type: tx.planType } : {}), ...(tx.acceptedAt ? { acceptedAt: tx.acceptedAt } : {}),
         tranches: tx.tranches.map((r) => ({
@@ -1015,8 +1091,15 @@ export class MockApi implements TransactionApi {
     const user = this.requireUser();
     const tx = this.txById(txId);
     if (tx.ownerId && tx.ownerId !== user.id) throw new ApiError('TX_NOT_FOUND', 'Transaction introuvable');
+    // Lot D (T5) : pendant un paiement, refus explicite (miroir de 0051).
+    if (tx.tranches.some((r) => r.status === 'ACCEPTED')) throw new DomainError('PAYMENT_IN_PROGRESS', 'Un paiement est en cours : annulation impossible pour l’instant');
     transitionOperation(tx.status, 'CANCELLED', { kind: 'USER', roles: this.rolesFor(tx), isValidator: false, isCreator: this.isCreatorOf(tx) });
-    for (const tr of tx.tranches) if (tr.status === 'DRAFT' || tr.status === 'SUBMITTED' || tr.status === 'INFO_REQUESTED') tr.status = 'CANCELLED';
+    for (const tr of tx.tranches) {
+      if (tr.status === 'DRAFT' || tr.status === 'SUBMITTED' || tr.status === 'INFO_REQUESTED') {
+        tr.status = 'CANCELLED';
+        this.record(tx.id, 'REQUEST_CANCELLED', tr.id, undefined, (this.creators[tx.id] ?? user.role).toLowerCase());
+      }
+    }
     if (tx.tranches.some((t) => t.status === 'ACCEPTED' || t.status === 'PAID' || t.status === 'REFUNDED')) this.closeIfDone(tx);
     else tx.status = 'CANCELLED';
     this.record(tx.id, 'TX_CANCELLED', undefined, reason?.trim(), user.role.toLowerCase());
@@ -1514,6 +1597,17 @@ export class MockApi implements TransactionApi {
       if (!doc) continue;
       if (d.correctionOf) { this.record(d.correctionOf, 'DOCUMENT_VIEWED', undefined, doc.kind, 'creator'); this.emit(); }
       return access(doc);
+    }
+    // Lot D (T4) : pièce jointe à une réponse, visible des parties comme les autres pièces.
+    const info = this.infoDocs.find((d) => d.id === documentId);
+    if (info) {
+      const itx = this.txById(info.txId);
+      if (!(this.isParty(itx) || this.isCreatorOf(itx))) throw new DomainError('NOT_FOUND', 'Pièce introuvable');
+      this.record(itx.id, 'DOCUMENT_VIEWED', info.trancheId, info.kind, (this.rolesFor(itx)[0] ?? 'creator').toLowerCase());
+      if (this.rolesFor(itx).includes('PAYER')) this.payerDocViews[itx.id] ??= this.clock().toISOString();
+      this.docViews[`${user.id}:${info.id}`] ??= this.clock().toISOString();
+      this.emit();
+      return { id: info.id, url: info.uri, name: info.name, mimeType: info.mimeType, contentHash: info.contentHash };
     }
     const hit = this.submittedDocuments().find((x) => x.doc.id === documentId);
     if (!hit || !(this.isParty(hit.tx) || this.isCreatorOf(hit.tx))) throw new DomainError('NOT_FOUND', 'Pièce introuvable');

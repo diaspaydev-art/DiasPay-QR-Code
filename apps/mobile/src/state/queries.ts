@@ -46,6 +46,7 @@ export const qk = {
   enrolment: (uid: string | undefined) => [...qk.root(uid), 'enrolment'] as const,
   requestView: (uid: string | undefined, trancheId: string) => [...qk.root(uid), 'requestView', trancheId] as const,
   messages: (uid: string | undefined, trancheId: string) => [...qk.root(uid), 'messages', trancheId] as const,
+  myRequests: (uid: string | undefined) => [...qk.root(uid), 'myRequests'] as const,
 };
 
 /** Invalide toutes les données (après une écriture, un événement temps réel, un retour au premier plan). */
@@ -141,6 +142,11 @@ export function useReceiptQuery(trancheId: string | undefined) {
 export function useRequestViewQuery(trancheId: string | undefined) {
   const uid = useUid();
   return useQuery({ queryKey: qk.requestView(uid, trancheId ?? ''), queryFn: () => api.getRequestView(trancheId!), enabled: !!uid && !!trancheId });
+}
+/** Lot D (T2) : demandes de l’initiateur (tableau de bord, fiches de suivi), rafraîchies par le temps réel. */
+export function useMyRequestsQuery() {
+  const uid = useUid();
+  return useQuery({ queryKey: qk.myRequests(uid), queryFn: () => api.listMyRequests(), enabled: !!uid });
 }
 /** Lot C (T4) : messages d’une demande (question du payeur, réponse, motif d’un refus). */
 export function useMessagesQuery(trancheId: string | undefined) {

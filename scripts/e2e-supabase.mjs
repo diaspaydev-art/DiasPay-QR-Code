@@ -101,22 +101,41 @@ async function resetAccount(phone = PHONE) {
 /** Lot C (T4) : compte demandeur des tests automatisés (+33 6 39 98 00 12), qui adresse une demande au compte de test. */
 const REQUESTER_PHONE = '+33639980012';
 /** providerName distinct par demande : l’alerte (« {type} · {provider} vous adresse… ») désigne alors sans ambiguïté la bonne demande. */
-async function requestFromOther(purpose, providerName) {
-  const { sb } = await testSession(REQUESTER_PHONE);
+async function requestFromOther(purpose, providerName, from = REQUESTER_PHONE, to = PHONE, instalments = 1) {
+  const { sb } = await testSession(from);
   const id = crypto.randomUUID();
-  const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-  const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: PHONE, amountMinor: '95000', currency: 'XAF', purpose,
-    beneficiaryReference: 'RM-34', desiredDate: due, planType: 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
-    tranches: [{ label: 'Soins', amountMinor: '95000', dueDate: due }] };
+  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const due = day(3);
+  // Lot D (T6) : plan de plusieurs échéances (la première due bientôt, les suivantes programmées).
+  const tranches = Array.from({ length: instalments }, (_, i) => ({ label: `Échéance ${i + 1}`, amountMinor: '95000', dueDate: day(3 + 60 * i) }));
+  const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: to, amountMinor: String(95000 * instalments), currency: 'XAF', purpose,
+    beneficiaryReference: 'RM-34', desiredDate: due, planType: instalments > 1 ? 'INSTALLMENTS' : 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
+    tranches };
   for (const [fn, args] of [['save_draft', { p_draft: draft }],
     ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000 }],
     ['submit_operation', { p_tx: id }]]) {
     const { error } = await sb.rpc(fn, args);
     if (error) throw new Error(`demande du demandeur (${fn}) : ${error.message}`);
   }
-  const { data: tr } = await sb.from('tranches').select('id').eq('tx_id', id).single();
+  // Plusieurs échéances possibles (plan, lot D T6) : la première, par numéro (.single() échouait au-delà d’une).
+  const { data: trs, error: e } = await sb.from('tranches').select('id').eq('tx_id', id).order('seq').limit(1);
   await sb.auth.signOut();
-  return { txId: id, trancheId: tr.id };
+  if (e || !trs?.[0]) throw new Error(`demande créée sans échéance lisible : ${e?.message ?? 'aucune'}`);
+  return { txId: id, trancheId: trs[0].id };
+}
+/** Lot D (T4) : question posée par le compte payeur indiqué (par l’API, comme le ferait son application). */
+async function askInfo(phone, trancheId, question) {
+  const { sb } = await testSession(phone);
+  const { error } = await sb.rpc('request_info', { p_tranche: trancheId, p_message: question });
+  await sb.auth.signOut();
+  if (error) throw new Error(`question du payeur : ${error.message}`);
+}
+/** Lot D (T4) : pièces jointes aux réponses d’une demande, vues par l’initiateur (compte de test). */
+async function infoAnswerDocuments(trancheId) {
+  const { sb } = await testSession();
+  const { data } = await sb.from('documents').select('kind, content_hash').eq('tranche_id', trancheId).eq('kind', 'INFO_ANSWER');
+  await sb.auth.signOut();
+  return data ?? [];
 }
 /** Dernier message d’une demande, lu par le demandeur (motif du refus). */
 async function requesterLastMessage(trancheId) {
@@ -279,8 +298,8 @@ try {
   if (page.url().includes('profile-setup')) {
     await fill('Nom complet', 'Test de contrat payer'); await tap('Choisir un pays'); await tap('France'); await tap('Continuer');
   }
-  await passBiometricsIfShown('Nouveau besoin');
-  await see('Nouveau besoin');
+  await passBiometricsIfShown('Nouvelle demande');
+  await see('Nouvelle demande');
   step('connexion par téléphone et code (Supabase Auth), accueil');
 
   // Aucune donnée de démonstration en usage normal : compte vide.
@@ -291,7 +310,7 @@ try {
 
   // Création d’un besoin en six étapes.
   const purpose = `Soins E2E ${Date.now()}`;
-  await tap('Nouveau besoin');
+  await tap('Nouvelle demande');
   await tap('Santé');
   await tap('Continuer');
   await fill('Montant', '180000');
@@ -322,6 +341,14 @@ try {
   // Liste : place dans l’opération.
   await see('À payer par vous', 20_000, false);
   step('liste (« À payer par vous »)');
+
+  // Lot D (T3) : « Envoyées » = tableau de bord du demandeur (P4) : trois groupes avec leur nombre ; la demande dans « En cours ».
+  await tap('Envoyées');
+  await click(page.getByRole('radio', { name: /^1 En cours$/ }));
+  await see(purpose, 20_000, false);
+  await see('Soumise', 10_000, false);
+  step('tableau de bord du demandeur : groupes et libellé du Dr [S-01]');
+  await tap('Toutes');
 
   // Lot C (T3) : depuis l’alerte, espace de vérification (DiasPay Link dans l’application), pièce consultée [P-01, P-02].
   await tap('Alertes');
@@ -430,6 +457,47 @@ try {
   await tap('Confirmer (Face ID, empreinte ou code)');
   await see('Demande payée', 120_000);
   step('réessayer avec un nouveau devis : « Demande payée »');
+
+  // Lot D (T4) : le compte de test est l’initiateur d’une demande adressée au compte 12, qui pose une question ; réponse
+  // depuis la fiche de suivi, avec une pièce nouvelle [S-01, S-03].
+  for (let i = 0; i < 5 && !(await topmost(page.getByText('Transactions', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
+  const sentReq = await requestFromOther(`Loyer E2E ${Date.now()}`, 'Bailleur E2E (test)', PHONE, REQUESTER_PHONE);
+  await askInfo(REQUESTER_PHONE, sentReq.trancheId, 'Pouvez-vous joindre la quittance d’octobre ?');
+  await tap('Transactions');
+  await tap('Envoyées');
+  await click(page.getByRole('radio', { name: /À traiter$/ }));
+  await see('Informations complémentaires demandées', 20_000, false);
+  await click(page.locator('[aria-label*="Bailleur E2E"], [aria-label*="Loyer E2E"]'));
+  await see('Pouvez-vous joindre la quittance d’octobre ?', 20_000, false);
+  step('tableau de bord : « À traiter » ; fiche de suivi : question du payeur mise en avant');
+  await click(page.getByRole('button', { name: /^Répondre à / }));
+  await fill('Votre réponse', 'Voici la quittance d’octobre, signée par le bailleur.');
+  const [answerChooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Joindre une pièce (facultatif)')]);
+  await answerChooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await see('Ajoutée', 30_000);
+  await tap('Envoyer la réponse');
+  await see('Soumise', 20_000, false);   // le payeur (API) n’a pas ouvert la demande : « Soumise »
+  const added = await infoAnswerDocuments(sentReq.trancheId);
+  if (added.length !== 1 || !/^[0-9a-f]{64}$/.test(added[0]?.content_hash ?? '')) throw new Error(`pièce de la réponse absente côté serveur : ${JSON.stringify(added)}`);
+  step('réponse avec une pièce nouvelle (empreinte) : la demande redevient « Soumise » [S-03]');
+
+  // Lot D (T5) : annulation depuis la fiche, avant tout paiement : confirmation, référence révoquée [S-04].
+  await tap('Annuler la demande');
+  await see('Annuler cette demande ?', 10_000);
+  await tap('Annuler la demande');
+  await see('Annulée', 20_000, false);
+  step('annulation avant tout paiement : « Annulée » [S-04]');
+
+  // Lot D (T6) : échéancier consolidé d’un plan de trois échéances [S-05].
+  await requestFromOther(`Scolarité E2E ${Date.now()}`, 'Collège E2E (test)', PHONE, REQUESTER_PHONE, 3);
+  for (let i = 0; i < 5 && !(await topmost(page.getByText('Transactions', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
+  await tap('Transactions');
+  await tap('Envoyées');
+  await click(page.getByRole('radio', { name: /En cours$/ }));
+  await click(page.locator('[aria-label*="Scolarité E2E"]'));
+  await tap('Voir l’échéancier (3 échéances)');
+  for (const text of ['Total', 'Payé', 'Restant', 'Programmée']) await see(text, 20_000, false);
+  step('échéancier consolidé : total, payé, restant, état de chaque échéance [S-05]');
   for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
 
   // Profil, langue, sécurité.
@@ -458,6 +526,43 @@ try {
   await context.setOffline(false);
   await sleep(1500);
   step('hors connexion : bandeau, dernières données affichées');
+
+  // Lot D (T7) : demande d’un prestataire N2 (compte 12, niveau N2) adressée au compte de test ; le payeur la voit avec
+  // l’identité vérifiée du prestataire [S-06].
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.goto(main.base, { waitUntil: 'networkidle' });
+  await sleep(1500);
+  if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
+  await tap('Continuer avec mon numéro');
+  await fill('Téléphone', '6 39 98 00 12');
+  await requestCodeInUi();
+  await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
+  await page.keyboard.type('123456'); await sleep(200);
+  await tap('Valider');
+  await passBiometricsIfShown('Nouvelle demande');
+  await page.goto(`${main.base}/provider/new`, { waitUntil: 'networkidle' });
+  await see('Envoyer au payeur', 20_000);
+  const providerPurpose = `Frais d’examen E2E ${Date.now()}`;
+  if (await topmost(page.getByText('Scolarité', { exact: true }))) await tap('Scolarité');
+  await fill('Élève ou bénéficiaire', 'Inès Fotso (test)');
+  await fill('Objet', providerPurpose);
+  await fill('Montant (FCFA)', '35000');
+  await fill('Téléphone du payeur', '+33 6 39 98 00 11');
+  const [provChooser] = await Promise.all([page.waitForEvent('filechooser'), click(page.getByRole('button', { name: /^Joindre :/ }))]);
+  await provChooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await see('Ajoutée', 30_000);
+  await tap('Envoyer au payeur');
+  await see('Demande envoyée', 20_000, false);
+  step('prestataire N2 : nouvelle demande (bénéficiaire, objet, montant, téléphone du payeur, pièce), envoyée [S-06]');
+  {
+    const { sb } = await testSession();
+    const { data: txs } = await sb.from('transactions').select('id, tranches(id)').eq('purpose', providerPurpose);
+    const trId = txs?.[0]?.tranches?.[0]?.id;
+    const { data: view, error } = trId ? await sb.rpc('payer_request_view', { p_tranche: trId }) : { data: null, error: { message: 'demande introuvable' } };
+    await sb.auth.signOut();
+    if (error || view?.requester?.role !== 'PROVIDER' || view?.requester?.level !== 'N2') throw new Error(`payeur : identité du prestataire attendue : ${JSON.stringify(view?.requester ?? error)}`);
+  }
+  step('le payeur la voit avec l’identité vérifiée du prestataire (N2) [S-06]');
 
   // Lot B (T3, T5) : compte créé par e-mail, sans numéro (lotb.e2e@diaspay.test, remis sans numéro au début de l’étape) :
   // connexion par adresse et mot de passe, puis l’étape du téléphone s’impose avant le profil [C-05].

@@ -224,9 +224,12 @@ select t.check((select count(*) from tranche_transitions where (from_status, to_
    (('SUBMITTED','INFO_REQUESTED'),('INFO_REQUESTED','SUBMITTED'),('SUBMITTED','REJECTED'),('INFO_REQUESTED','REJECTED'),('ACCEPTED','PAID'))) = 5
            and not exists (select 1 from tranche_transitions where to_status::text in ('RELEASED','AWAITING_PAYMENT','PAID_LOCKED','CONFIRMED')),
   'transitions de demande du lot X en statuts v2 (décisions du payeur, paiement ACCEPTED → PAID, plus de déblocage direct)');
-select t.check(exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'dossiers_insert_info')
-           and exists (select 1 from pg_policies where tablename = 'documents' and policyname = 'docs_insert_info'),
-  'pièces d’une réponse : politiques d’insertion (table et bucket)');
+-- Lot D (0050) : une pièce de réponse passe par add_info_document ; plus d’insertion directe dans documents ; côté stockage,
+-- la règle d’envoi est resserrée (initiateur, question en cours, chemin INFO_ANSWER).
+select t.check(exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'dossiers_insert_info_answer')
+           and not exists (select 1 from pg_policies where tablename = 'documents' and policyname = 'docs_insert_info')
+           and exists (select 1 from pg_proc where proname = 'add_info_document'),
+  'pièces d’une réponse : add_info_document, règle d’envoi resserrée, plus d’insertion directe (lot D)');
 
 -- ---------- X2 : décisions du payeur (tranche 2) ----------
 select t.login('f9000000-0000-4000-8000-000000000001');
@@ -252,12 +255,12 @@ select t.check((select payload - 'type' - 'txId' - 'trancheId' = '{}'::jsonb fro
   'notification sans texte ni montant (type, dossier, tranche)');
 -- Pièce d’une réponse : par l’initiateur pendant INFO_REQUESTED seulement.
 select t.login('f9000000-0000-4000-8000-000000000006');
-select t.fails($$insert into documents(tx_id, tranche_id, kind, storage_path, mime_type, size_bytes, uploaded_by) values ('f9300000-0000-4000-8000-00000000000a', (select v from t.ids where k = 'a2'), 'SUPPORTING_DOCUMENT', 'f9300000-0000-4000-8000-00000000000a/info/x.pdf', 'application/pdf', 100, auth.uid())$$,
+select t.fails($$select add_info_document((select v from t.ids where k = 'a2'), 'f9300000-0000-4000-8000-00000000000a/INFO_ANSWER/notes.pdf', 'notes.pdf', 'application/pdf', 100, repeat('6', 64))$$,   -- lot D (0050) : étranger : TRANCHE_NOT_FOUND
   'un étranger ne joint pas de pièce');
 select t.admin();
 select t.login('f9000000-0000-4000-8000-000000000002');
-insert into documents(tx_id, tranche_id, kind, storage_path, mime_type, size_bytes, uploaded_by, file_name)
-values ('f9300000-0000-4000-8000-00000000000a', (select v from t.ids where k = 'a2'), 'SUPPORTING_DOCUMENT', 'f9300000-0000-4000-8000-00000000000a/info/notes.pdf', 'application/pdf', 100, auth.uid(), 'notes.pdf');
+-- Lot D (0050) : la pièce de réponse passe par add_info_document (plus d’insertion directe).
+select add_info_document((select v from t.ids where k = 'a2'), 'f9300000-0000-4000-8000-00000000000a/INFO_ANSWER/notes.pdf', 'notes.pdf', 'application/pdf', 100, repeat('6', 64));
 select t.check((select count(*) from documents where tranche_id = (select v from t.ids where k = 'a2')) = 1, 'l’initiateur joint une pièce à sa réponse');
 select t.admin();
 select t.login('f9000000-0000-4000-8000-000000000001');
@@ -269,7 +272,7 @@ select t.admin();
 select t.login('f9000000-0000-4000-8000-000000000002');
 select t.check((select status from answer_info((select v from t.ids where k = 'a2'), 'Relevé de notes joint.')) = 'SUBMITTED', 'l’initiateur répond : à payer de nouveau (SUBMITTED)');
 select t.hint($$select answer_info((select v from t.ids where k = 'a2'), 'Encore')$$, 'TRANSITION_UNKNOWN', 'pas de réponse sans demande en cours');
-select t.fails($$insert into documents(tx_id, tranche_id, kind, storage_path, mime_type, size_bytes, uploaded_by) values ('f9300000-0000-4000-8000-00000000000a', (select v from t.ids where k = 'a2'), 'SUPPORTING_DOCUMENT', 'f9300000-0000-4000-8000-00000000000a/info/y.pdf', 'application/pdf', 100, auth.uid())$$,
+select t.fails($$select add_info_document((select v from t.ids where k = 'a2'), 'f9300000-0000-4000-8000-00000000000a/INFO_ANSWER/notes.pdf', 'notes.pdf', 'application/pdf', 100, repeat('6', 64))$$,   -- lot D (0050) : par add_info_document, refusée hors question (DOCUMENT_LOCKED)
   'plus de pièce de réponse hors demande d’informations');
 select t.admin();
 select t.check((select count(*) from notifications where tx_id = 'f9300000-0000-4000-8000-00000000000a' and event = 'INFO_ANSWERED') = 2

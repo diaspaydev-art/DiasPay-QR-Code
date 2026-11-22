@@ -1,6 +1,6 @@
-# 05 — État d'avancement au 22 novembre 2026
+# 05 — État d'avancement au 23 novembre 2026
 
-**Sources** : comptes rendus des lots A et B (fusions des 20 et 22 novembre), audit du dépôt (16 novembre), comptes rendus du lot X-C, migrations 0001 à 0023 et documents versés en connaissance. Les migrations 0024 à 0040 ne sont connues que par les comptes rendus.
+**Sources** : comptes rendus des lots A, B et C (fusions des 20, 22 et 23 novembre), audit du dépôt (16 novembre), comptes rendus du lot X-C, migrations 0001 à 0023 et documents versés en connaissance. Les migrations 0024 à 0048 ne sont connues que par les comptes rendus.
 
 Étiquettes : `[VÉRIFIÉ]` lu dans le code ou le dépôt ; `[EXÉCUTÉ]` commande lancée par l'assistant de code, résultat rapporté ; `[RAPPORTÉ]` affirmé dans un compte rendu ; `[INCONNU]`.
 
@@ -8,8 +8,8 @@
 
 | Élément | État |
 |---|---|
-| Branche principale | **`main`**, poussée sur `origin` ; dernière fusion `572d880` (lot B), étiquettes `pre-passe3`, `lot-a`, `lot-b` `[RAPPORTÉ]` |
-| Migrations | **0001 à 0040**, appliquées au projet de développement |
+| Branche principale | **`main`**, poussée sur `origin` ; dernière fusion `449c27b` (lot C), étiquettes `pre-passe3`, `lot-a`, `lot-b`, `lot-c` `[RAPPORTÉ]` |
+| Migrations | **0001 à 0048**, appliquées au projet de développement |
 | Comptes externes | Google Cloud (identifiants Web, iOS, Android) et Brevo (e-mail de développement) **au nom du client** |
 | Documents | `docs/client/` (documents du client et validation du Dr), `docs/sources-client.md` (hiérarchie), `docs/dossier/` (dossier du projet), `docs/dossier/livrables/` (seul le livrable 7-8 porte déjà la mention de validation) |
 | Identité visuelle | **Le logo du dépôt fait foi** ; les maquettes de Claude doivent l'utiliser |
@@ -21,22 +21,22 @@
 |---|---|---|
 | Lots 1 à 5 | Application mobile (connexion par téléphone, création d'un besoin, liste, détail, paiement, litige, reçu, alertes, profil) ; back-office (revue, preuves, litiges, journal) | Livrés ; back-office non déployé |
 | Lots X, X v2, X-C | Noyau v2, TrustVault (empreintes), paiements idempotents, enrôlement N0–N3 côté serveur, TrustToken pour toute demande, corrections de sécurité | Livrés |
+| **Lot C** | Espace de vérification du payeur (DiasPay Link) : identité vérifiée, pièces consultées et journalisées, chronologie ; quatre décisions avec motif ; principe de l'échéancier ; devis détaillé (« à fixer » sans barème, moyens déclarés par le serveur, délai) ; confirmation et vérification de l'appareil ; paiement en cours, payé, échec et nouvel essai ; un message par refus ; authentification renforcée inactive | **Fusionné le 23 novembre** |
 | **Lot B** | Connexion par Google, Apple, e-mail et mot de passe ou numéro ; e-mails par code, sans lien ; numéro vérifié exigé ; enrôlement N1 (pièces, selfie, consentement, reprise, KYC simulé) et N2 (revue interne, file « Enrôlements » du bureau) ; contrôle du second facteur du personnel sur des claims vérifiés | **Fusionné le 22 novembre** |
 | **Lot A** | **Application branchée sur Supabase** sans données statiques ; simulateur du partenaire côté serveur (un paiement passe de « en cours » à « payée » en une quinzaine de secondes, sans démonstration) ; rôle tiré de l'opération ; libellés de suivi du Dr, « Programmée », « En retard » ; `draft_data` fermé ; vérification de l'appareil obligatoire avant paiement ; réémission refusée sur une demande terminée | **Fusionné le 20 novembre** |
 
-**Sans écran à ce jour** : espace de vérification du payeur (DiasPay Link), devis et frais détaillés, acceptation de l'échéancier, tableau de bord du demandeur, demande d'un prestataire, commerçant et lecteur de QR, témoins, niveau N3 côté utilisateur. Tous sont dessinés dans le canevas de l'application cible.
+**Sans écran à ce jour** : tableau de bord du demandeur et échéancier consolidé, demande d'un prestataire, commerçant et lecteur de QR, témoins, niveau N3 côté utilisateur. Tous sont dessinés dans le canevas de l'application cible.
 
-## 3. Tests (sur `main`, 22 novembre)
+## 3. Tests (sur `main`, 23 novembre)
 
 | Suite | Résultat |
 |---|---|
-| SQL 00 à 09 et variantes éditeur | 94, 130, 143, 115, 140, 45, 119, 90, 80, 93 : tout passe `[EXÉCUTÉ par Jean-Baptiste]` |
-| `pnpm -r test` | 573 réussis, 2 ignorés `[RAPPORTÉ]` |
-| Contrat Supabase | Tout passe `[EXÉCUTÉ par Jean-Baptiste]` |
-| Playwright (bureau web) | 31 réussis, 4 captures ignorées, dont le cookie falsifié (B-01) ; plus d'avertissement `getSession()` `[EXÉCUTÉ par Jean-Baptiste]` |
-| Bout en bout mobile contre Supabase | 19 étapes, jusqu'à « Identité vérifiée » `[EXÉCUTÉ par Jean-Baptiste]` |
-| Typage et builds | OK |
-| **Téléphone réel** | À faire pour les lots A et B : vérification avant paiement, appareil photo, selfie, codes remplis automatiquement, Google et Apple (build de développement) |
+| SQL 00 à 10 et variantes éditeur | 94, 130, 143, 115, 140, 45, 119, 90, 80, 93, 88 : tout passe |
+| Contrat Supabase | 75 sur 75 `[EXÉCUTÉ par Jean-Baptiste]` |
+| Bout en bout mobile contre Supabase | 26 étapes : parcours du payeur complet, refus motivé, échec puis nouvel essai, inscription et vérification N1 `[EXÉCUTÉ par Jean-Baptiste]` |
+| Playwright (bureau web) | 31 réussis, 4 captures ignorées `[EXÉCUTÉ par Jean-Baptiste]` |
+| Tests unitaires, typage, builds | verts `[RAPPORTÉ]` |
+| **Téléphone réel** | À faire pour les lots A, B et C (liste du lot C : pièces, devis, confirmation par Face ID, empreinte ou code, temps réel, échec, double appui, seuil d'authentification posé à la main) |
 
 ## 4. Risques et restes
 
@@ -63,8 +63,8 @@
 
 ## 6. Prochaines étapes
 
-1. **Lot C** (prompt prêt) : espace de vérification du payeur, devis, confirmation et paiement, authentification renforcée inactive. Exporter avant le lancement F5-01 à F5-10 et le prototype P3 dans `docs/maquette/lot-c/`.
-2. **Tests sur téléphone** des lots A et B, en build de développement.
-3. **Lots D, E, F** : suivi du demandeur et demande d'un prestataire ; commerçant ; témoins et compléments du TrustVault.
-4. **Réponses attendues** : le Dr sur le téléphone obligatoire ; TrustPayWay et Amzara sur les quatorze questions du livrable 9.
-5. **Lot 6** dès que les comptes de boutique et le domaine existent ; livrables 2 et 3 (UML, séquences) en parallèle.
+1. **Lot D** (prompt prêt) : tableau de bord et suivi du demandeur, réponse aux questions, échéancier consolidé, annulation, demande créée par un prestataire. Exporter avant le lancement F6-01 à F6-04, F7-01 à F7-03 et le prototype P4 dans `docs/maquette/lot-d/`.
+2. **Tests sur téléphone** des lots A, B et C, en build de développement.
+3. **Lots E et F** : commerçant ; témoins et compléments du TrustVault.
+4. **Réponses attendues** : le Dr sur le téléphone obligatoire ; TrustPayWay et Amzara sur les quatorze questions du livrable 9 ; le client sur le barème, les plafonds et le seuil d'authentification renforcée.
+5. **Lot 6** dès que les comptes de boutique et le domaine existent ; livrables 2 et 3 en parallèle.

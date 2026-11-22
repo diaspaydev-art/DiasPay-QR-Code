@@ -23,7 +23,7 @@ Origine : **D** règle du domaine (`@diaspay/domain`, appliquée aussi par le si
 | `NOT_A_PARTY` | D, S | L’utilisateur n’est pas partie au dossier |
 | `PROVIDER_ONLY` | D, S | Réservé au prestataire |
 | `PAYER_ONLY` | D, S | Réservé au payeur : déblocage anticipé ; lot X : demande reçue (`mark_received`), demande d’informations, rejet |
-| `INITIATOR_ONLY` | D, S | Réservé à l’initiateur de la demande : réponse à une demande d’informations, révocation ou réémission du jeton (lot X) |
+| `INITIATOR_ONLY` | D, S | Réservé à l’initiateur de la demande : réponse à une demande d’informations, révocation ou réémission du jeton (lot X) ; pièce jointe à une réponse (`add_info_document`, lot D, 0050) |
 | `INITIATOR_MISMATCH` | S | Soumission d’un brouillon dont `initiator_id` ne coïncide pas avec le créateur : falsification (aucun flux ne les distingue, 0014) — lot X-C, T3 |
 | `ENROLMENT_REQUIRED` | D, S | Niveau d’enrôlement insuffisant : N1 pour initier une demande en demandeur, N2 en prestataire, N1 avant N2 ou N3 (detail : `required`, `current` ; lot X v2, X4). Remplace `INITIATION_NOT_ALLOWED` (`can_initiate_requests`, supprimée par 0020) |
 | `VALIDATOR_ONLY` | D, S | Réservé aux validateurs |
@@ -81,9 +81,9 @@ Origine : **D** règle du domaine (`@diaspay/domain`, appliquée aussi par le si
 | `UPLOAD_FAILED` | C | Envoi du fichier interrompu |
 | `AUDITED_FILE` | S, C | Dossier audité : ni suppression ni effacement de fichier |
 | `HASH_INVALID` | D, S | Empreinte de pièce mal formée : SHA-256 en hexadécimal (64 caractères) attendu (lot X, X4) |
-| `HASH_REQUIRED` | D, S | Empreinte de pièce obligatoire quand le réglage `require_content_hash` vaut `true` (lot X, X4) |
+| `HASH_REQUIRED` | D, S | Empreinte de pièce obligatoire quand le réglage `require_content_hash` vaut `true` (lot X, X4) ; toujours pour une pièce jointe à une réponse (`add_info_document`, lot D, 0050) |
 | `HASH_IMMUTABLE` | S | L’empreinte d’une pièce ne se modifie pas, ni ne s’ajoute après coup (lot X, X4) |
-| `DOCUMENT_LOCKED` | D, S | Pièce d’un dossier soumis : ni modification ni suppression (sauf pièce de réponse pendant `INFO_REQUESTED` ; lot X, X4) |
+| `DOCUMENT_LOCKED` | D, S | Pièce d’un dossier soumis : ni modification ni suppression (lot X, X4). Lot D (0050) : une pièce **nouvelle** ne s’ajoute que par `add_info_document`, pendant `INFO_REQUESTED` ; hors question en cours, ce code |
 
 ## Jetons et confirmation
 
@@ -115,7 +115,7 @@ Origine : **D** règle du domaine (`@diaspay/domain`, appliquée aussi par le si
 | Code | Origine | Signification |
 |---|---|---|
 | `IDEMPOTENCY_CONFLICT` | D, S | Clé d’idempotence déjà utilisée pour un autre paiement (autre tranche, autre payeur) ou un autre remboursement (autre montant) |
-| `PAYMENT_IN_PROGRESS` | D, S | Un paiement est déjà en cours pour cette tranche (une seule tentative en cours ou réussie par tranche) |
+| `PAYMENT_IN_PROGRESS` | D, S | Un paiement est déjà en cours pour cette tranche (une seule tentative en cours ou réussie par tranche) ; lot D (0051) : annulation de l’opération refusée tant qu’une demande est en paiement (`ACCEPTED`) |
 | `PAYMENT_NOT_FOUND` | D, S | Tentative de paiement ou référence du partenaire introuvable |
 | `NOT_REFUNDABLE` | D, S | Aucun paiement réussi à rembourser, ou tranche déjà débloquée (fonds versés au prestataire) |
 | `REFUND_EXCEEDS_PAID` | D, S | Remboursement au-delà du montant payé (`detail` : `{refunded, paid}`) |

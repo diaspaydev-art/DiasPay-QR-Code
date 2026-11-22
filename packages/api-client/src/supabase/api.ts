@@ -7,12 +7,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
 import type { FileHasher, ProviderSummary } from '../need';
 import type {
-  AppNotification, DisputeView, DocumentAccess, RequestView, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, DisputeView, DocumentAccess, InfoDocument, RequestView, RequesterRequest, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
   TransactionApi,
 } from '../types';
 import type { Database, Json } from './database.types';
 import {
-  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toDispute, toRequestView, toTimeline, toMessage, toModule, toNotification, toProvider,
+  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toIso, toDispute, toRequestView, toRequesterRequests, toTimeline, toMessage, toModule, toNotification, toProvider,
   toReceipt, toReferenceInfo, toToken, toTransaction, toEnrolment, toEnrolmentCase, toQuote,
 } from './convert';
 import type { TxWithRelations } from './convert';
@@ -195,6 +195,53 @@ export class SupabaseApi implements TransactionApi {
   /** Lot C (T2) : chronologie en liste blanche (request_timeline) ; la lecture directe de audit_log est réservée au personnel. */
   async timeline(txId: string): Promise<TimelineEntry[]> {
     return toTimeline(unwrap(await this.sb.rpc('request_timeline', { p_tx: txId }), 'timeline'));
+  }
+  /** Lot D (T4) : pièce jointe à une réponse (add_info_document) ; fichier envoyé par adresse signée sous `<opération>/INFO_ANSWER/`. */
+  async addInfoDocument(trancheId: string, file: { name: string; mimeType?: string; sizeBytes: number; uri: string; contentHash?: string }): Promise<InfoDocument> {
+    // Contrôles de l’état AVANT l’envoi du fichier, dans l’ordre de add_info_document et du simulateur : sinon la règle de
+    // stockage (question en cours, initiateur) refuserait l’envoi et l’erreur remonterait brute (UNEXPECTED).
+    const row = unwrapMaybe(await this.sb.from('tranches').select('tx_id, status').eq('id', trancheId).maybeSingle(), 'addInfoDocument');
+    if (!row) throw new ApiError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    const uid = await this.userId();
+    const tx = unwrapMaybe(await this.sb.from('transactions').select('initiator_id, created_by').eq('id', row.tx_id).maybeSingle(), 'addInfoDocument');
+    if (!tx) throw new ApiError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    if ((tx.initiator_id ?? tx.created_by) !== uid) throw new ApiError('INITIATOR_ONLY', 'Réservé à l’initiateur de la demande');
+    if (row.status !== 'INFO_REQUESTED') throw new ApiError('DOCUMENT_LOCKED', 'Pièces non modifiables : aucune question en cours sur cette demande');
+    const mimeType = checkFile(file);
+    let hashed: string | undefined;
+    try {
+      hashed = checkContentHash(file.contentHash ?? await this.hashFile({ uri: file.uri, mimeType, sizeBytes: file.sizeBytes }));
+    } catch (e) {
+      throw e instanceof ApiError || (e as { code?: string }).code === 'HASH_INVALID' ? e : new ApiError('UPLOAD_FAILED', 'Lecture du fichier impossible');
+    }
+    if (!hashed) throw new ApiError('HASH_REQUIRED', 'Empreinte de la pièce obligatoire');
+    const contentHash = hashed;
+    const path = storagePath(row.tx_id, 'INFO_ANSWER', newUuid(), mimeType);
+    // Chemin neuf à chaque pièce : pas d’écrasement (upsert) à autoriser. Un refus du stockage n’est traduit en
+    // DOCUMENT_LOCKED que si l’état relu le confirme (question close entre-temps) ; sinon l’erreur reste celle du stockage.
+    const signedRes = await this.sb.storage.from(BUCKET).createSignedUploadUrl(path);
+    if (signedRes.error) {
+      const now = unwrapMaybe(await this.sb.from('tranches').select('status').eq('id', trancheId).maybeSingle(), 'addInfoDocument');
+      if (now?.status !== 'INFO_REQUESTED') throw new ApiError('DOCUMENT_LOCKED', 'Pièces non modifiables : aucune question en cours sur cette demande');
+    }
+    const signed = unwrap(signedRes, 'createSignedUploadUrl');
+    try {
+      await this.uploader({ url: signed.signedUrl, headers: { 'content-type': mimeType, apikey: this.opts.anonKey } },
+        { uri: file.uri, mimeType, sizeBytes: file.sizeBytes });
+    } catch (e) {
+      throw e instanceof ApiError ? e : new ApiError('UPLOAD_FAILED', 'L’envoi a échoué');
+    }
+    const o = unwrap(await this.sb.rpc('add_info_document', {
+      p_tranche: trancheId, p_path: path, p_name: file.name, p_mime: mimeType, p_size: file.sizeBytes, p_hash: contentHash,
+    }), 'addInfoDocument') as Record<string, unknown>;
+    return {
+      id: String(o.id), trancheId, name: String(o.name ?? file.name), mimeType, sizeBytes: file.sizeBytes, contentHash,
+      reuseCount: Number(o.reuseCount ?? 0), uploadedAt: toIso(String(o.uploadedAt)),
+    };
+  }
+  /** Lot D (T2) : demandes de l’initiateur (requester_requests). */
+  async listMyRequests(): Promise<RequesterRequest[]> {
+    return toRequesterRequests(unwrap(await this.sb.rpc('requester_requests'), 'listMyRequests'));
   }
   /** Lot C (T2) : espace de vérification du payeur (payer_request_view). */
   async getRequestView(trancheId: string): Promise<RequestView> {
