@@ -50,6 +50,17 @@ select 'fee_schedule', '(absent)',
        'barème des frais décidé (point ouvert 9), ou « aucun frais » accepté par écrit'
  where not exists (select 1 from app_config where key = 'fee_schedule')
 union all
+select 'payment_methods', coalesce((select value from app_config where key = 'payment_methods'), '(absent)'),
+       'moyens de paiement réellement ouverts par le partenaire, par devise (lot C, point ouvert 15) : vérifier la liste'
+union all
+select 'step_up_threshold', (select value from app_config where key = 'step_up_threshold'),
+       'seuil posé : risque connu C-9 réexaminé (otp ne distingue pas SMS et e-mail) et fenêtre step_up_window_seconds fixée (points 16, 17)'
+ where exists (select 1 from app_config where key = 'step_up_threshold')
+union all
+select 'reject_request(uuid, text)', 'exécutable',
+       'ancienne signature à texte libre : fermée à authenticated (lot C, 0048)'
+ where has_function_privilege('authenticated', 'reject_request(uuid, text)', 'execute')
+union all
 select 'fonction exécutable par anon', p.oid::regprocedure::text,
        'aucune fonction du schéma public exécutable par anon (lot X-C, T8)'
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

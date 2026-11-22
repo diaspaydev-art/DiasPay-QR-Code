@@ -509,3 +509,54 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 
 - **Date** : 21 novembre 2026 (lot B, T4)
 - **Choisi** : le comportement de Supabase (rattachement automatique d’une identité dont l’adresse est **vérifiée** et identique à celle d’un compte existant) ; `enable_manual_linking` reste désactivé. Conflit (adresse inscrite mais jamais confirmée, identité déjà liée ailleurs) : `ACCOUNT_CONFLICT`, message explicite. Le simulateur reproduit ce comportement ; **à vérifier avec les identifiants réels du client** (aucun essai possible sans projet Google Cloud ni compte Apple Developer).
+
+## C-1 — Une seule lecture pour l’espace de vérification du payeur
+
+- **Date** : 21 novembre 2026 (lot C, T2 ; critères P-01, D-05, T-02)
+- **Choisi** : `payer_request_view(p_tranche)` (0041) renvoie tout ce que l’espace affiche : nom et niveau vérifiés de l’initiateur et sa place, montant, objet, bénéficiaire, établissement payé (niveau seulement s’il est rattaché à un compte, sinon le badge « vérifié »), TrustToken et son état, pièces (consultée par moi, nombre de réutilisations ailleurs), échéancier, chronologie, éléments du libellé de suivi. Réservée au payeur ; un étranger reçoit `TRANCHE_NOT_FOUND` comme pour une demande inexistante ; aucun numéro de téléphone. La ville de l’initiateur n’est enregistrée nulle part : elle n’est pas affichée (écart avec la maquette).
+
+## C-2 — Chronologie en liste blanche, acteur toujours un rôle ; `audit_log` réservé au personnel
+
+- **Date** : 21 novembre 2026 (lot C, T2 ; revue de T8 : `TOKEN_ISSUED`, 0048)
+- **Choisi** : `request_timeline(p_tx)` et la lecture du payeur ne montrent que 22 événements (`_timeline_events`, miroir `TIMELINE_EVENTS` de `@diaspay/domain`), dont `TOKEN_ISSUED` (« TrustToken généré », spécification du TrustToken, cahier §3.C) ; l’acteur est `YOU`, `PAYER`, `REQUESTER`, `PROVIDER`, `STAFF` ou `SYSTEM`, jamais un identifiant ni un nom ; aucun texte libre. La lecture directe de `audit_log` est retirée aux parties (elle exposait identifiants et contenus) ; le personnel la garde (bureau de contrôle, reçu vérifié par des fonctions du serveur). Le simulateur garde son journal complet pour ses propres tests (`journal()`).
+
+## C-3 — PDF ouvert dans le lecteur du téléphone
+
+- **Date** : 21 novembre 2026 (lot C, T3, décision 4 ; écart avec F5-03)
+- **Choisi** : une image s’affiche dans l’application ; un PDF est copié dans le cache de l’application puis proposé au système (« Ouvrir avec… »), sans paquet supplémentaire. L’adresse signée (une minute) n’est jamais confiée au navigateur. La consultation est journalisée par `get_document_access` avant l’ouverture.
+
+## C-4 — Refus à motif stable
+
+- **Date** : 21 novembre 2026 (lot C, T4, décision 5 ; critère P-09)
+- **Choisi** : `reject_request(p_tranche, p_reason_code, p_note)` (0042) : `NOT_RECOGNISED`, `AMOUNT_MISMATCH`, `INSUFFICIENT_DOCUMENTS` ou `OTHER`, précision facultative (3 à 2 000 caractères si présente) ; le code est rangé dans `request_messages.reason_code` et journalisé. L’ancienne signature (texte libre) reste dans la base mais n’est plus exécutable par `authenticated` (0048). L’initiateur voit la question ou le motif du payeur dans le détail de l’opération et répond à la question.
+
+## C-5 — Frais « à fixer », jamais 0
+
+- **Date** : 21 novembre 2026 (lot C, T5, décision 1 ; critère P-03)
+- **Choisi** : sans barème `fee_schedule`, ou pour un poste absent du barème, le frais vaut `null` et s’affiche « À fixer » ; le total débité est `null` dès qu’un frais manque. Hors `mock_mode`, `accept_and_pay` refuse (`FEES_NOT_CONFIGURED`) : aucun total inventé. En développement, le paiement reste possible : le devis porte `devOnlyTotalMinor` (débit sans frais), affiché comme valeur de test, et la tentative enregistre 0 de frais.
+
+## C-6 — Moyens de paiement déclarés par le serveur, devise du payeur selon son pays
+
+- **Date** : 21 novembre 2026 (lot C, T5, décisions 2 et 3)
+- **Choisi** : `app_config.payment_methods` par devise débitée (0043) ; absent ou vide : aucun moyen, `PAYMENT_METHOD_UNAVAILABLE`. Liste `dev_only` posée en `mock_mode` (carte, compte à l’étranger, mobile money) ; `SIMULATED` n’est accepté qu’en développement. L’écran n’a aucune liste en dur. La devise débitée est déduite du pays du profil (`payerCurrency`, table de `@diaspay/domain` : zone euro, CEMAC, États-Unis) ; pays inconnu ou sans cotation : devise de la demande, sans montant indicatif.
+
+## C-7 — Refus avant paiement : une raison par cas
+
+- **Date** : 21 novembre 2026 (lot C, T6 ; critère P-05)
+- **Choisi** : `OPERATION_SUSPENDED` pour une opération suspendue (au lieu de `TX_NOT_ACTIVE`) ; `NOT_PAYABLE` porte le statut de la demande (`detail.status`) ; `TOKEN_REVOKED` porte le motif de révocation connu du serveur (`detail.reason`), affiché après un message neutre (« sa référence n’est plus valide »). `LIMIT_EXCEEDED` ne montre jamais de chiffre. Migrations 0044 et 0045 (correctif : le détail est passé à `_err` en texte).
+
+## C-8 — Suivi du paiement tiré de la chronologie
+
+- **Date** : 21 novembre 2026 (lot C, T6 ; critères P-06 à P-08, P-11)
+- **Choisi** : l’écran « Paiement » lit la même lecture du payeur, rafraîchie par le temps réel : `ACCEPTED` = en cours ; `PAID` = « Demande payée » (ou « Échéance payée ») avec le logo ; `SUBMITTED` après un `PAYMENT_FAILED` = échec, « Réessayer » avec un nouveau devis. Une clé d’idempotence par écran de paiement ; double appui : une seule tentative. Le reçu montre « Demandé par » à partir du nom vérifié lu par le payeur (ou du profil de l’initiateur), sans migration.
+
+## C-9 — Authentification renforcée selon le risque, inactive sans seuil
+
+- **Date** : 21 novembre 2026 (lot C, T7, décision 7 ; exigence 5.2 du cahier)
+- **Choisi** : `step_up_threshold` par devise de la demande, **absent par défaut** ; au-delà du seuil, `accept_and_pay` exige une entrée `otp` de la revendication `amr` du jeton, plus récente que `step_up_window_seconds` (300 s, `dev_only`), sinon `STEP_UP_REQUIRED` ; l’application envoie le code SMS au numéro du compte, le fait vérifier (nouvelle session, même compte) et reprend le paiement avec la même clé. Seuil sans fenêtre : `NOT_CONFIGURED`. Correctif 0047 : sans seuil, la fenêtre n’est jamais lue (un projet de production sans fenêtre ne refuse rien).
+- **Risque connu** : la méthode `otp` ne distingue pas un code SMS d’un code reçu par e-mail. L’application ne propose pas la connexion par code e-mail, mais l’API la permet. À réexaminer dès qu’un seuil sera fixé (liste de contrôle, point 64).
+
+## C-10 — Teinte d’erreur pour les actions destructrices
+
+- **Date** : 21 novembre 2026 (lot C, T3)
+- **Choisi** : les boutons « danger » et « destructif » prennent la teinte d’erreur `#9B1C1C` ; le rouge du drapeau `#CE1126` reste réservé au logo (identité visuelle). Le changement touche aussi les écrans existants qui utilisaient ces boutons.

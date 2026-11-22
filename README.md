@@ -57,6 +57,21 @@ prestation sont refusés, sauf en développement (`expo start`) et dans l’expo
   `E2E_STAFF_PASSWORD` (`.env.local` à la racine, seul endroit lu) transmise par l’environnement
   (`( set -a; . ./.env.local; set +a; pnpm test:supabase )`) ; voir docs/supabase-setup.md §12.
 
+## Payer une demande (lot C)
+
+- **Espace de vérification** : le payeur ouvre la demande depuis l’alerte, la liste ou l’accueil (jamais par un lien) ; il
+  y voit l’identité vérifiée du demandeur et son niveau, le montant, l’objet, le bénéficiaire, l’établissement payé, les
+  pièces (ouverture journalisée ; image dans l’application, PDF dans le lecteur du téléphone) et l’historique.
+- **Décisions** : accepter et payer, demander des informations, contester, refuser (motif stable) ; principe d’un
+  échéancier sans aucun paiement à l’avance.
+- **Devis** : montant indicatif dans la devise du payeur, taux, chaque frais et total ; « À fixer » tant que le barème
+  `fee_schedule` manque (décision C-5) ; moyens de paiement déclarés par le serveur (`payment_methods`).
+- **Paiement** : confirmation du montant et du bénéficiaire, vérification de l’appareil, « Paiement en cours », puis
+  « payée » sur l’événement signé du partenaire ; échec : « Réessayer ». Authentification renforcée par code SMS au-delà
+  d’un seuil, **inactive** tant que `step_up_threshold` n’est pas posé (décision C-9).
+- **Tests** : SQL `10_lotc.sql` ; suite de contrat et bout en bout comme au lot B. Le bout en bout pose le scénario
+  « échec » du simulateur (`sim_payment_scenario`) : lancer les suites l’une après l’autre.
+
 ## Parcours de démarrage (lot 1)
 | Situation | Parcours |
 |---|---|

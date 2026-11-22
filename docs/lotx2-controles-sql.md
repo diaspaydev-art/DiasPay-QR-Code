@@ -477,3 +477,22 @@ dans `09_lotb.sql` (93 vérifications).
   le N2 exige l’extrait RCCM, l’attestation NIU, le justificatif d’activité et les informations de l’activité, et passe en
   voie `MANUAL` ; le test prend le dossier en charge et l’accorde avec un validateur non partie (`claim_enrolment_case`,
   `decide_enrolment`). Le contrôle « N2 sans justificatif d’activité refusé » garde son code.
+
+## Lot C : contrôles modifiés (0041 à 0048)
+
+Aucun contrôle supprimé sans remplaçant. Les nouveaux contrôles du lot C sont dans `10_lotc.sql` (88 vérifications).
+
+- `01_lot4.sql`, « demo_review écrit le journal d’audit » : le décompte de `audit_log` est fait avec les droits du
+  propriétaire (`t.admin()`), puis la session de la partie est rétablie → 0041 retire aux parties la lecture directe du
+  journal (décision C-2). Ce qui est vérifié ne change pas.
+- `03_lotx.sql`, « rejet réservé au payeur », « motif de rejet obligatoire », rejet accepté : appels passés à la signature à
+  code de motif `reject_request(tranche, code, précision)` (`OTHER`, code vide, `NOT_RECOGNISED`) → 0048 ferme l’ancienne
+  signature à `authenticated` (décision C-4). Mêmes codes attendus (`PAYER_ONLY`, `REASON_REQUIRED`, `REJECTED`).
+- `06_lotx2_p2.sql`, partie X5, « devis dans la devise de la demande » et « devis EUR simulé » : sans barème, le total et
+  les frais sont `null` (« à fixer ») et le débit sans frais est `devOnlyTotalMinor` → 0043 (décision C-5) ; taux,
+  montants et source inchangés.
+- `08_lota.sql`, refus de la demande B : appel passé à la signature à code de motif (`AMOUNT_MISMATCH`) → 0048.
+- Suite de contrat, « X1 » : vérifie `TOKEN_ISSUED` (« TrustToken généré », 0048) puis `TOKEN_REISSUED` dans la chronologie ;
+  le refus du parcours X2 porte un code de motif ; le devis en euros attend des frais `null`.
+- Tests propres au simulateur (`lot3b`, `mockApi`, `need`) : lecture du journal complet par `journal()` (réservé aux tests),
+  `timeline()` étant désormais la chronologie en liste blanche.

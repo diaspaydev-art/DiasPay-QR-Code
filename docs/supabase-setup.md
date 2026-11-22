@@ -233,7 +233,7 @@ dépose une demande N2 pour essayer le bureau de contrôle.
 |---|---|---|
 | `scripts/db.sh seed-staff` (avant les suites ci-dessous) | comptes du personnel et du lot B remis à zéro, relus (adresse confirmée, mot de passe posé), puis connexion d’essai par Supabase Auth ; échec explicite sinon | `SUPABASE_DB_PASSWORD`, `E2E_STAFF_PASSWORD` |
 | `( set -a; . ./.env.local; set +a; pnpm test:supabase )` | suite de contrat contre le projet hébergé (67 tests) | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `E2E_STAFF_PASSWORD` |
-| `( set -a; . ./.env.local; set +a; pnpm test:e2e:supabase )` | bout en bout mobile (export web, 19 étapes) | les mêmes |
+| `( set -a; . ./.env.local; set +a; pnpm test:e2e:supabase )` | bout en bout mobile (export web) ; lot C : espace de vérification, décisions, devis, paiement, échec et nouvel essai | les mêmes, et `SUPABASE_DB_PASSWORD` : le scénario « échec » du simulateur est posé par `scripts/db.sh` (lancer les suites l’une après l’autre) |
 | `pnpm --filter @diaspay/web build && ( set -a; . ./.env.local; set +a; pnpm --filter @diaspay/web e2e )` | bureau de contrôle (Playwright) | `E2E_STAFF_PASSWORD` (environnement) ; URL et clé publique dans `apps/web/.env.local` |
 | `( set -a; . ./.env.local; set +a; supabase config push )` | application des réglages `[auth]` (points 55, 60 et 61 de la liste de contrôle) | `SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN`, `SUPABASE_AUTH_SMTP_*`, `SUPABASE_AUTH_EXTERNAL_*` |
 
