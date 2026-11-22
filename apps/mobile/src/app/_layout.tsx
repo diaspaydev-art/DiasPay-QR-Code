@@ -23,7 +23,7 @@ import { OfflineBanner } from '@/ui/states';
 import { API_MODE, MISSING_CONFIG } from '@/state/backend';
 import { bootstrap, useSession } from '@/state/auth';
 import { canSetup, canSetupProfile, canUseApp } from '@/lib/flow';
-import { apiReleaseReason, apiReleaseViolation, demoReleaseViolation, deviceAuthReleaseViolation } from '@/lib/releaseGuard';
+import { apiReleaseReason, apiReleaseViolation, demoReleaseViolation, deviceAuthReleaseViolation, e2eScanReleaseViolation } from '@/lib/releaseGuard';
 import { useI18n } from '@/i18n';
 
 // L’écran de lancement natif reste affiché tant que la police n’est pas chargée.
@@ -41,8 +41,13 @@ const API_REASON = apiReleaseReason(process.env.EXPO_PUBLIC_API);
 const DEVICE_AUTH_IN_RELEASE = deviceAuthReleaseViolation({
   dev: __DEV__, skip: process.env.EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH, allow: process.env.EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE,
 });
-type BlockReason = 'demo' | 'api' | 'deviceAuth';
-const BLOCKED_IN_RELEASE: BlockReason | null = DEMO_IN_RELEASE ? 'demo' : API_IN_RELEASE ? 'api' : DEVICE_AUTH_IN_RELEASE ? 'deviceAuth' : null;
+// Lot E (T6) : export qui contient l’injection d’un QR lu (tests de bout en bout) : même blocage.
+const E2E_SCAN_IN_RELEASE = e2eScanReleaseViolation({
+  dev: __DEV__, e2eScan: process.env.EXPO_PUBLIC_E2E_SCAN, allow: process.env.EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE,
+});
+type BlockReason = 'demo' | 'api' | 'deviceAuth' | 'e2eScan';
+const BLOCKED_IN_RELEASE: BlockReason | null = DEMO_IN_RELEASE ? 'demo' : API_IN_RELEASE ? 'api' : DEVICE_AUTH_IN_RELEASE ? 'deviceAuth'
+  : E2E_SCAN_IN_RELEASE ? 'e2eScan' : null;
 
 // Mode Supabase : le cache des requêtes est conservé sur l’appareil (dernières données connues hors connexion).
 // Le simulateur a sa propre persistance ; son cache n’est pas conservé.
@@ -79,6 +84,8 @@ function DemoInReleaseBlocked({ reason }: { reason: BlockReason }) {
       ? '[DiasPay] Anomalie de build : EXPO_PUBLIC_DEMO=1 dans un build de production. Application bloquée.'
       : reason === 'deviceAuth'
         ? '[DiasPay] Anomalie de build : EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH=1 dans un build de production. Application bloquée.'
+        : reason === 'e2eScan'
+        ? '[DiasPay] Anomalie de build : EXPO_PUBLIC_E2E_SCAN dans un build de production. Application bloquée.'
         : '[DiasPay] Anomalie de build : EXPO_PUBLIC_API absente ou différente de « supabase » dans un build de production. Application bloquée.');
   }, [reason]);
   return (
@@ -87,6 +94,7 @@ function DemoInReleaseBlocked({ reason }: { reason: BlockReason }) {
       <Text style={st.blockedText}>
         {reason === 'demo' ? t('demoInReleaseText')
           : reason === 'deviceAuth' ? t('deviceAuthInReleaseText')
+          : reason === 'e2eScan' ? t('e2eScanInReleaseText')
           : t(`apiInReleaseText_${API_REASON}`, { value: (process.env.EXPO_PUBLIC_API ?? '').trim() })}
       </Text>
     </View>

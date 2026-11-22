@@ -56,3 +56,17 @@ describe('lot E : lecteur du client', () => {
     expect(shouldHandle({ text: 'a', at: 0 }, 'b', 10)).toBe(true);
   });
 });
+
+import { e2eScanReleaseViolation } from '../src/lib/releaseGuard';
+
+// Lot E (T6, décision 6) : la garde de publication refuse un build de production qui contient l’injection de QR.
+describe('lot E : garde de publication et injection de QR des tests', () => {
+  it('build de production avec EXPO_PUBLIC_E2E_SCAN : bloqué ; build interne déclaré ou développement : permis', () => {
+    expect(e2eScanReleaseViolation({ dev: false, e2eScan: '1' })).toBe(true);
+    expect(e2eScanReleaseViolation({ dev: false, e2eScan: 'oui' })).toBe(true);
+    expect(e2eScanReleaseViolation({ dev: false, e2eScan: '1', allow: '1' })).toBe(false);
+    expect(e2eScanReleaseViolation({ dev: true, e2eScan: '1' })).toBe(false);
+    expect(e2eScanReleaseViolation({ dev: false })).toBe(false);
+    expect(e2eScanReleaseViolation({ dev: false, e2eScan: ' ' })).toBe(false);
+  });
+});

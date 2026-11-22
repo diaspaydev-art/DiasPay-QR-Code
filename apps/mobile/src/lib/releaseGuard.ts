@@ -35,3 +35,13 @@ export function apiReleaseReason(api: string | undefined): ApiReleaseReason {
 export function deviceAuthReleaseViolation(env: { dev: boolean; skip?: string; allow?: string }): boolean {
   return !env.dev && env.skip === '1' && env.allow !== '1';
 }
+
+/**
+ * Lot E (T6) : EXPO_PUBLIC_E2E_SCAN=1 installe la fonction d’injection d’un QR lu (tests de bout en bout dans un navigateur,
+ * sans caméra) ; elle n’est compilée que si la variable est posée (voir app/store/scan.tsx). Elle ne doit jamais figurer dans
+ * un build de production : même blocage, sauf build interne déclaré (l’export web des tests, qui pose aussi
+ * EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE=1).
+ */
+export function e2eScanReleaseViolation(env: { dev: boolean; e2eScan?: string; allow?: string }): boolean {
+  return !env.dev && !!env.e2eScan?.trim() && env.allow !== '1';
+}

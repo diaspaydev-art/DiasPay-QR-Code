@@ -24,6 +24,12 @@
  * - Erreur de fréquence de Supabase (« only request this after N seconds ») : attente du délai puis nouvel essai.
  *   L’inscription avec code reçu par e-mail n’est pas couverte ici : le service d’e-mail de développement ne livre pas
  *   les codes (suite de contrat sur le simulateur).
+ * - Lot E : vente en magasin. Le commerçant (compte 12, N2) crée la vente dans l’interface ; le client (compte 11, second
+ *   contexte du navigateur) lit le QR par la fonction d’injection des tests (EXPO_PUBLIC_E2E_SCAN, export interne seulement :
+ *   aucun champ à l’écran), la référence étant obtenue par l’API du commerçant (le QR affiché n’est pas lu par une caméra).
+ *   Vente, prise en charge, paiement par le parcours du lot C, « Vente payée » chez le commerçant en temps réel, reçu ; QR
+ *   déjà utilisé, QR expiré, QR étranger ; refus par le client et « Refaire la vente ». Garde de publication : un export de
+ *   production qui contient l’injection est bloqué ; un export de production sans la variable ne la contient pas.
  * - Ne couvre pas : biométrie, caméra (scan), réencodage des photos, stockage sécurisé, notifications : tests sur téléphone.
  */
 import { spawnSync } from 'node:child_process';
@@ -42,6 +48,7 @@ const OUT = path.join(os.tmpdir(), 'diaspay-e2e-supabase');
 const DIST = path.join(OUT, 'dist');
 const DIST_EMPTY = path.join(OUT, 'dist-unconfigured');
 const DIST_EMPTY_INTERNAL = path.join(OUT, 'dist-unconfigured-internal');
+const DIST_SCAN_PROD = path.join(OUT, 'dist-e2e-scan-production');
 const URL = process.env.SUPABASE_TEST_URL;
 const KEY = process.env.SUPABASE_TEST_ANON_KEY;
 const PHONE = '+33639980011';
@@ -164,6 +171,43 @@ async function payerAttempts(trancheId) {
   return (data ?? []).length;
 }
 
+// ——— Lot E : vente en magasin (API des comptes de test) ———
+/** Nouveau QR de présentation d’une vente, émis par le commerçant (l’ancien est révoqué) : la référence que lirait la caméra. */
+async function merchantQr(trancheId) {
+  const { sb } = await testSession(REQUESTER_PHONE);
+  const { data, error } = await sb.rpc('issue_presentation_token', { p_request: trancheId });
+  await sb.auth.signOut();
+  if (error || !data?.reference) throw new Error(`QR du commerçant : ${error?.message ?? 'aucune référence'}`);
+  return data.reference;
+}
+/** Vente créée par le commerçant par l’API (scénarios du QR expiré). */
+async function saleByApi(detail, amountMinor = 4000) {
+  const { sb } = await testSession(REQUESTER_PHONE);
+  const { data, error } = await sb.rpc('create_sale', { p_amount_minor: amountMinor, p_detail: detail });
+  await sb.auth.signOut();
+  if (error || !data?.qr?.reference) throw new Error(`vente par l’API : ${error?.message ?? 'aucun QR'}`);
+  return data;
+}
+/** Nom affiché du commerçant (compte 12), lu dans son profil. */
+async function merchantName() {
+  const { sb, uid } = await testSession(REQUESTER_PHONE);
+  const { data } = await sb.from('profiles').select('full_name').eq('id', uid).single();
+  await sb.auth.signOut();
+  return (data?.full_name ?? '').trim();
+}
+/** Fait expirer les QR d’une vente (développement seulement, par scripts/db.sh). */
+function expireSaleQr(trancheId) {
+  if (!/^[0-9a-f-]{36}$/.test(trancheId)) throw new Error('identifiant de demande invalide');
+  const r = spawnSync(path.join(ROOT, 'scripts/db.sh'), ['psql', '-q', '-c', `update presentation_tokens set expires_at = now() - interval '1 second' where tranche_id = '${trancheId}'`],
+    { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (r.status !== 0) throw new Error('expiration du QR non posée');
+}
+/** Le lecteur du client « lit » un QR : fonction d’injection des tests (aucun champ à l’écran). */
+async function injectScan(text) {
+  await page.waitForFunction(() => typeof globalThis.__diaspayE2EScan === 'function', undefined, { timeout: 20_000 });
+  await page.evaluate((t) => globalThis.__diaspayE2EScan(t), text);
+}
+
 function exportWeb(outDir, env) {
   const r = spawnSync('pnpm', ['exec', 'expo', 'export', '--platform', 'web', '--output-dir', outDir], { cwd: APP, stdio: 'inherit', env });
   if (r.status !== 0) process.exit(r.status ?? 1);
@@ -173,16 +217,25 @@ function exportWeb(outDir, env) {
 if (!process.argv.includes('--no-build')) {
   fs.rmSync(OUT, { recursive: true, force: true });
   console.log('Export web relié au projet Supabase de développement…');
-  const base = { ...process.env, EXPO_PUBLIC_DEMO: '', EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '', EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH: '' };
+  const base = { ...process.env, EXPO_PUBLIC_DEMO: '', EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '', EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH: '', EXPO_PUBLIC_E2E_SCAN: '' };
   // Lot A (T8b) : le navigateur ne peut pas vérifier le propriétaire (biométrie ou code) ; l’export de test le déclare.
   // Export interne déclaré (ALLOW_DEMO_IN_RELEASE) : sinon la garde de publication bloque ce réglage (deviceAuthReleaseViolation).
-  exportWeb(DIST, { ...base, EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH: '1', EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
+  // Lot E (T6) : injection d’un QR lu (EXPO_PUBLIC_E2E_SCAN), permise dans cet export interne déclaré seulement.
+  exportWeb(DIST, { ...base, EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
   console.log('Export web sans configuration…');
   // EXPO_NO_DOTENV : aucun fichier .env lu ; variables vidées.
   const unconfigured = { ...base, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_API: '', EXPO_PUBLIC_SUPABASE_URL: '', EXPO_PUBLIC_SUPABASE_ANON_KEY: '' };
   exportWeb(DIST_EMPTY, unconfigured);
   // Build interne déclaré : la garde de boutique le laisse passer ; c’est alors l’écran « Configuration manquante ».
   exportWeb(DIST_EMPTY_INTERNAL, { ...unconfigured, EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1' });
+  // Lot E (T6) : export de production (sans build interne déclaré) qui contient l’injection : la garde doit le bloquer.
+  console.log('Export de production avec l’injection de QR des tests…');
+  exportWeb(DIST_SCAN_PROD, { ...base, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
+}
+/** Lot E (T6) : un export contient-il la fonction d’injection des tests ? (recherche dans les fichiers JavaScript produits) */
+function bundleHasInjection(dir) {
+  const files = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.js'));
+  return files.some((f) => fs.readFileSync(path.join(dir, f), 'utf8').includes('__diaspayE2EScan'));
 }
 
 // ——— 2. Serveurs statiques (repli sur index.html pour les routes) ———
@@ -201,7 +254,7 @@ async function serve(dir) {
 // ——— 3. Parcours ———
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
-const page = await context.newPage();
+let page = await context.newPage();   // lot E : réassignée (commerçant, puis client dans un second contexte)
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -564,6 +617,112 @@ try {
   }
   step('le payeur la voit avec l’identité vérifiée du prestataire (N2) [S-06]');
 
+  // ——— Lot E (T6) : vente en magasin. Commerçant : compte 12 (N2), dans ce contexte ; client : compte 11, second contexte.
+  const merchantPage = page;
+  const merchant = await merchantName();
+  await page.goto(`${main.base}/home`, { waitUntil: 'networkidle' });
+  await tap('Nouvelle vente');
+  await see('Le client verra votre nom et ce montant', 20_000, false);
+  const saleDetail = `Ordonnance E2E ${Date.now()}`;
+  await fill('Montant (FCFA)', '25000');
+  await fill('Détail', saleDetail);
+  await tap('Afficher le QR');
+  await see('Montrez ce QR au client', 20_000);
+  await see('usage unique', 10_000, false);
+  await see('Ce QR ne contient aucun lien', 5_000, false);
+  if (!(await topmost(page.locator('[aria-label^="QR de présentation de la vente"]')))) throw new Error('QR de présentation absent');
+  const saleTr = page.url().match(/\/sale\/([0-9a-f-]{36})/)?.[1];
+  if (!saleTr) throw new Error(`adresse de la vente inattendue : ${page.url()}`);
+  step('commerçant N2 : nouvelle vente (montant, détail), QR de présentation sans lien, usage unique, compte à rebours [M-01]');
+
+  // Client : second contexte (même navigateur), connexion du compte 11.
+  const clientContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const clientPage = await clientContext.newPage();
+  clientPage.on('pageerror', (e) => pageErrors.push(e.message));
+  page = clientPage;
+  await page.goto(main.base, { waitUntil: 'networkidle' });
+  await sleep(1500);
+  if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
+  await tap('Continuer avec mon numéro');
+  await fill('Téléphone', '6 39 98 00 11');
+  await requestCodeInUi();
+  await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
+  await page.keyboard.type('123456'); await sleep(200);
+  await tap('Valider');
+  await passBiometricsIfShown('Nouvelle demande');
+  await click(page.locator('[aria-label="Scanner un QR"]'));
+  await see('Seuls les QR DiasPay sont reconnus', 20_000, false);
+  if (await topmost(page.locator('input'))) throw new Error('le lecteur affiche un champ de saisie');
+  await injectScan('https://exemple.com/payer?montant=25000');
+  await see('Ce QR n’est pas un QR DiasPay de paiement en magasin.', 10_000);
+  await tap('Scanner de nouveau');
+  step('client : lecteur ouvert depuis l’accueil, aucun champ ; QR étranger : message neutre, rien envoyé');
+  const ref1 = await merchantQr(saleTr);
+  await injectScan(`DPP1:${ref1}`);
+  await see('Paiement en magasin', 20_000);
+  await see(saleDetail, 10_000);
+  if (merchant) await see(merchant, 5_000, false);
+  await see('ils viennent du serveur DiasPay, pas du QR', 5_000, false);
+  step('client : QR pris en charge ; commerçant, montant et détail lus auprès du serveur [M-02]');
+
+  page = merchantPage;
+  await see('Le client a scanné le QR', 30_000);
+  step('commerçant : « Le client a scanné le QR » (temps réel)');
+
+  page = clientPage;
+  await click(page.getByRole('button', { name: /^Payer / }));
+  await see('Total débité', 20_000);
+  await click(page.getByRole('button', { name: /^Payer / }));
+  await see('Confirmez le paiement', 10_000);
+  await tap('Confirmer (Face ID, empreinte ou code)');
+  await see('Demande payée', 120_000);
+  await tap('Voir le reçu');
+  await see(saleDetail, 20_000, false);
+  step('client : paiement par le parcours du lot C, « Demande payée », reçu [M-03]');
+
+  page = merchantPage;
+  await see('Vente payée', 60_000);
+  await see('reçu envoyé au client', 5_000, false);
+  step('commerçant : « Vente payée » en temps réel, reçu envoyé au client [M-04]');
+
+  page = clientPage;
+  await page.goto(`${main.base}/store/scan`, { waitUntil: 'networkidle' });
+  await injectScan(`DPP1:${ref1}`);
+  await see('Ce QR a déjà été utilisé.', 15_000);
+  await tap('Scanner de nouveau');
+  step('QR déjà utilisé : refusé [M-06]');
+  const expired = await saleByApi(`Savon E2E ${Date.now()}`);
+  expireSaleQr(expired.trancheId);
+  await injectScan(`DPP1:${expired.qr.reference}`);
+  await see('Ce QR a expiré.', 15_000, false);
+  step('QR expiré : refusé [M-06]');
+
+  // Refus par le client : « Refusée par le client », puis « Refaire la vente » (même montant, même détail).
+  page = merchantPage;
+  await tap('Nouvelle vente');
+  const refusedDetail = `Pagne E2E ${Date.now()}`;
+  await fill('Montant (FCFA)', '8000');
+  await fill('Détail', refusedDetail);
+  await tap('Afficher le QR');
+  await see('Montrez ce QR au client', 20_000);
+  const refusedTr = page.url().match(/\/sale\/([0-9a-f-]{36})/)?.[1];
+  if (!refusedTr) throw new Error(`adresse de la vente inattendue : ${page.url()}`);
+  page = clientPage;
+  await page.goto(`${main.base}/store/scan`, { waitUntil: 'networkidle' });
+  await injectScan(`DPP1:${await merchantQr(refusedTr)}`);
+  await see(refusedDetail, 20_000);
+  await tap('Refuser');
+  await see('Vente refusée. Le commerçant en est informé.', 15_000);
+  page = merchantPage;
+  await see('Refusée par le client', 30_000);
+  await tap('Refaire la vente');
+  await see('Le client verra votre nom et ce montant', 20_000, false);
+  const again = await visible(page.locator('input[aria-label="Détail"]')).inputValue();
+  if (again !== refusedDetail) throw new Error(`« Refaire la vente » : détail repris attendu, obtenu « ${again} »`);
+  step('client : « Refuser » (motif OTHER) ; commerçant : « Refusée par le client », « Refaire la vente » avec le même détail [M-05]');
+  await clientContext.close();
+  page = merchantPage;
+
   // Lot B (T3, T5) : compte créé par e-mail, sans numéro (lotb.e2e@diaspay.test, remis sans numéro au début de l’étape) :
   // connexion par adresse et mot de passe, puis l’étape du téléphone s’impose avant le profil [C-05].
   if (STAFF_PASSWORD) {
@@ -619,6 +778,18 @@ try {
     await see('Votre identité est vérifiée', 30_000);
     step('vérification N1 : pièce recto et verso, selfie, consentement ; KYC simulé ; « Identité vérifiée »');
   }
+
+  // Lot E (T6, décision 6) : l’injection n’existe que dans l’export qui la déclare ; un export de production qui la
+  // contient est bloqué par la garde de publication.
+  if (!bundleHasInjection(DIST)) throw new Error('export des tests sans la fonction d’injection');
+  if (bundleHasInjection(DIST_EMPTY)) throw new Error('export de production sans EXPO_PUBLIC_E2E_SCAN : la fonction d’injection y figure');
+  const scanProd = await serve(DIST_SCAN_PROD);
+  try {
+    await page.goto(scanProd.base, { waitUntil: 'networkidle' });
+    await see('Build non conforme', 20_000);
+    await see('EXPO_PUBLIC_E2E_SCAN', 5_000, false);
+  } finally { scanProd.server.close(); }
+  step('garde de publication : export de production avec EXPO_PUBLIC_E2E_SCAN bloqué ; sans la variable, aucune injection livrée');
 
   // Sans configuration : build de production bloqué par la garde de boutique (inchangée) ; build interne déclaré ou
   // développement : écran « Configuration manquante ». Jamais de repli sur le simulateur.

@@ -28,6 +28,7 @@ export default function SaleScreen() {
   const { t, money, locale, errorText } = useI18n();
   const { session } = useSession();
   const q = useMyRequestsQuery();
+  const refetch = q.refetch;   // stable (TanStack Query) : l’objet q change à chaque rendu (compte à rebours)
   const r = q.data?.find((x) => x.tranches[0]?.id === trancheId);
   const tr = r?.tranches[0];
   const stage = saleStage(r);
@@ -42,6 +43,14 @@ export default function SaleScreen() {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, [stage]);
+
+  // La prise en charge par le client n’écrit que dans les parties de l’opération, que le temps réel ne suit pas : tant que
+  // la vente attend (QR affiché ou client en train de décider), relecture toutes les 5 s en plus du temps réel.
+  useEffect(() => {
+    if (stage !== 'SHOW_QR' && stage !== 'SCANNED') return;
+    const id = setInterval(() => { void refetch(); }, 5000);
+    return () => clearInterval(id);
+  }, [stage, refetch]);
 
   // Renouvellement automatique : QR absent (redémarrage) ou expiré.
   useEffect(() => {

@@ -61,6 +61,16 @@ export default function StoreScan() {
     }
   }, []);
 
+  // Lot E (T6) : injection d’un QR lu, pour les tests de bout en bout dans un navigateur (sans caméra). Compilée seulement
+  // si EXPO_PUBLIC_E2E_SCAN est posée (variable remplacée à la compilation ; sinon la branche est retirée du code livré) ;
+  // aucun champ à l’écran. La garde de publication bloque un build de production qui la contient (e2eScanReleaseViolation).
+  useEffect(() => {
+    if (!process.env.EXPO_PUBLIC_E2E_SCAN) return undefined;
+    const g = globalThis as { __diaspayE2EScan?: (text: string) => void };
+    g.__diaspayE2EScan = (text: string) => { void handle(text); };
+    return () => { delete g.__diaspayE2EScan; };
+  }, [handle]);
+
   const native = Platform.OS !== 'web';
   const granted = !!permission?.granted;
   const cameraOn = native && granted && focused && phase.kind === 'scanning';
