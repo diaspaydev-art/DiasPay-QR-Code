@@ -62,13 +62,14 @@ export const trancheStatusKey = (s: TrancheStatus): Key => ({
   REJECTED: 'trRejected', CANCELLED: 'trCancelled', EXPIRED: 'trExpired', REFUNDED: 'trRefunded',
 } as const satisfies Record<TrancheStatus, Key>)[s];
 
-import { findModule } from '@diaspay/domain';
+import { SALE_MODULE_CODE, findModule } from '@diaspay/domain';
 import type { Vertical } from '@diaspay/domain';
 import { getModules } from '../state/modules';
-const VERTICALS: Record<Vertical, { fr: string; en: string }> = {
+const VERTICALS: Record<Vertical | typeof SALE_MODULE_CODE, { fr: string; en: string }> = {
   EDUCATION: { fr: 'Scolarité', en: 'Education' }, HEALTH: { fr: 'Santé', en: 'Health' }, RENT: { fr: 'Loyer', en: 'Rent' },
   AGRO: { fr: 'Agro', en: 'Agri' }, REAL_ESTATE: { fr: 'Immobilier', en: 'Real estate' }, LAND: { fr: 'Terrain', en: 'Land' },
+  RETAIL: { fr: 'Achat en magasin', en: 'In-store purchase' },   // lot E : vente d’un commerçant (hors liste des types de besoin)
 };
-/** Libellé d’un type de besoin : textes de l’application pour les six connus, sinon ceux du module (lot X, X6), sinon le code. */
+/** Libellé d’un type de besoin : textes de l’application pour les six connus et la vente (lot E), sinon ceux du module (lot X, X6), sinon le code. */
 export const verticalLabel = (v: string, l: Locale): string =>
   (VERTICALS as Partial<Record<string, { fr: string; en: string }>>)[v]?.[l] ?? findModule(v, getModules())?.labels[l] ?? v;

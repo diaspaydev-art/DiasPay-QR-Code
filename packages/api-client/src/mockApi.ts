@@ -6,16 +6,17 @@ import {
   formatReference, isAutoReleasable, messageError, normalizeReference, paymentOutcome, rejectRequestDecision, requestInfoDecision,
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
+  SALE_MODULE, checkSaleInput, isNormalizablePhone, normalizePhone, withoutSaleModule,
   IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, SimulatedKycAdapter, applyKycResult, checkBeneficiary, checkIdentityFile, isAllowedKind, checkEnrolmentSubmission, checkInitiation, enrolmentRoute, checkLimits, DEV_ENROLMENT_LIMITS,
 } from '@diaspay/domain';
 import type {
   Actor, ChainedAuditEntry, CreatorRole, DisputeOutcome, DraftDocument, FundsState, DraftDocumentInput, IncomingWebhook, LedgerState, ModuleCode, NeedDraft,
   RequestModule, RequestMessageKind, TrancheStatus, TxRole,
-  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor, RejectionReason, PaymentMethodsByCurrency,
+  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor, RejectionReason, PaymentMethodsByCurrency, SaleInput,
 } from '@diaspay/domain';
 import type {
   AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
-  TrancheToken, Transaction, TransactionApi, RequestView, RequesterRequest, TimelineEntry, InfoDocument,
+  TrancheToken, Transaction, TransactionApi, RequestView, RequesterRequest, TimelineEntry, InfoDocument, PresentationClaim, PresentationQr, Sale,
 } from './types';
 import { ApiError, MemoryDraftStore, SEED_PROVIDERS, foldText, newId, uriHasher } from './need';
 import type { DraftStore, FileHasher, ProviderSummary, StateStore } from './need';
@@ -80,6 +81,8 @@ export interface MockApiOptions {
   /** Lot C (T7) : seuil de l’authentification renforcée par devise (absent : inactif) et fenêtre (dev_only 300 s). */
   stepUpThreshold?: Partial<Record<Currency, number>>;
   stepUpWindowSeconds?: number;
+  /** Lot E (T2) : durée de vie d’un QR de présentation (défaut 90 s, valeur de développement de presentation_token_ttl_seconds). */
+  presentationTtlSeconds?: number;
 }
 
 /** Jeton révoqué (lot X) : conservé pour refuser explicitement sa référence (TOKEN_REVOKED). */
@@ -240,6 +243,7 @@ export class MockApi implements TransactionApi {
   private readonly limits: readonly EnrolmentLimit[];
   private readonly limitsWhenMissing: LimitsWhenMissing;
   private readonly quoteTtl: number;
+  private readonly presentationTtl: number;
   private readonly fxRates: FxRates;
   private readonly feeSchedule?: FeeSchedule;
   private readonly methods: PaymentMethodsByCurrency;
@@ -284,6 +288,7 @@ export class MockApi implements TransactionApi {
     this.kyc = options.kyc ?? new SimulatedKycAdapter();
     this.limits = options.limits ?? DEV_ENROLMENT_LIMITS;
     this.limitsWhenMissing = options.limitsWhenMissing ?? 'REFUSE';
+    this.presentationTtl = options.presentationTtlSeconds ?? 90;   // DÉVELOPPEMENT, paramètre ouvert 2
     this.quoteTtl = options.quoteTtlSeconds ?? 300;           // DÉVELOPPEMENT, comme fx_quote_ttl_seconds en mock_mode
     this.fxRates = options.fxRates ?? { 'EUR/XAF': '655.957' };
     this.feeSchedule = options.feeSchedule;
@@ -891,6 +896,8 @@ export class MockApi implements TransactionApi {
       const draft = this.submitted.get(tx.id);
       const phone = draft?.counterpartyPhone?.trim();
       const creator = this.creators[tx.id] ?? 'PAYER';
+      // Lot E : vente sans client désigné ni prise en charge : aucun payeur (le serveur n’a pas de partie PAYER).
+      const noPayer = !!this.salePayers[tx.id] && !this.salePayers[tx.id]!.phone && !this.salePayers[tx.id]!.userId;
       const payerName = creator === 'PAYER' ? this.user?.name : phone && this.knownUsers.has(phone) ? this.knownUsers.get(phone) : undefined;
       const invited = creator !== 'PAYER' && !(phone && this.knownUsers.has(phone));
       const q = [...this.messages].reverse().find((m) => m.txId === tx.id && m.kind === 'INFO_REQUEST'
@@ -904,7 +911,7 @@ export class MockApi implements TransactionApi {
         ...(tx.rejectionReason ? { rejectionReason: tx.rejectionReason } : {}),
         ...(tx.beneficiaryName ? { beneficiaryName: tx.beneficiaryName } : {}), ...(tx.beneficiaryReference ? { beneficiaryReference: tx.beneficiaryReference } : {}),
         myRole: creator === 'PROVIDER' ? 'PROVIDER' : 'REQUESTER',
-        payer: { invited, ...(payerName ? { name: payerName } : {}) },
+        ...(noPayer ? {} : { payer: { invited, ...(payerName ? { name: payerName } : {}) } }),
         provider: { name: tx.providerName, verified: this.providers.some((p) => p.verified && p.name === tx.providerName) },
         documents: this.submittedDocuments().filter((x) => x.tx.id === tx.id)
           .map(({ doc }) => ({ id: doc.id, kind: doc.kind, name: doc.name, uploadedAt: doc.uploadedAt ?? tx.submittedAt ?? tx.createdAt }))
@@ -1292,8 +1299,97 @@ export class MockApi implements TransactionApi {
     return tx;
   }
 
-  /** Lot X (X6) : types de besoin, dans l’ordre d’affichage. */
-  async listModules(): Promise<RequestModule[]> { return sortModules(this.modules).map((m) => structuredClone(m)); }
+  /** Lot X (X6) : types de besoin, dans l’ordre d’affichage (lot E : jamais le module des ventes). */
+  async listModules(): Promise<RequestModule[]> { return withoutSaleModule(sortModules(this.modules)).map((m) => structuredClone(m)); }
+
+  // ——— Lot E (T2) : vente d’un commerçant et QR de présentation (miroir de create_sale et des jetons de présentation) ———
+
+  /** Jetons de présentation : la référence reste en mémoire du simulateur (le serveur n’en garde que l’empreinte). */
+  private presentations: Array<{ reference: string; trancheId: string; expiresAt: string; revokedAt?: string; claimedBy?: string }> = [];
+  /** Client désigné d’une vente (numéro normalisé) et client qui l’a prise en charge. */
+  private salePayers: Record<string, { phone?: string; userId?: string }> = {};
+
+  async createSale(input: SaleInput): Promise<Sale> {
+    this.requirePhone();
+    const user = this.requireUser();
+    checkInitiation(this.levelOf(user), 'PROVIDER');   // ENROLMENT_REQUIRED sous N2
+    const v = checkSaleInput(input);
+    let phone: string | undefined;
+    if (v.payerPhone) {
+      if (!isNormalizablePhone(v.payerPhone)) throw new ApiError('PHONE_INVALID', 'Numéro du payeur invalide');
+      phone = normalizePhone(v.payerPhone);
+      if (user.phone && normalizePhone(user.phone) === phone) throw new ApiError('SELF_PAYER', 'Vous ne pouvez pas être le payeur de votre propre vente');
+    }
+    const now = this.clock().toISOString();
+    const tx = {
+      id: newId('tx'), vertical: SALE_MODULE.code, settlementMode: SALE_MODULE.settlementMode, purpose: v.detail,
+      amount: { amountMinor: v.amountMinor, currency: 'XAF' }, status: 'DRAFT', providerName: user.name?.trim() ?? '', beneficiaryName: '',
+      tranches: [mkTranche(1, v.detail, v.amountMinor, { vertical: SALE_MODULE.code, releaseMode: SALE_MODULE.releaseMode, contestHours: SALE_MODULE.contestHours })],
+      createdAt: now, submittedAt: now, planType: 'SINGLE', documentCount: 0, ownerId: user.id,
+    } as Transaction;
+    this.txs.push(tx);
+    this.creators[tx.id] = 'PROVIDER';
+    this.requesters[tx.id] = { ...(user.name?.trim() ? { name: user.name.trim() } : {}), level: this.levelOf(user) };
+    this.salePayers[tx.id] = phone ? { phone } : {};
+    this.submitted.set(tx.id, { ...emptyDraft(tx.id, this.clock()), vertical: SALE_MODULE.code, ...(phone ? { counterpartyPhone: phone } : {}) });
+    this.activate(tx, 'SALE_CREATED', user.id, false);
+    const tr = tx.tranches[0]!;
+    if (tr.status !== 'SUBMITTED') throw new ApiError('NOT_PAYABLE', 'La vente n’a pas pu être ouverte');
+    const qr = await this.issuePresentationQr(tr.id);
+    return { txId: tx.id, trancheId: tr.id, amountMinor: v.amountMinor, currency: 'XAF', detail: v.detail, qr };
+  }
+
+  async issuePresentationQr(trancheId: string): Promise<PresentationQr> {
+    this.requirePhone();
+    this.requireUser();
+    const { tx, tr } = this.find(trancheId);
+    // Même ordre que issue_presentation_token (_request_tranche) : opération active d’abord (une vente refusée ou payée
+    // ferme l’opération : TX_NOT_ACTIVE), puis initiateur, puis demande soumise (NOT_PAYABLE).
+    if (tx.status !== 'ACTIVE') throw new DomainError('TX_NOT_ACTIVE', 'L’opération n’est pas active');
+    if (!this.isCreatorOf(tx)) throw new ApiError('INITIATOR_ONLY', 'Réservé à l’initiateur de la demande');
+    if (tr.status !== 'SUBMITTED') throw new ApiError('NOT_PAYABLE', 'Seule une demande soumise se présente');
+    const now = this.clock();
+    for (const k of this.presentations) if (k.trancheId === trancheId && !k.revokedAt && !k.claimedBy) k.revokedAt = now.toISOString();
+    const reference = Array.from({ length: 32 }, () => Math.floor(this.random() * 16).toString(16)).join('');
+    const expiresAt = new Date(now.getTime() + this.presentationTtl * 1000).toISOString();
+    this.presentations.push({ reference, trancheId, expiresAt });
+    this.record(tx.id, 'PRESENTATION_TOKEN_ISSUED', tr.id);
+    return { reference, expiresAt };
+  }
+
+  async claimPresentation(reference: string): Promise<PresentationClaim> {
+    this.requirePhone();
+    const user = this.requireUser();
+    this.guardAttempts();
+    const ref = reference.trim().toLowerCase();
+    const k = this.presentations.find((x) => x.reference === ref);
+    const hit = k ? this.find(k.trancheId) : undefined;
+    const payer = hit ? this.salePayers[hit.tx.id] ?? {} : {};
+    const otherPayer = (!!payer.userId && payer.userId !== user.id)
+      || (!payer.userId && !!payer.phone && (!user.phone || normalizePhone(user.phone) !== payer.phone));
+    if (!k || !hit || otherPayer || this.isCreatorOf(hit.tx)) {
+      this.recordFailure();
+      throw new ApiError('UNKNOWN_REFERENCE', 'Référence inconnue');
+    }
+    if (k.revokedAt) throw new ApiError('TOKEN_REVOKED', 'Ce QR a été révoqué');
+    if (k.claimedBy) throw new ApiError('TOKEN_USED', 'Ce QR a déjà été utilisé');
+    if (Date.parse(k.expiresAt) <= this.clock().getTime()) throw new ApiError('TOKEN_EXPIRED', 'QR expiré');
+    if (hit.tr.status !== 'SUBMITTED' || hit.tx.status !== 'ACTIVE') throw new ApiError('NOT_PAYABLE', 'Cette demande n’est plus présentable');
+    k.claimedBy = user.id;
+    this.salePayers[hit.tx.id] = { ...payer, userId: user.id };
+    if (user.phone) {
+      // Le client devient payeur : son nom est lu par le commerçant (miroir de la partie PAYER inscrite par le serveur).
+      this.knownUsers.set(normalizePhone(user.phone), user.name);
+      const d = this.submitted.get(hit.tx.id);
+      if (d && !d.counterpartyPhone) this.submitted.set(hit.tx.id, { ...d, counterpartyPhone: normalizePhone(user.phone) });
+    }
+    this.record(hit.tx.id, 'PRESENTATION_CLAIMED', hit.tr.id, undefined, user.id);
+    this.emit();
+    return {
+      trancheId: hit.tr.id, txId: hit.tx.id, initiatorName: this.requesters[hit.tx.id]?.name ?? '',
+      amountMinor: hit.tr.amountMinor, currency: hit.tx.amount.currency,
+    };
+  }
 
   // ——— Lot X v2 (X4) : enrôlement (miroir de submit_enrolment et my_enrolment) ———
 

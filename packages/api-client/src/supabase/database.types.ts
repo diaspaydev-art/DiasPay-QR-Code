@@ -2571,6 +2571,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"create_sale":
+{ Args: { "p_amount_minor": number,"p_detail": string,"p_payer_phone"?: string }; Returns: Json
+                           },
 "create_tranches":
 { Args: { "p_items": Json,"p_tx": string }; Returns: {
               "amount_minor": number,

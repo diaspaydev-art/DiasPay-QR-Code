@@ -1,13 +1,13 @@
-import { PAYMENT_METHODS, IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, emptyDraft, normalizeReference } from '@diaspay/domain';
+import { PAYMENT_METHODS, IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, checkSaleInput, emptyDraft, normalizeReference, withoutSaleModule } from '@diaspay/domain';
 import type {
   ConsentInput, CreatorRole, Currency, DisputeOutcome, DraftDocument, DraftDocumentInput, EnrolmentDocumentInput, EnrolmentLevel, ModuleCode, NeedDraft, PaymentMethod,
-  RequestModule, RejectionReason,
+  RequestModule, RejectionReason, SaleInput,
 } from '@diaspay/domain';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
 import type { FileHasher, ProviderSummary } from '../need';
 import type {
-  AppNotification, DisputeView, DocumentAccess, InfoDocument, RequestView, RequesterRequest, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, DisputeView, DocumentAccess, InfoDocument, RequestView, RequesterRequest, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, PresentationClaim, PresentationQr, Receipt, ReferenceInfo, RequestMessage, Sale, Tranche, TrancheToken, Transaction,
   TransactionApi,
 } from '../types';
 import type { Database, Json } from './database.types';
@@ -461,7 +461,37 @@ export class SupabaseApi implements TransactionApi {
   /** Lot X (X6) : types de besoin (request_modules, lisible par tout utilisateur connecté), dans l’ordre d’affichage. */
   async listModules(): Promise<RequestModule[]> {
     const rows = unwrap(await this.sb.from('request_modules').select('*').order('display_order').order('code'), 'listModules');
-    return rows.map(toModule);
+    return withoutSaleModule(rows.map(toModule));   // lot E : le module des ventes (RETAIL) n’est pas un type de besoin
+  }
+
+  // ——— Lot E (T2) : vente d’un commerçant et QR de présentation ———
+
+  async createSale(input: SaleInput): Promise<Sale> {
+    const v = checkSaleInput(input);
+    const r = unwrap(await this.sb.rpc('create_sale', {
+      p_amount_minor: v.amountMinor, p_detail: v.detail, ...(v.payerPhone ? { p_payer_phone: v.payerPhone } : {}),
+    }), 'createSale') as Record<string, unknown>;
+    const qr = r.qr as Record<string, unknown>;
+    return {
+      txId: String(r.txId), trancheId: String(r.trancheId), amountMinor: Number(r.amountMinor), currency: r.currency as Currency,
+      detail: String(r.detail), qr: { reference: String(qr.reference), expiresAt: String(qr.expiresAt) },
+    };
+  }
+
+  async issuePresentationQr(trancheId: string): Promise<PresentationQr> {
+    const r = unwrap(await this.sb.rpc('issue_presentation_token', { p_request: trancheId }), 'issuePresentationQr') as Record<string, unknown>;
+    return { reference: String(r.reference), expiresAt: String(r.expiresAt) };
+  }
+
+  /** Le serveur répond null pour une référence inconnue, un autre client désigné ou l’initiateur (échec enregistré). */
+  async claimPresentation(reference: string): Promise<PresentationClaim> {
+    const r = unwrapMaybe(await this.sb.rpc('claim_presentation_token', { p_reference: reference.trim().toLowerCase() }), 'claimPresentation');
+    if (r === null) throw new ApiError('UNKNOWN_REFERENCE', 'Référence inconnue');
+    const c = r as Record<string, unknown>;
+    return {
+      trancheId: String(c.trancheId), txId: String(c.txId), initiatorName: String(c.initiatorName ?? ''),
+      amountMinor: Number(c.amountMinor), currency: c.currency as Currency,
+    };
   }
 
   // ——— Lot X v2 (X4) : enrôlement ———

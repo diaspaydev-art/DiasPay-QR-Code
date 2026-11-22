@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n';
 import { useEnrolmentQuery, useMyRequestsQuery } from '@/state/queries';
 import { useSession } from '@/state/auth';
 import { EmptyState, QueryGate } from '@/ui/states';
-import { H2, Icon, Screen } from '@/ui';
+import { Button, H2, Icon, Screen } from '@/ui';
 import { Text } from '@/ui/text';
 import { providerCounts, sortForDashboard } from './model';
 import { RequestRow } from './RequestRow';
@@ -14,7 +14,7 @@ import { RequestRow } from './RequestRow';
 /**
  * F7-01 (lot D, T7) — Accueil d’un prestataire : nom et niveau vérifié, décomptes réels (en attente de décision, payées ce
  * mois), dernières demandes avec les libellés du Dr, « Nouvelle demande de paiement » (N2 ou N3 ; sinon les niveaux).
- * Le logo de la maquette (lecteur de QR) relève du lot E : il n’est pas affiché.
+ * Lot E (T3) : « Nouvelle vente » (vente en magasin, QR de présentation) en premier, la demande de paiement ensuite.
  */
 export function ProviderHome(): ReactNode {
   const { t } = useI18n();
@@ -26,11 +26,14 @@ export function ProviderHome(): ReactNode {
   const allowed = level === 'N2' || level === 'N3';
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()} footer={
-      <Pressable accessibilityRole="button" accessibilityLabel={t('newPaymentRequest')} onPress={() => router.push(allowed ? '/provider/new' : '/levels')}
-        style={({ pressed }) => [st.newBtn, pressed ? { opacity: 0.85 } : null]}>
-        <Icon name="plus" size={22} color="#FFFFFF" />
-        <Text style={st.newText}>{t('newPaymentRequest')}</Text>
-      </Pressable>
+      <View style={{ gap: spacing.sm }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('newSale')} onPress={() => router.push(allowed ? '/sale/new' : '/levels')}
+          style={({ pressed }) => [st.newBtn, pressed ? { opacity: 0.85 } : null]}>
+          <Icon name="qr" size={22} color="#FFFFFF" />
+          <Text style={st.newText}>{t('newSale')}</Text>
+        </Pressable>
+        <Button tone="secondary" label={t('newPaymentRequest')} onPress={() => router.push(allowed ? '/provider/new' : '/levels')} />
+      </View>
     }>
       <View>
         <Text style={st.name} accessibilityRole="header">{session?.profile?.fullName ?? ''}</Text>

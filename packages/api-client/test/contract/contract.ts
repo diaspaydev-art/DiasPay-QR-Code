@@ -5,7 +5,7 @@
  * dans docs/supabase-setup.md.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODULES, IDENTITY_CONSENT, emptyDraft, isErrorCode, trackingLabel } from '@diaspay/domain';
+import { DEFAULT_MODULES, IDENTITY_CONSENT, SALE_MODULE_CODE, decodePresentation, emptyDraft, encodePresentation, isErrorCode, trackingLabel } from '@diaspay/domain';
 import type { DisputeOutcome, DraftDocumentInput, NeedDraft, Vertical } from '@diaspay/domain';
 import { isSent, isToPay, newUuid, placeIn } from '../../src';
 import type { Transaction, TransactionApi } from '../../src';
@@ -382,6 +382,7 @@ export function contractSuite(h: Harness): void {
       const mods = await api.listModules();
       const known = DEFAULT_MODULES.map((m) => m.code);
       expect(mods.filter((m) => known.includes(m.code))).toEqual(DEFAULT_MODULES);
+      expect(mods.some((m) => m.code === SALE_MODULE_CODE)).toBe(false);   // lot E : la vente n’est pas un type de besoin
       expect(mods.map((m) => m.displayOrder)).toEqual([...mods.map((m) => m.displayOrder)].sort((a, b) => a - b));
       const id = newUuid();
       const due = inDays(3);
@@ -784,6 +785,55 @@ export function contractSuite(h: Harness): void {
       expect(mine.group).toBe('DONE');
       expect(mine.timeline.map((e) => e.event)).toContain('REQUEST_CANCELLED');
       expect(await code((await h.as('PAYER')).getQuote(tx0.tranches[0]!.id, undefined, 'CARD'))).toBe('TX_NOT_ACTIVE');
+    }, h.timeout);
+
+    it('lot E (T2) : vente d’un commerçant N2, soumise avec son QR ; QR renouvelé, à usage unique ; prise en charge par le client [M-01, M-02, M-06]', async () => {
+      expect(await code((await h.as('OTHER')).createSale({ amountMinor: 12_500, detail: 'Sac de riz' }))).toBe('ENROLMENT_REQUIRED');
+      const merchant = await h.as('REQUESTER');   // compte de test enrôlé N2 : tout compte N2 vend (K8)
+      expect(await code(merchant.createSale({ amountMinor: 0, detail: 'Sac de riz' }))).toBe('VALIDATION');
+      expect(await code(merchant.createSale({ amountMinor: 12_500, detail: ' a ' }))).toBe('VALIDATION');
+      expect(await code(merchant.createSale({ amountMinor: 12_500, detail: 'Sac de riz', payerPhone: h.phones.REQUESTER }))).toBe('SELF_PAYER');
+      const sale = await merchant.createSale({ amountMinor: 12_500, detail: '  Sac de riz 25 kg (test de contrat) ' });
+      expect(sale).toMatchObject({ amountMinor: 12_500, currency: 'XAF', detail: 'Sac de riz 25 kg (test de contrat)' });
+      expect(sale.qr.reference).toMatch(/^[0-9a-f]{32}$/);
+      expect(decodePresentation(encodePresentation(sale.qr.reference))).toBe(sale.qr.reference);
+      const left = Date.parse(sale.qr.expiresAt) - Date.now();
+      expect(left).toBeGreaterThan(0);
+      expect(left).toBeLessThanOrEqual(120_000);   // 90 s en développement (paramètre ouvert 2), marge d’horloge
+      const mine = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === sale.txId);
+      expect(mine).toMatchObject({ vertical: SALE_MODULE_CODE, status: 'ACTIVE', settlementMode: 'DIRECT', myRole: 'PROVIDER', totalAmountMinor: 12_500 });
+      expect(mine!.tranches.map((r) => [r.id, r.status])).toEqual([[sale.trancheId, 'SUBMITTED']]);
+      // Le commerçant ne prend pas en charge sa propre vente (même réponse qu’une référence inconnue).
+      expect(await code((await h.as('REQUESTER')).claimPresentation(sale.qr.reference))).toBe('UNKNOWN_REFERENCE');
+      // Renouvellement : l’ancien QR est révoqué ; le nouveau est pris en charge une seule fois.
+      const qr2 = await (await h.as('REQUESTER')).issuePresentationQr(sale.trancheId);
+      expect(qr2.reference).not.toBe(sale.qr.reference);
+      const payer = await h.as('PAYER');
+      expect(await code(payer.claimPresentation(sale.qr.reference))).toBe('TOKEN_REVOKED');
+      const claim = await (await h.as('PAYER')).claimPresentation(qr2.reference);
+      expect(claim).toMatchObject({ trancheId: sale.trancheId, txId: sale.txId, amountMinor: 12_500, currency: 'XAF' });
+      expect(typeof claim.initiatorName).toBe('string');
+      expect(await code((await h.as('PAYER')).claimPresentation(qr2.reference))).toBe('TOKEN_USED');
+      // Un tiers après la prise en charge : contrôlé par 12_lote.sql (pas ici : chaque échec compte dans la limite horaire du compte).
+      // Le client décide dans son espace de vérification (lot C) : montant et commerçant lus auprès du serveur.
+      const view = await (await h.as('PAYER')).getRequestView(sale.trancheId);
+      expect(view).toMatchObject({ status: 'SUBMITTED', amountMinor: 12_500, currency: 'XAF', vertical: SALE_MODULE_CODE });
+      expect(view.requester).toMatchObject({ role: 'PROVIDER' });
+      expect(await code((await h.as('PAYER')).issuePresentationQr(sale.trancheId))).toBe('INITIATOR_ONLY');
+    }, h.timeout);
+
+    it('lot E (T4) : le client refuse la vente (motif OTHER, sans précision) ; le commerçant la voit refusée, QR sans valeur [M-05]', async () => {
+      const sale = await (await h.as('REQUESTER')).createSale({ amountMinor: 3_000, detail: 'Savon (test de contrat)' });
+      await (await h.as('PAYER')).claimPresentation(sale.qr.reference);
+      const done = await (await h.as('PAYER')).rejectRequest(sale.trancheId, 'OTHER');
+      expect(done.tranches.find((r) => r.id === sale.trancheId)?.status).toBe('REJECTED');
+      const mine = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === sale.txId)!;
+      expect(mine.tranches[0]!.status).toBe('REJECTED');
+      expect(mine.refusal).toMatchObject({ trancheId: sale.trancheId, reasonCode: 'OTHER' });
+      expect(mine.refusal?.note).toBeUndefined();
+      // Le refus de la seule demande ferme l’opération : plus aucun QR (TX_NOT_ACTIVE, comme le serveur).
+      expect(mine.status).not.toBe('ACTIVE');
+      expect(await code((await h.as('REQUESTER')).issuePresentationQr(sale.trancheId))).toBe('TX_NOT_ACTIVE');
     }, h.timeout);
   });
 }

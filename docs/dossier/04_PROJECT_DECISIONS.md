@@ -1,6 +1,6 @@
 # 04 — Décisions du projet
 
-**Version du 23 novembre 2026** (lots A, B et C fusionnés). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
+**Version du 24 novembre 2026** (lots A à D fusionnés). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
 
 ## 1. Hiérarchie des sources
 
@@ -173,6 +173,20 @@ Détail : `docs/decisions.md` du dépôt, décisions C-1 à C-10.
 | Un message par code de refus ; `OPERATION_SUSPENDED` distinct ; message de référence révoquée neutre, avec la raison quand elle est connue | Critère P-05 |
 | **Authentification renforcée** par code SMS au-delà d’un seuil, **inactive tant qu’aucun seuil n’est fixé** ; risque connu : la méthode `otp` ne distingue pas SMS et e-mail | `[CAHIER 5.2]` |
 | Boutons « danger » en teinte d’erreur `#9B1C1C`, jamais le rouge du logo | Charte (§5.6) |
+
+### 5.5 ter Lot D (fusionné dans `main`, commit `3949a38`, étiquette `lot-d`)
+
+Détail : `docs/decisions.md` du dépôt, décisions D-1 à D-7.
+
+| Décision | Source |
+|---|---|
+| Une seule lecture réservée à l’initiateur (`requester_requests`) : libellé, « En retard », payeur par son nom (jamais son numéro), question en cours, chronologie, groupe | Critères S-01, S-02, S-07 |
+| Tableau de bord en trois groupes : « À traiter » = question en cours ou échéance en retard ; une opération refusée par la revue du bureau va dans « Terminées » | `[NOUS]`, livrable 6 |
+| Pièce en réponse à une question : `add_info_document`, initiateur seul, pendant « Informations demandées », empreinte obligatoire, `DOCUMENT_ADDED` dans la chronologie ; insertion directe retirée ; règles de stockage (écriture et lecture) limitées au même cas | `[CAHIER 5.3]`, critère S-03 |
+| Annulation d’une échéance programmée : seulement « Annuler les échéances restantes », depuis l’échéancier ; annulation refusée pendant un paiement (`PAYMENT_IN_PROGRESS`) ; `REQUEST_CANCELLED` dans la chronologie | RG-01, critère S-04 |
+| Demande créée par un prestataire N2 ou N3, payée directement à lui | `[CAHIER cas 3]`, critère S-06 |
+| Pas de bouton « relancer le payeur » (absent des documents du client) | `[NOUS]` |
+| Onglet Transactions à six filtres : **à ramener aux trois de la maquette lors de la finition** | Liste de contrôle |
 
 ### 5.6 Identité visuelle
 
