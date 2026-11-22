@@ -726,5 +726,26 @@ export function contractSuite(h: Harness): void {
       const p2 = await h.as('PAYER');
       expect((await p2.acceptAndPay(other.tranches[0]!.id, (await p2.getQuote(other.tranches[0]!.id, undefined, 'CARD')).id, newUuid())).tranches[0]!.status).toBe('PAID');
     }, h.timeout);
+
+    it('lot D (T2) : lecture du demandeur : ses seules demandes, payeur par son nom (jamais son numéro), question en cours, groupe [S-01, S-02, S-07, T-02]', async () => {
+      const requester = await h.as('REQUESTER');
+      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      const mine = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === tx0.id);
+      expect(mine).toMatchObject({ status: 'ACTIVE', group: 'IN_PROGRESS', myRole: 'REQUESTER', currency: 'XAF', totalAmountMinor: 180_000, overdue: false });
+      expect(mine!.tranches.map((r) => r.id)).toEqual([tr.id]);
+      expect(mine!.documents.map((d) => d.kind)).toContain('QUOTE');
+      expect(mine!.payer).toBeDefined();
+      expect(JSON.stringify(mine)).not.toContain(h.phones.PAYER.replace('+', ''));
+      expect(mine!.timeline.map((e) => e.event)).toContain('REQUEST_SUBMITTED');
+      // Le payeur n’en est pas l’initiateur : la demande n’est pas dans sa lecture (place tirée de l’opération).
+      const payer = await h.as('PAYER');
+      expect((await payer.listMyRequests()).some((r) => r.txId === tx0.id)).toBe(false);
+      await payer.requestInfo(tr.id, 'Pouvez-vous joindre le devis signé ?');
+      const asked = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === tx0.id)!;
+      expect(asked.group).toBe('TO_DO');
+      expect(asked.question).toMatchObject({ trancheId: tr.id, seq: 1, body: 'Pouvez-vous joindre le devis signé ?' });
+      if (h.partyIsolation) expect((await (await h.as('OTHER')).listMyRequests()).some((r) => r.txId === tx0.id)).toBe(false);
+    }, h.timeout);
   });
 }

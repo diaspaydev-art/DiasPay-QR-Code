@@ -7,12 +7,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
 import type { FileHasher, ProviderSummary } from '../need';
 import type {
-  AppNotification, DisputeView, DocumentAccess, RequestView, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, DisputeView, DocumentAccess, RequestView, RequesterRequest, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
   TransactionApi,
 } from '../types';
 import type { Database, Json } from './database.types';
 import {
-  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toDispute, toRequestView, toTimeline, toMessage, toModule, toNotification, toProvider,
+  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toDispute, toRequestView, toRequesterRequests, toTimeline, toMessage, toModule, toNotification, toProvider,
   toReceipt, toReferenceInfo, toToken, toTransaction, toEnrolment, toEnrolmentCase, toQuote,
 } from './convert';
 import type { TxWithRelations } from './convert';
@@ -195,6 +195,10 @@ export class SupabaseApi implements TransactionApi {
   /** Lot C (T2) : chronologie en liste blanche (request_timeline) ; la lecture directe de audit_log est réservée au personnel. */
   async timeline(txId: string): Promise<TimelineEntry[]> {
     return toTimeline(unwrap(await this.sb.rpc('request_timeline', { p_tx: txId }), 'timeline'));
+  }
+  /** Lot D (T2) : demandes de l’initiateur (requester_requests). */
+  async listMyRequests(): Promise<RequesterRequest[]> {
+    return toRequesterRequests(unwrap(await this.sb.rpc('requester_requests'), 'listMyRequests'));
   }
   /** Lot C (T2) : espace de vérification du payeur (payer_request_view). */
   async getRequestView(trancheId: string): Promise<RequestView> {

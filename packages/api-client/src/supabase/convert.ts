@@ -6,12 +6,12 @@ import { TIMELINE_ACTORS, isRejectionReason, isTimelineEvent, BENEFICIARY_MODES,
 import type {
   Currency, DisputeOutcome, DisputeStatus, DocumentKind, DraftDocument, FundsState, ModuleCode, ModuleDocument, SettlementMode, NeedDraft, PlanType, PlatformReview, ReleaseMode, RequestMessageKind, RequestModule, TrancheStatus,
   TxRole, TxStatus, EnrolmentCaseStatus, EnrolmentLevel, KycResult, PaymentMethod, BeneficiaryMode,
-  DocumentSide, EnrolmentDocumentStatus, IdDocumentType, TimelineActor, TimelineEvent,
+  DocumentSide, EnrolmentDocumentStatus, IdDocumentType, TimelineActor, TimelineEvent, DashboardGroup, RejectionReason,
 } from '@diaspay/domain';
 import { ApiError } from '../need';
 import type { ProviderSummary } from '../need';
 import type {
-  AppNotification, AuditEntry, DisputeView, RequestView, TimelineEntry, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, NotificationEvent, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, AuditEntry, DisputeView, RequestView, RequesterRequest, TimelineEntry, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, NotificationEvent, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
 } from '../types';
 import type { Database, Json } from './database.types';
 
@@ -435,4 +435,53 @@ export function toRequestView(v: Json): RequestView {
     },
     timeline: toTimeline((o.timeline ?? []) as Json),
   };
+}
+
+// ——— Lot D (T2) : lecture du demandeur ———
+
+const GROUPS: readonly string[] = ['TO_DO', 'IN_PROGRESS', 'DONE'];
+export function toRequesterRequests(v: Json): RequesterRequest[] {
+  if (!Array.isArray(v)) bad('demandes du demandeur', v);
+  return (v as unknown[]).map((x) => {
+    const o = asObject(x as Json, 'demande du demandeur');
+    const prov = asObject((o.provider ?? {}) as Json, 'établissement');
+    const payer = o.payer ? asObject(o.payer as Json, 'payeur') : undefined;
+    const q = o.question ? asObject(o.question as Json, 'question') : undefined;
+    const rf = o.refusal ? asObject(o.refusal as Json, 'refus') : undefined;
+    const level = (y: unknown) => (y == null ? undefined : oneOf<EnrolmentLevel>(y, ENROLMENT_LEVELS, 'niveau'));
+    return {
+      txId: String(o.txId), vertical: moduleCode(o.vertical), purpose: String(o.purpose ?? ''), status: oneOf<TxStatus>(o.status, TX_STATUSES, 'statut'),
+      settlementMode: oneOf<SettlementMode>(o.settlementMode, SETTLEMENT_MODES, 'mode de règlement'), currency: oneOf<Currency>(o.currency, CURRENCIES, 'devise'),
+      totalAmountMinor: toMinor(o.totalAmountMinor), createdAt: toIso(String(o.createdAt)),
+      ...(o.planType != null ? { planType: oneOf<PlanType>(o.planType, PLAN_TYPES, 'type d’échéancier') } : {}),
+      ...(str(o.acceptedAt) ? { acceptedAt: toIso(String(o.acceptedAt)) } : {}),
+      ...(str(o.payerDocumentsViewedAt) ? { payerDocumentsViewedAt: toIso(String(o.payerDocumentsViewedAt)) } : {}),
+      ...(str(o.rejectionReason) ? { rejectionReason: String(o.rejectionReason) } : {}),
+      ...(str(o.beneficiaryName) ? { beneficiaryName: String(o.beneficiaryName) } : {}),
+      ...(str(o.beneficiaryReference) ? { beneficiaryReference: String(o.beneficiaryReference) } : {}),
+      myRole: o.myRole === 'PROVIDER' ? 'PROVIDER' : 'REQUESTER',
+      ...(payer ? { payer: { invited: payer.invited === true, ...(str(payer.name) ? { name: String(payer.name) } : {}) } } : {}),
+      provider: { name: String(prov.name ?? ''), verified: prov.verified === true, ...(level(prov.level) ? { level: level(prov.level) } : {}) },
+      documents: ((o.documents ?? []) as unknown[]).map((y) => {
+        const d = asObject(y as Json, 'pièce');
+        return { id: String(d.id), kind: String(d.kind), name: String(d.name ?? ''), uploadedAt: toIso(String(d.uploadedAt)), ...(str(d.trancheId) ? { trancheId: String(d.trancheId) } : {}) };
+      }),
+      ...(q ? { question: { trancheId: String(q.trancheId), seq: Number(q.seq), body: String(q.body ?? ''), at: toIso(String(q.at)) } } : {}),
+      ...(rf ? { refusal: { trancheId: String(rf.trancheId), ...(rf.reasonCode && isRejectionReason(String(rf.reasonCode)) ? { reasonCode: rf.reasonCode as RejectionReason } : {}),
+        ...(str(rf.note) ? { note: String(rf.note) } : {}) } } : {}),
+      tranches: ((o.tranches ?? []) as unknown[]).map((y) => {
+        const r = asObject(y as Json, 'échéance');
+        return {
+          id: String(r.id), seq: Number(r.seq), label: String(r.label ?? ''), amountMinor: toMinor(r.amountMinor), refundedMinor: toMinor(r.refundedMinor ?? 0),
+          status: oneOf<TrancheStatus>(r.status, TRANCHE_STATUSES, 'statut de demande'), onHold: r.onHold === true, disputeOpen: r.disputeOpen === true, overdue: r.overdue === true,
+          ...(str(r.dueDate) ? { dueDate: String(r.dueDate) } : {}), ...(str(r.scheduledFor) ? { scheduledFor: String(r.scheduledFor) } : {}),
+          ...(str(r.paidAt) ? { paidAt: toIso(String(r.paidAt)) } : {}), ...(str(r.firstViewedAt) ? { firstViewedAt: toIso(String(r.firstViewedAt)) } : {}),
+          ...(str(r.expiresAt) ? { expiresAt: toIso(String(r.expiresAt)) } : {}),
+        };
+      }),
+      overdue: o.overdue === true,
+      group: oneOf<DashboardGroup>(o.group, GROUPS, 'groupe'),
+      timeline: toTimeline((o.timeline ?? []) as Json),
+    };
+  });
 }

@@ -1911,6 +1911,9 @@ isOneToOne: false
 "_quote_json":
 { Args: { "q": Omit<Database["public"]['Tables']["fx_quotes"]['Row'], Database["public"]['Tables']["fx_quotes"]['ComputedFields']> }; Returns: Json
                            },
+"_recent_sms_otp":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "_recently_opened":
 { Args: { "p_path": string }; Returns: boolean
                            },
@@ -2240,6 +2243,9 @@ isOneToOne: false
 "_staff_name":
 { Args: { "p_user": string }; Returns: string
                            },
+"_step_up_required":
+{ Args: { "p_amount_minor": number,"p_currency": string }; Returns: boolean
+                           },
 "_storage_tx":
 { Args: { "p_name": string }; Returns: string
                            },
@@ -2287,6 +2293,9 @@ isOneToOne: false
                            },
 "_token_reissue_closed":
 { Args: { "p_tranche": string }; Returns: boolean
+                           },
+"_tranche_overdue":
+{ Args: { "p_due": string,"p_status": Database["public"]['Enums']["tranche_status"] }; Returns: boolean
                            },
 "_tx_ref":
 { Args: { "p_tx": string }; Returns: string
@@ -3089,6 +3098,9 @@ isOneToOne: false
                            },
 "request_timeline":
 { Args: { "p_tx": string }; Returns: Json
+                           },
+"requester_requests":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "required_validations":
 { Args: { "p_tranche"?: string,"p_tx": string }; Returns: number

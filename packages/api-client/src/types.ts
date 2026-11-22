@@ -2,7 +2,7 @@ import type {
   CreatorRole, Currency, TxRole, DisputeOutcome, DisputeStatus, DraftDocument, DraftDocumentInput, FundsState, ModuleCode, Money, NeedDraft, PlanType, ReleaseMode,
   RequestMessageKind, RequestModule, SettlementMode, TrancheStatus, TxStatus,
   EnrolmentCaseStatus, EnrolmentDocumentInput, ConsentInput, DocumentSide, EnrolmentDocumentStatus, IdDocumentType, EnrolmentLevel, KycResult, FxQuote, PaymentMethod,
-  TimelineActor, TimelineEvent, RejectionReason,
+  TimelineActor, TimelineEvent, RejectionReason, DashboardGroup,
 } from '@diaspay/domain';
 import type { ProviderSummary } from './need';
 
@@ -139,6 +139,34 @@ export interface RequestView {
   timeline: TimelineEntry[];
 }
 
+/** Lot D (T2) : échéance vue par l’initiateur (éléments des libellés du Dr et de « En retard »). */
+export interface RequesterTranche {
+  id: string; seq: number; label: string; amountMinor: number; refundedMinor: number; status: TrancheStatus; onHold: boolean;
+  dueDate?: string; scheduledFor?: string; paidAt?: string; firstViewedAt?: string; expiresAt?: string; disputeOpen: boolean; overdue: boolean;
+}
+/**
+ * Lot D (T2) : une opération dont l’utilisateur est l’initiateur (miroir de requester_requests) : payeur par son nom affiché
+ * (jamais son numéro), établissement, pièces, question en cours, dernier refus, échéances, chronologie, groupe du tableau de bord.
+ */
+export interface RequesterRequest {
+  txId: string; vertical: ModuleCode; purpose: string; status: TxStatus; settlementMode: SettlementMode; currency: Currency;
+  totalAmountMinor: number; planType?: PlanType; createdAt: string; acceptedAt?: string; payerDocumentsViewedAt?: string;
+  /** Motif d’un rejet par la revue du bureau (opération annulée). */
+  rejectionReason?: string;
+  beneficiaryName?: string; beneficiaryReference?: string;
+  /** Place de l’initiateur dans l’opération. */
+  myRole: 'REQUESTER' | 'PROVIDER';
+  payer?: { name?: string; invited: boolean };
+  provider: { name: string; verified: boolean; level?: EnrolmentLevel };
+  documents: Array<{ id: string; kind: string; name: string; trancheId?: string; uploadedAt: string }>;
+  question?: { trancheId: string; seq: number; body: string; at: string };
+  refusal?: { trancheId: string; reasonCode?: RejectionReason; note?: string };
+  tranches: RequesterTranche[];
+  overdue: boolean;
+  group: DashboardGroup;
+  timeline: TimelineEntry[];
+}
+
 // ——— Lot 3 bis : alertes, litiges, reçus ———
 
 /** Événement métier. Une alerte stocke l’événement, jamais un texte : la langue de l’interface fait le libellé. */
@@ -270,6 +298,8 @@ export interface TransactionApi {
   timeline(txId: string): Promise<TimelineEntry[]>;
   /** Lot C (T2) : espace de vérification d’une demande, réservé à son payeur (P-01, D-05). */
   getRequestView(trancheId: string): Promise<RequestView>;
+  /** Lot D (T2) : demandes de l’initiateur, pour son tableau de bord et ses fiches de suivi (S-01, S-02, S-07). */
+  listMyRequests(): Promise<RequesterRequest[]>;
 
   // Lot 3 : création d’un besoin.
   searchProviders(query: string, vertical: ModuleCode): Promise<ProviderSummary[]>;
