@@ -2,7 +2,7 @@ import type {
   CreatorRole, Currency, TxRole, DisputeOutcome, DisputeStatus, DraftDocument, DraftDocumentInput, FundsState, ModuleCode, Money, NeedDraft, PlanType, ReleaseMode,
   RequestMessageKind, RequestModule, SettlementMode, TrancheStatus, TxStatus,
   EnrolmentCaseStatus, EnrolmentDocumentInput, ConsentInput, DocumentSide, EnrolmentDocumentStatus, IdDocumentType, EnrolmentLevel, KycResult, FxQuote, PaymentMethod,
-  TimelineActor, TimelineEvent, RejectionReason, DashboardGroup,
+  TimelineActor, TimelineEvent, RejectionReason, DashboardGroup, SaleInput,
 } from '@diaspay/domain';
 import type { ProviderSummary } from './need';
 
@@ -168,6 +168,15 @@ export interface RequesterRequest {
 }
 
 /** Lot D (T4) : pièce jointe à une réponse. */
+/** Lot E (T2) : QR de présentation d’une vente (référence opaque, à encoder DPP1:<référence>), valable jusqu’à expiresAt. */
+export interface PresentationQr { reference: string; expiresAt: string }
+/** Lot E (T2) : vente créée par un commerçant, soumise aussitôt avec son premier QR. */
+export interface Sale { txId: string; trancheId: string; amountMinor: number; currency: Currency; detail: string; qr: PresentationQr }
+/**
+ * Lot E (T2) : prise en charge d’un QR de présentation par le client. Nom du commerçant et montant viennent du serveur ;
+ * la décision se lit ensuite dans l’espace de vérification (getRequestView).
+ */
+export interface PresentationClaim { trancheId: string; txId: string; initiatorName: string; amountMinor: number; currency: Currency }
 export interface InfoDocument { id: string; trancheId: string; name: string; mimeType: string; sizeBytes: number; contentHash: string; reuseCount: number; uploadedAt: string }
 
 // ——— Lot 3 bis : alertes, litiges, reçus ———
@@ -308,6 +317,19 @@ export interface TransactionApi {
    * obligatoire, 3 au plus, journalisée ; réutilisation ailleurs signalée par un nombre). Les pièces existantes ne changent pas.
    */
   addInfoDocument(trancheId: string, file: { name: string; mimeType?: string; sizeBytes: number; uri: string; contentHash?: string }): Promise<InfoDocument>;
+
+  /**
+   * Lot E (T2) : vente d’un commerçant (N2 au moins, sinon ENROLMENT_REQUIRED) : montant en francs CFA, détail, client désigné
+   * facultatif (jamais soi-même : SELF_PAYER). Soumise aussitôt, avec son premier QR de présentation.
+   */
+  createSale(input: SaleInput): Promise<Sale>;
+  /** Lot E (T2) : nouveau QR de présentation pour une demande soumise de l’initiateur ; l’ancien est révoqué. */
+  issuePresentationQr(trancheId: string): Promise<PresentationQr>;
+  /**
+   * Lot E (T2) : le client prend en charge un QR de présentation (usage unique). Référence inconnue, autre client désigné, ou
+   * initiateur : UNKNOWN_REFERENCE (même réponse, tentative comptée) ; sinon TOKEN_REVOKED, TOKEN_USED, TOKEN_EXPIRED, NOT_PAYABLE.
+   */
+  claimPresentation(reference: string): Promise<PresentationClaim>;
 
   // Lot 3 : création d’un besoin.
   searchProviders(query: string, vertical: ModuleCode): Promise<ProviderSummary[]>;
