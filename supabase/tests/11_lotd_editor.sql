@@ -112,7 +112,7 @@ select t.check(t.mine('fdd10000-0000-4000-8000-000000000001')->'documents'->0->>
 select t.check(not exists (select 1 from jsonb_array_elements(t.mine('fdd10000-0000-4000-8000-000000000001')->'timeline') e
                            where e->>'event' not in ('REQUEST_SUBMITTED','TOKEN_ISSUED','REQUEST_VIEWED','DOCUMENT_VIEWED','INFO_REQUESTED','INFO_ANSWERED',
                              'PLAN_ACCEPTED','REQUEST_ACCEPTED','PAYMENT_STARTED','PAYMENT_SUCCEEDED','PAYMENT_FAILED','REQUEST_PAID','REQUEST_REJECTED',
-                             'REQUEST_EXPIRED','TOKEN_REVOKED','TOKEN_REISSUED','DISPUTE_OPENED','DISPUTE_RESOLVED','OPERATION_SUSPENDED','OPERATION_RESUMED',
+                             'REQUEST_CANCELLED','REQUEST_EXPIRED','TOKEN_REVOKED','TOKEN_REISSUED','DISPUTE_OPENED','DISPUTE_RESOLVED','OPERATION_SUSPENDED','OPERATION_RESUMED',
                              'TX_VALIDATED','TX_CLOSED','DOCUMENT_ADDED')),
   'T2 : chronologie par la liste blanche');
 -- La place vient de l’opération : le payeur ne voit pas cette demande dans sa lecture de demandeur ; un étranger rien.
@@ -205,6 +205,57 @@ select t.check(t.mine('fdd10000-0000-4000-8000-000000000001')->>'group' = 'IN_PR
   'T4 : après la réponse : plus de question en cours, « En cours »');
 select t.admin();
 select t.check(not has_function_privilege('anon', 'add_info_document(uuid, text, text, text, integer, text)', 'execute'), 'T4 : droits : rien pour anon');
+
+-- ===================== T5 : annulation par le demandeur (0051) =====================
+select t.submit_health('fdd10000-0000-4000-8000-000000000005', 'c1');
+-- Le payeur n’annule pas la demande d’un autre.
+select t.login('fdd00000-0000-4000-8000-000000000001');
+select t.hint($$select transition_tx('fdd10000-0000-4000-8000-000000000005', 'CANCELLED')$$, 'TRANSITION_FORBIDDEN', 'T5 : le payeur n’annule pas [S-07]');
+-- Avant tout paiement : opération et demande annulées, référence révoquée [S-04].
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select t.check((select status from transition_tx('fdd10000-0000-4000-8000-000000000005', 'CANCELLED')) = 'CANCELLED', 'T5 : annulation avant tout paiement [S-04]');
+select t.admin();
+select t.check((select status from tranches where id = t.tr('c1')) = 'CANCELLED'
+           and not exists (select 1 from tranche_tokens where tranche_id = t.tr('c1') and revoked_at is null), 'T5 : demande annulée, référence révoquée [S-04]');
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select t.check(t.mine('fdd10000-0000-4000-8000-000000000005')->>'group' = 'DONE'
+           and exists (select 1 from jsonb_array_elements(t.mine('fdd10000-0000-4000-8000-000000000005')->'timeline') e where e->>'event' = 'REQUEST_CANCELLED' and e->>'actor' = 'YOU'),
+  'T5 : « Terminées » ; chronologie : « demande annulée par vous »');
+select t.login('fdd00000-0000-4000-8000-000000000001');
+select t.hint($$select get_quote(t.tr('c1'), null, 'CARD')$$, 'TX_NOT_ACTIVE', 'T5 : le payeur ne peut plus payer une demande annulée');
+select t.admin();
+-- Pendant un paiement : refus explicite (plus de retour sans effet).
+select t.submit_health('fdd10000-0000-4000-8000-000000000006', 'c2');
+select t.login('fdd00000-0000-4000-8000-000000000001');
+select start_payment(t.tr('c2'), 'lotd-t5-pay-0001');
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select t.hint($$select transition_tx('fdd10000-0000-4000-8000-000000000006', 'CANCELLED')$$, 'PAYMENT_IN_PROGRESS', 'T5 : paiement en cours : annulation refusée');
+select t.check((select status from tranches where id = t.tr('c2')) = 'ACCEPTED', 'T5 : la demande en paiement est intacte');
+select t.admin();
+-- Échéancier : « Annuler les échéances restantes » (décision 2) : la payée reste, les autres sont annulées, opération close.
+create function t.plan_request(p_id uuid) returns jsonb language sql as $$
+  select t.health_request(p_id) || jsonb_build_object('amountMinor', '300000', 'planType', 'INSTALLMENTS', 'tranches', jsonb_build_array(
+    jsonb_build_object('label', 'Échéance 1', 'amountMinor', '100000', 'dueDate', to_char(current_date + 3, 'YYYY-MM-DD')),
+    jsonb_build_object('label', 'Échéance 2', 'amountMinor', '100000', 'dueDate', to_char(current_date + 60, 'YYYY-MM-DD')),
+    jsonb_build_object('label', 'Échéance 3', 'amountMinor', '100000', 'dueDate', to_char(current_date + 120, 'YYYY-MM-DD'))))
+$$;
+grant execute on function t.plan_request(uuid) to authenticated;
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select save_draft(t.plan_request('fdd10000-0000-4000-8000-000000000007'));
+select add_document('fdd10000-0000-4000-8000-000000000007', 'QUOTE', 'fdd10000-0000-4000-8000-000000000007/QUOTE/q.pdf', 'devis.pdf', 'application/pdf', 1000, repeat('a', 64));
+select submit_operation('fdd10000-0000-4000-8000-000000000007');
+select t.admin();
+insert into t.ids select 'p' || seq, id from tranches where tx_id = 'fdd10000-0000-4000-8000-000000000007';
+select t.login('fdd00000-0000-4000-8000-000000000001');
+insert into t.res select 'pp', start_payment(t.tr('p1'), 'lotd-t5-plan-0001');
+select t.admin();
+select demo_settle_payment((select (v->>'id')::uuid from t.res where k = 'pp'));
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select transition_tx('fdd10000-0000-4000-8000-000000000007', 'CANCELLED');
+select t.admin();
+select t.check((select array_agg(status::text order by seq) from tranches where tx_id = 'fdd10000-0000-4000-8000-000000000007') = array['PAID','CANCELLED','CANCELLED']
+           and (select status from transactions where id = 'fdd10000-0000-4000-8000-000000000007') = 'CLOSED',
+  'T5 : échéances restantes annulées, échéance payée conservée, opération close (RG-01 respectée)');
 
 -- ===================== Fin =====================
 select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
@@ -5,7 +6,8 @@ import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n/messages';
 import { useMyRequestsQuery } from '@/state/queries';
 import { trackingKey, trackingKind } from '@/features/tx/tracking';
-import { featured, firstName, stepsOf, trackingOfRequest } from '@/features/requests/model';
+import { cancelOptions, featured, firstName, stepsOf, trackingOfRequest } from '@/features/requests/model';
+import { CancelSheet } from '@/features/requests/CancelSheet';
 import type { TrackStep } from '@/features/requests/model';
 import { Timeline } from '@/features/request/Timeline';
 import { QueryGate } from '@/ui/states';
@@ -22,6 +24,7 @@ export default function SentRequest() {
   const { t, money, shortDate } = useI18n();
   const q = useMyRequestsQuery();
   const r = q.data?.find((x) => x.txId === txId);
+  const [cancelling, setCancelling] = useState(false);
   if (!r) {
     return (
       <Screen>
@@ -42,6 +45,7 @@ export default function SentRequest() {
     <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()} footer={
       <>
         {r.question ? <Button label={t('replyTo', { name: firstName(r.payer?.name) || t('actor_PAYER') })} onPress={() => router.push(`/sent/reply/${r.txId}`)} /> : null}
+        {cancelOptions(r).request ? <Button tone="text" label={t('cancelRequest')} onPress={() => setCancelling(true)} /> : null}
       </>
     }>
       <TopBar title={title} />
@@ -75,6 +79,7 @@ export default function SentRequest() {
       </View>
       <H2>{t('historyTitle')}</H2>
       <Timeline entries={r.timeline} many={r.tranches.length > 1} />
+      <CancelSheet visible={cancelling} txId={r.txId} payerName={firstName(r.payer?.name) || t('actorCap_PAYER')} mode="request" onClose={() => setCancelling(false)} />
     </Screen>
   );
 }

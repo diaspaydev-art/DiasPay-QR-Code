@@ -65,3 +65,18 @@ export function stepsOf(r: RequesterRequest, now: Date): TrackStep[] {
 
 /** Prénom affiché (« Répondre à Paul »). */
 export const firstName = (name: string | undefined) => (name ?? '').trim().split(/\s+/)[0] ?? '';
+
+/** Lot D (T5) : demandes encore annulables (non payées, non finales). */
+const CANCELLABLE: readonly RequesterTranche['status'][] = ['DRAFT', 'SUBMITTED', 'INFO_REQUESTED'];
+const ACTIVE_TX: readonly RequesterRequest['status'][] = ['ACTIVE'];
+/**
+ * Annuler la demande (F6-04) : avant tout paiement (aucune échéance payée, remboursée ni en paiement), opération active.
+ * Annuler les échéances restantes (décision 2, depuis l’échéancier seulement) : au moins une payée, au moins une annulable,
+ * aucune en paiement. Jamais une seule échéance d’un plan.
+ */
+export function cancelOptions(r: RequesterRequest): { request: boolean; remaining: boolean } {
+  const open = ACTIVE_TX.includes(r.status) && !r.tranches.some((x) => x.status === 'ACCEPTED');
+  const paid = r.tranches.some((x) => x.status === 'PAID' || x.status === 'REFUNDED');
+  const left = r.tranches.some((x) => CANCELLABLE.includes(x.status));
+  return { request: open && !paid && left, remaining: open && paid && left };
+}

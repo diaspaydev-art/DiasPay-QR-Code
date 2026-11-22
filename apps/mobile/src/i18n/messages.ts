@@ -719,6 +719,13 @@ export const fr = {
   pieceReusedWarning: 'Cette pièce figure déjà dans une autre demande : le payeur en sera informé.',
   replyNote: 'Les pièces déjà déposées ne changent pas ; une pièce jointe ici s’ajoute à la demande.',
   doc_INFO_ANSWER: 'Pièce jointe à une réponse', tl_DOCUMENT_ADDED: 'Pièce ajoutée par {who}',
+  // Lot D (T5) : annulation (F6-04).
+  cancelTitle: 'Annuler cette demande ?', cancelText: '{name} ne pourra plus la payer, et sa référence sera révoquée. Les pièces restent dans l’historique.',
+  cancelRequest: 'Annuler la demande', keepRequest: 'Garder la demande', cancelDone: 'Demande annulée.',
+  cancelRemainingTitle: 'Annuler les échéances restantes ?',
+  cancelRemainingText: 'Les échéances déjà payées restent acquises. {name} ne pourra plus payer les suivantes, et leurs références seront révoquées.',
+  cancelRemaining: 'Annuler les échéances restantes', cancelRemainingDone: 'Échéances restantes annulées.',
+  tl_REQUEST_CANCELLED: 'Demande annulée par {who}',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1435,6 +1442,13 @@ export const en: Record<Key, string> = {
   pieceReusedWarning: 'This document already appears in another request: the payer will be told.',
   replyNote: 'Documents already filed do not change; a document attached here is added to the request.',
   doc_INFO_ANSWER: 'Document attached to an answer', tl_DOCUMENT_ADDED: 'Document added by {who}',
+  // Lot D (T5): cancellation (F6-04).
+  cancelTitle: 'Cancel this request?', cancelText: '{name} will no longer be able to pay it, and its reference will be revoked. The documents stay in the history.',
+  cancelRequest: 'Cancel the request', keepRequest: 'Keep the request', cancelDone: 'Request cancelled.',
+  cancelRemainingTitle: 'Cancel the remaining instalments?',
+  cancelRemainingText: 'Instalments already paid stay paid. {name} will no longer be able to pay the next ones, and their references will be revoked.',
+  cancelRemaining: 'Cancel the remaining instalments', cancelRemainingDone: 'Remaining instalments cancelled.',
+  tl_REQUEST_CANCELLED: 'Request cancelled by {who}',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

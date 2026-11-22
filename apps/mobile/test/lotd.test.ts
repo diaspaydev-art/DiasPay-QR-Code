@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RequesterRequest } from '@diaspay/api-client';
-import { featured, firstName, groupCounts, sortForDashboard, stepsOf, trackingOfRequest, verticalBadge } from '../src/features/requests/model';
+import { cancelOptions, featured, firstName, groupCounts, sortForDashboard, stepsOf, trackingOfRequest, verticalBadge } from '../src/features/requests/model';
 
 const now = new Date('2026-11-21T10:00:00.000Z');
 function req(over: Partial<RequesterRequest> = {}): RequesterRequest {
@@ -46,5 +46,19 @@ describe('lot D (T4) : étapes de la fiche de suivi (F6-01) [S-01, S-03]', () =>
     const c = req({ tranches: [{ ...req().tranches[0]!, status: 'CANCELLED' }] });
     expect(stepsOf(c, now).at(-1)).toMatchObject({ key: 'CANCELLED', state: 'stopped' });
     expect(firstName('Paul Ngono')).toBe('Paul');
+  });
+});
+
+describe('lot D (T5) : annulation [S-04]', () => {
+  const t1 = req().tranches[0]!;
+  it('avant tout paiement : « Annuler la demande »', () => {
+    expect(cancelOptions(req())).toEqual({ request: true, remaining: false });
+  });
+  it('une échéance payée : seulement « Annuler les échéances restantes » ; en paiement ou terminée : rien', () => {
+    const plan = req({ tranches: [{ ...t1, status: 'PAID' }, { ...t1, id: 't2', seq: 2, status: 'DRAFT' }] });
+    expect(cancelOptions(plan)).toEqual({ request: false, remaining: true });
+    expect(cancelOptions(req({ tranches: [{ ...t1, status: 'ACCEPTED' }] }))).toEqual({ request: false, remaining: false });
+    expect(cancelOptions(req({ status: 'CANCELLED', tranches: [{ ...t1, status: 'CANCELLED' }] }))).toEqual({ request: false, remaining: false });
+    expect(cancelOptions(req({ tranches: [{ ...t1, status: 'PAID' }] }))).toEqual({ request: false, remaining: false });
   });
 });

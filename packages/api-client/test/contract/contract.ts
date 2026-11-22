@@ -769,5 +769,17 @@ export function contractSuite(h: Harness): void {
       expect(view.documents.find((d) => d.id === doc.id)).toMatchObject({ kind: 'INFO_ANSWER', uploadedBy: 'REQUESTER' });
       expect(view.timeline.map((e) => e.event)).toEqual(expect.arrayContaining(['DOCUMENT_ADDED', 'INFO_ANSWERED']));
     }, h.timeout);
+
+    it('lot D (T5) : annulation avant tout paiement par l’initiateur seulement ; « Terminées », chronologie [S-04, S-07]', async () => {
+      const tx0 = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
+      if (h.partyIsolation) expect(await code((await h.as('PAYER')).cancelOperation(tx0.id))).not.toBe('OK');
+      const done = await (await h.as('REQUESTER')).cancelOperation(tx0.id);
+      expect(done.status).toBe('CANCELLED');
+      expect(done.tranches[0]!.status).toBe('CANCELLED');
+      const mine = (await (await h.as('REQUESTER')).listMyRequests()).find((r) => r.txId === tx0.id)!;
+      expect(mine.group).toBe('DONE');
+      expect(mine.timeline.map((e) => e.event)).toContain('REQUEST_CANCELLED');
+      expect(await code((await h.as('PAYER')).getQuote(tx0.tranches[0]!.id, undefined, 'CARD'))).toBe('TX_NOT_ACTIVE');
+    }, h.timeout);
   });
 }

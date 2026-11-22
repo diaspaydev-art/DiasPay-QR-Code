@@ -1091,8 +1091,15 @@ export class MockApi implements TransactionApi {
     const user = this.requireUser();
     const tx = this.txById(txId);
     if (tx.ownerId && tx.ownerId !== user.id) throw new ApiError('TX_NOT_FOUND', 'Transaction introuvable');
+    // Lot D (T5) : pendant un paiement, refus explicite (miroir de 0051).
+    if (tx.tranches.some((r) => r.status === 'ACCEPTED')) throw new DomainError('PAYMENT_IN_PROGRESS', 'Un paiement est en cours : annulation impossible pour l’instant');
     transitionOperation(tx.status, 'CANCELLED', { kind: 'USER', roles: this.rolesFor(tx), isValidator: false, isCreator: this.isCreatorOf(tx) });
-    for (const tr of tx.tranches) if (tr.status === 'DRAFT' || tr.status === 'SUBMITTED' || tr.status === 'INFO_REQUESTED') tr.status = 'CANCELLED';
+    for (const tr of tx.tranches) {
+      if (tr.status === 'DRAFT' || tr.status === 'SUBMITTED' || tr.status === 'INFO_REQUESTED') {
+        tr.status = 'CANCELLED';
+        this.record(tx.id, 'REQUEST_CANCELLED', tr.id, undefined, (this.creators[tx.id] ?? user.role).toLowerCase());
+      }
+    }
     if (tx.tranches.some((t) => t.status === 'ACCEPTED' || t.status === 'PAID' || t.status === 'REFUNDED')) this.closeIfDone(tx);
     else tx.status = 'CANCELLED';
     this.record(tx.id, 'TX_CANCELLED', undefined, reason?.trim(), user.role.toLowerCase());

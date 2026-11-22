@@ -475,6 +475,13 @@ try {
   const added = await infoAnswerDocuments(sentReq.trancheId);
   if (added.length !== 1 || !/^[0-9a-f]{64}$/.test(added[0]?.content_hash ?? '')) throw new Error(`pièce de la réponse absente côté serveur : ${JSON.stringify(added)}`);
   step('réponse avec une pièce nouvelle (empreinte) : la demande redevient « Soumise » [S-03]');
+
+  // Lot D (T5) : annulation depuis la fiche, avant tout paiement : confirmation, référence révoquée [S-04].
+  await tap('Annuler la demande');
+  await see('Annuler cette demande ?', 10_000);
+  await tap('Annuler la demande');
+  await see('Annulée', 20_000, false);
+  step('annulation avant tout paiement : « Annulée » [S-04]');
   for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
 
   // Profil, langue, sécurité.
