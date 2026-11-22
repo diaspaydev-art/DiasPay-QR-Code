@@ -230,10 +230,10 @@ export function contractSuite(h: Harness): void {
       expect(first.expiresAt).toBeUndefined();            // le jeton suit la demande : aucune durée fixée pour la santé
       // Le payeur est ici l’initiateur : il réémet (nouvelle référence) puis révoque.
       await api.reissueToken(tr.id, 'Nouveau QR');
-      // Lot C (T2) : chronologie en liste blanche (TOKEN_ISSUED n’y est pas, TOKEN_REISSUED oui), acteur = rôle.
+      // Lot C : chronologie en liste blanche, « TrustToken généré » (TOKEN_ISSUED, 0048) puis réémis (TOKEN_REISSUED).
       const events = (await api.timeline(tx.id)).map((e) => e.event);
+      expect(events).toContain('TOKEN_ISSUED');
       expect(events).toContain('TOKEN_REISSUED');
-      expect(events).not.toContain('TOKEN_ISSUED');
       const second = await api.getToken(tr.id);
       expect(second.reference).not.toBe(first.reference);
       await api.revokeToken(tr.id, 'Lien compromis');

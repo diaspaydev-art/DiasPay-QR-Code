@@ -284,12 +284,12 @@ select t.check((select count(*) from notifications where tx_id = 'f9300000-0000-
                            and payload->>'trancheId' = (select v from t.ids where k = 'a2')::text and user_id <> 'f9000000-0000-4000-8000-000000000001'),
   'retour à payer après réponse : pas de nouvelle alerte (seulement PAYMENT_REQUEST_RECEIVED au payeur à la soumission)');
 select t.login('f9000000-0000-4000-8000-000000000003');
-select t.hint($$select reject_request((select v from t.ids where k = 'a2'), 'Non')$$, 'PAYER_ONLY', 'rejet réservé au payeur');
+select t.hint($$select reject_request((select v from t.ids where k = 'a2'), 'OTHER', null)$$, 'PAYER_ONLY', 'rejet réservé au payeur');
 select t.admin();
 select t.login('f9000000-0000-4000-8000-000000000001');
 select request_info((select v from t.ids where k = 'a2'), 'Et le certificat de scolarité ?');
-select t.hint($$select reject_request((select v from t.ids where k = 'a2'), '')$$, 'REASON_REQUIRED', 'motif de rejet obligatoire');
-select t.check((select status from reject_request((select v from t.ids where k = 'a2'), 'Je ne reconnais pas cette demande.')) = 'REJECTED',
+select t.hint($$select reject_request((select v from t.ids where k = 'a2'), '', null)$$, 'REASON_REQUIRED', 'motif de rejet obligatoire');   -- lot C (0048) : signature à code de motif
+select t.check((select status from reject_request((select v from t.ids where k = 'a2'), 'NOT_RECOGNISED', 'Je ne reconnais pas cette demande.')) = 'REJECTED',
   'le payeur rejette depuis INFO_REQUESTED : REJECTED');
 select t.hint($$select request_info((select v from t.ids where k = 'a2'), 'Encore une question')$$, 'TRANSITION_UNKNOWN', 'REJECTED est terminal');
 select t.check((select count(*) from request_messages where tranche_id = (select v from t.ids where k = 'a2')) = 4, 'le payeur lit les messages de la demande');

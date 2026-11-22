@@ -15,9 +15,7 @@ export const fr = {
   track_REFUNDED_PARTIAL: 'Remboursée partiellement', track_SCHEDULED: 'Programmée', overdue: 'En retard',
   filterToPay: 'À payer', filterSent: 'Envoyées', placeToPay: 'À payer par vous', placeSent: 'Envoyée par vous', placeProvider: 'Vous êtes le prestataire',
   back: 'Retour', beneficiary: 'Bénéficiaire', providerLabel: 'Prestataire', purpose: 'Objectif', total: 'Montant total',
-  pay: 'Payer', openDispute: 'Ouvrir un litige', release: 'Débloquer', amountToPay: 'Montant à payer', fees: 'Frais',
-  feesTbd: '[À DÉFINIR]', card: 'Carte bancaire', mobileMoney: 'Mobile money', sepa: 'Virement SEPA', payWithBio: 'Payer avec Face ID',
-  simulated: 'Paiement simulé', lockedNote: 'Vos fonds restent verrouillés jusqu’à la confirmation du prestataire.',
+  pay: 'Payer', openDispute: 'Ouvrir un litige', release: 'Débloquer',
   bioReason: 'Confirmez le paiement', bioFailed: 'Authentification refusée',
   noDeviceLock: 'Aucun verrouillage n’est activé sur ce téléphone : DiasPay ne peut pas vérifier que c’est bien vous. Activez un code, Face ID ou une empreinte (iPhone : Réglages > Face ID et code ; Android : Paramètres > Sécurité > Verrouillage de l’écran), puis réessayez.',
   deviceAuthUnavailable: 'Cette action se fait depuis l’application DiasPay sur votre téléphone : la vérification par biométrie ou par code n’est pas disponible dans un navigateur.',
@@ -460,10 +458,6 @@ export const fr = {
   pdfUnavailable: 'Le partage de fichiers n’est pas disponible sur cet appareil.',
   // Lot 3 bis : conformité à la maquette
   refPrefix: 'Réf. {ref}',
-    payTrancheN: 'Payer la tranche {n}',
-  payMethodSub_card: 'Visa, Mastercard',
-  payMethodSub_momo: 'Orange Money, MTN MoMo',
-  payMethodSub_sepa: 'Depuis l’Europe',
   confirmedAutoBy: 'Confirmée par {provider}. Déblocage automatique le {date}.',
   trancheTitle: 'Tranche {n} · {amount}',
   trancheTitleLabel: 'Tranche {n} · {label}',
@@ -534,7 +528,6 @@ export const fr = {
   paidOn: 'Payée le {date}.', paymentPending: 'Paiement en cours de confirmation.',
   awaitingPayerConfirm: 'Payée. En attente de la confirmation du payeur.', fundsReturned: 'Fonds rendus au payeur.',
   refundedFull: 'Remboursée intégralement.', refundedPartial: 'Remboursée en partie : {amount}.',
-  directNote: 'Règlement direct : le paiement est versé au prestataire, sans blocage des fonds.',
   txSuspendedBanner: 'Opération suspendue : un litige ouvert avant paiement est en cours d’examen.',
   rejectedFinal: 'Le dossier est clos et ne peut pas être corrigé. Créez un nouveau besoin si nécessaire.',
   tokenDirectMode: 'Règlement direct : cette tranche n’utilise pas de QR. Le QR ne sert qu’aux tranches à déblocage conditionnel, une fois payées.',
@@ -710,6 +703,8 @@ export const fr = {
   stepUpTitle: 'Confirmez avec le code reçu par SMS', stepUpText: 'Pour ce montant, DiasPay vérifie que c’est bien vous : saisissez le code envoyé au {phone}.',
   stepUpCodeLabel: 'Code reçu par SMS', stepUpConfirm: 'Valider et payer',
   err_STEP_UP_REQUIRED: 'Pour ce montant, confirmez le paiement avec le code reçu par SMS.',
+  // Lot C (revue T8) : TrustToken de la demande dans l’historique (0048).
+  tl_TOKEN_ISSUED: 'TrustToken généré',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -727,9 +722,7 @@ export const en: Record<Key, string> = {
   track_REFUNDED_PARTIAL: 'Partially refunded', track_SCHEDULED: 'Scheduled', overdue: 'Overdue',
   filterToPay: 'To pay', filterSent: 'Sent', placeToPay: 'For you to pay', placeSent: 'Sent by you', placeProvider: 'You are the provider',
   back: 'Back', beneficiary: 'Beneficiary', providerLabel: 'Provider', purpose: 'Purpose', total: 'Total amount',
-  pay: 'Pay', openDispute: 'Open a dispute', release: 'Release', amountToPay: 'Amount to pay', fees: 'Fees',
-  feesTbd: '[TO BE DEFINED]', card: 'Bank card', mobileMoney: 'Mobile money', sepa: 'SEPA transfer', payWithBio: 'Pay with Face ID',
-  simulated: 'Simulated payment', lockedNote: 'Your funds stay locked until the provider confirms.',
+  pay: 'Pay', openDispute: 'Open a dispute', release: 'Release',
   bioReason: 'Confirm the payment', bioFailed: 'Authentication declined',
   noDeviceLock: 'No screen lock is set up on this phone, so DiasPay cannot verify it is you. Turn on a passcode, Face ID or a fingerprint (iPhone: Settings > Face ID & Passcode; Android: Settings > Security > Screen lock), then try again.',
   deviceAuthUnavailable: 'This action is done in the DiasPay app on your phone: biometric or passcode verification is not available in a browser.',
@@ -1172,10 +1165,6 @@ export const en: Record<Key, string> = {
   pdfUnavailable: 'File sharing is not available on this device.',
   // Lot 3 bis : conformité à la maquette
   refPrefix: 'Ref. {ref}',
-    payTrancheN: 'Pay installment {n}',
-  payMethodSub_card: 'Visa, Mastercard',
-  payMethodSub_momo: 'Orange Money, MTN MoMo',
-  payMethodSub_sepa: 'From Europe',
   confirmedAutoBy: 'Confirmed by {provider}. Automatic release on {date}.',
   trancheTitle: 'Installment {n} · {amount}',
   trancheTitleLabel: 'Installment {n} · {label}',
@@ -1246,7 +1235,6 @@ export const en: Record<Key, string> = {
   paidOn: 'Paid on {date}.', paymentPending: 'Payment being confirmed.',
   awaitingPayerConfirm: 'Paid. Waiting for the payer’s confirmation.', fundsReturned: 'Funds returned to the payer.',
   refundedFull: 'Fully refunded.', refundedPartial: 'Partly refunded: {amount}.',
-  directNote: 'Direct settlement: the payment goes to the provider; funds are not held.',
   txSuspendedBanner: 'Operation on hold: a dispute opened before payment is under review.',
   rejectedFinal: 'The file is closed and cannot be corrected. Create a new need if needed.',
   tokenDirectMode: 'Direct settlement: this installment does not use a QR. The QR is only used for paid installments under conditional release.',
@@ -1417,6 +1405,8 @@ export const en: Record<Key, string> = {
   stepUpTitle: 'Confirm with the code sent by text message', stepUpText: 'For this amount, DiasPay checks that it is really you: enter the code sent to {phone}.',
   stepUpCodeLabel: 'Code received by text message', stepUpConfirm: 'Confirm and pay',
   err_STEP_UP_REQUIRED: 'For this amount, confirm the payment with the code sent by text message.',
+  // Lot C (T8 review): the request’s TrustToken in the history (0048).
+  tl_TOKEN_ISSUED: 'TrustToken generated',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

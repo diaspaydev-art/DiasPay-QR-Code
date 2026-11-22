@@ -88,7 +88,7 @@ end $$;
 grant execute on function t.submit_health(uuid, text, bigint) to authenticated;
 -- Liste blanche attendue (décision 8 du lot C), écrite ici pour contrôler celle du serveur.
 create function t.whitelist() returns text[] language sql immutable as $$
-  select array['REQUEST_SUBMITTED','REQUEST_VIEWED','DOCUMENT_VIEWED','INFO_REQUESTED','INFO_ANSWERED','PLAN_ACCEPTED',
+  select array['REQUEST_SUBMITTED','TOKEN_ISSUED','REQUEST_VIEWED','DOCUMENT_VIEWED','INFO_REQUESTED','INFO_ANSWERED','PLAN_ACCEPTED',
                'REQUEST_ACCEPTED','PAYMENT_STARTED','PAYMENT_SUCCEEDED','PAYMENT_FAILED','REQUEST_PAID','REQUEST_REJECTED',
                'REQUEST_EXPIRED','TOKEN_REVOKED','TOKEN_REISSUED','DISPUTE_OPENED','DISPUTE_RESOLVED','OPERATION_SUSPENDED',
                'OPERATION_RESUMED','TX_VALIDATED','TX_CLOSED']
@@ -161,14 +161,17 @@ select t.check(not exists (select 1 from jsonb_array_elements(t.view('v1')->'tim
 select t.check(t.view('v1')->'timeline' = request_timeline('fdc10000-0000-4000-8000-000000000001'), 'T2 : request_timeline = chronologie de la lecture du payeur');
 select t.admin();
 select t.check(_timeline_events() = t.whitelist(), 'T2 : liste blanche du serveur = liste validée (décision 8)');
-select t.check(exists (select 1 from audit_log where tx_id = 'fdc10000-0000-4000-8000-000000000001' and event = 'TOKEN_ISSUED'),
-  'T2 : (cadre) le journal contient des événements hors liste (TOKEN_ISSUED)');
+create table t.offlist as select distinct event from audit_log where tx_id = 'fdc10000-0000-4000-8000-000000000001' and not (event = any(t.whitelist()));
+grant select on t.offlist to authenticated;
+select t.check(exists (select 1 from t.offlist), 'T2 : (cadre) le journal du dossier contient des événements hors liste');
 select t.login('fdc00000-0000-4000-8000-000000000006');
 select t.check(exists (select 1 from jsonb_array_elements(request_timeline('fdc10000-0000-4000-8000-000000000001')) e
                        where e->>'event' = 'DOCUMENT_VIEWED' and e->>'actor' = 'PAYER'),
   'T2 : chronologie du demandeur : la consultation est attribuée au payeur (rôle)');
-select t.check(not exists (select 1 from jsonb_array_elements(request_timeline('fdc10000-0000-4000-8000-000000000001')) e where e->>'event' = 'TOKEN_ISSUED'),
-  'T2 : événement hors liste (TOKEN_ISSUED) écarté');
+select t.check(not exists (select 1 from jsonb_array_elements(request_timeline('fdc10000-0000-4000-8000-000000000001')) e where e->>'event' in (select event from t.offlist)),
+  'T2 : événements hors liste écartés');
+select t.check(exists (select 1 from jsonb_array_elements(request_timeline('fdc10000-0000-4000-8000-000000000001')) e where e->>'event' = 'TOKEN_ISSUED'),
+  'T2 : « TrustToken généré » (TOKEN_ISSUED) dans la chronologie (0048)');
 select t.hint($$select payer_request_view(t.tr('v1'))$$, 'PAYER_ONLY', 'T2 : autre partie (demandeur) : réservé au payeur');
 
 -- Étranger : même réponse qu’une demande inexistante [T-02].
@@ -249,6 +252,14 @@ select t.check((select array_agg(status::text order by seq) from tranches where 
            and not exists (select 1 from payment_attempts where tx_id = 'fdc10000-0000-4000-8000-000000000005'),
   'T4 : aucun paiement autorisé à l’avance : échéances 2 et 3 non soumises, aucune tentative [P-10]');
 select t.hint($$select get_quote(t.tr('p2'))$$, 'NOT_PAYABLE', 'T4 : échéance future non payable malgré le principe accepté [P-10]');
+select t.admin();
+
+-- Revue T8 (0048) : l’ancienne signature (texte libre) n’est plus exécutable ; tout refus porte un code de motif.
+select t.check(not has_function_privilege('authenticated', 'reject_request(uuid, text)', 'execute')
+           and has_function_privilege('authenticated', 'reject_request(uuid, text, text)', 'execute'),
+  'T4 : reject_request(uuid, text) fermée à authenticated, la signature à motif reste ouverte');
+select t.login('fdc00000-0000-4000-8000-000000000001');
+select t.fails($$select reject_request(t.tr('v1'), 'Texte libre sans code')$$, 'T4 : refus par l’ancienne signature impossible pour le payeur');
 select t.admin();
 
 -- ===================== T5 : devis et moyens de paiement (0043) =====================
