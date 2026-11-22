@@ -60,6 +60,8 @@ export const ICONS = {
   cap: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
   cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
   message: 'M4 4h16v12H8l-4 4z',
+  // Lot E : QR de présentation (F9-01).
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z',
 } as const;
 
 export function Icon({ name, size = 24, color = palette.ink, accessibilityLabel }: { name: keyof typeof ICONS; size?: number; color?: string; accessibilityLabel?: string }) {

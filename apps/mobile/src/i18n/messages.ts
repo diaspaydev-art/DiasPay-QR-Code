@@ -740,6 +740,17 @@ export const fr = {
   institutionVerified: 'Institution vérifiée {level}', providerVerifiedLevel: 'Prestataire vérifié {level}', providerNotVerified: 'Identité de prestataire non vérifiée',
   awaitingDecision: 'En attente de décision', paidThisMonth: 'Payées ce mois', latestRequests: 'Dernières demandes',
   providerEmptyTitle: 'Aucune demande envoyée', providerEmptyText: 'Adressez une demande de paiement à un payeur : il la recevra dans son application.',
+  // Lot E (T3) : vente en magasin (F9-01, F9-02, F9-04).
+  newSale: 'Nouvelle vente', merchantVerified: 'Commerçant vérifié {level}', saleDetail: 'Détail',
+  saleHint: 'Le client verra votre nom et ce montant avant de décider. Le QR ne vaut jamais paiement.',
+  showSaleQr: 'Afficher le QR', merchantLevelRequired: 'Vendre en magasin demande le niveau N2 (commerçant vérifié).',
+  showQrToCustomer: 'Montrez ce QR au client', qrRenewIn: 'Renouvelé dans {s} s, usage unique', qrRenewing: 'Renouvellement du QR…',
+  qrNoLink: 'Ce QR ne contient aucun lien. Il ne s’ouvre que dans l’application DiasPay du client.',
+  qrA11y: 'QR de présentation de la vente, {amount}', cancelSale: 'Annuler la vente',
+  saleScanned: 'Le client a scanné le QR', saleScannedText: 'Il voit votre nom et le montant, et décide dans son application.',
+  salePaid: 'Vente payée', salePaidAt: 'Payée à {time}, reçu envoyé au client',
+  saleRejected: 'Refusée par le client', saleRejectedText: 'Aucun paiement n’a eu lieu.', redoSale: 'Refaire la vente',
+  saleCancelled: 'Vente annulée', saleClosedText: 'Ce QR ne vaut plus rien.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1477,6 +1488,17 @@ export const en: Record<Key, string> = {
   institutionVerified: 'Verified institution {level}', providerVerifiedLevel: 'Verified provider {level}', providerNotVerified: 'Provider identity not verified',
   awaitingDecision: 'Awaiting decision', paidThisMonth: 'Paid this month', latestRequests: 'Latest requests',
   providerEmptyTitle: 'No request sent', providerEmptyText: 'Send a payment request to a payer: they will receive it in their app.',
+  // Lot E (T3): in-store sale (F9-01, F9-02, F9-04).
+  newSale: 'New sale', merchantVerified: 'Verified merchant {level}', saleDetail: 'Details',
+  saleHint: 'The customer will see your name and this amount before deciding. The QR is never a payment.',
+  showSaleQr: 'Show the QR', merchantLevelRequired: 'Selling in store requires level N2 (verified merchant).',
+  showQrToCustomer: 'Show this QR to the customer', qrRenewIn: 'Renewed in {s} s, single use', qrRenewing: 'Renewing the QR…',
+  qrNoLink: 'This QR contains no link. It only opens in the customer’s DiasPay app.',
+  qrA11y: 'Sale presentation QR, {amount}', cancelSale: 'Cancel the sale',
+  saleScanned: 'The customer scanned the QR', saleScannedText: 'They see your name and the amount, and decide in their app.',
+  salePaid: 'Sale paid', salePaidAt: 'Paid at {time}, receipt sent to the customer',
+  saleRejected: 'Declined by the customer', saleRejectedText: 'No payment was made.', redoSale: 'Redo the sale',
+  saleCancelled: 'Sale cancelled', saleClosedText: 'This QR is no longer valid.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { RequesterRequest } from '@diaspay/api-client';
+import { SALE_MODULE_CODE } from '@diaspay/domain';
 import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import type { Key } from '@/i18n/messages';
@@ -12,7 +13,7 @@ import { Text } from '@/ui/text';
 import { featured, trackingOfRequest } from './model';
 
 /** Icône du type de besoin (P4, F3-01, F6-03). */
-export const verticalIcon = (v: string): keyof typeof ICONS => (v === 'EDUCATION' ? 'cap' : v === 'HEALTH' ? 'cross' : v === 'RENT' ? 'home' : 'doc');
+export const verticalIcon = (v: string): keyof typeof ICONS => (v === 'EDUCATION' ? 'cap' : v === 'HEALTH' ? 'cross' : v === 'RENT' ? 'home' : v === SALE_MODULE_CODE ? 'qr' : 'doc');
 
 /**
  * Lot D (T3) — Ligne d’une demande envoyée (P4, F3-01) : objet, payeur (nom affiché ou « invité »), libellé du Dr de
@@ -28,7 +29,7 @@ export function RequestRow({ r }: { r: RequesterRequest }): ReactNode {
   const title = r.tranches.length > 1 && tr ? `${r.purpose}, ${t('instalmentOf', { n: tr.seq, total: r.tranches.length }).toLowerCase()}` : r.purpose;
   const amount = money({ amountMinor: tr?.amountMinor ?? r.totalAmountMinor, currency: r.currency });
   return (
-    <Card style={st.row} onPress={() => router.push(`/sent/${r.txId}`)}
+    <Card style={st.row} onPress={() => router.push(r.vertical === SALE_MODULE_CODE && r.tranches[0] ? `/sale/${r.tranches[0].id}` : `/sent/${r.txId}`)}
       accessibilityLabel={[verticalLabel(r.vertical, locale), title, payer, label, tracking?.overdue ? t('overdue') : '', amount].filter(Boolean).join(', ')}>
       <View style={st.icon}><Icon name={verticalIcon(r.vertical)} size={22} color={palette.green} /></View>
       <View style={{ flex: 1, gap: 3 }}>
