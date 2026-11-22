@@ -459,7 +459,10 @@ select t.login('e1000000-0000-4000-8000-000000000002');
 select transition_tx('e3000000-0000-4000-8000-000000000005', 'SUBMITTED');
 select t.check((select status from demo_review('e3000000-0000-4000-8000-000000000005', true)) = 'ACTIVE', 'demo_review : validation jusqu’à ACTIVE');
 select t.check((select status from tranches where tx_id = 'e3000000-0000-4000-8000-000000000005' and seq = 1) = 'SUBMITTED', 'demo_review : première tranche soumise (RG-12)');
+-- Lot C (0041) : audit_log n’est plus lisible par les parties ; le décompte est fait avec les droits du propriétaire.
+select t.admin();
 select t.check((select count(*) from audit_log where tx_id = 'e3000000-0000-4000-8000-000000000005' and event = 'DEMO_REVIEW') = 2, 'demo_review écrit le journal d’audit');
+select t.login('e1000000-0000-4000-8000-000000000002');
 insert into t.ids select 'tr5', id from tranches where tx_id = 'e3000000-0000-4000-8000-000000000005';
 select t.admin();
 select t.login('e1000000-0000-4000-8000-000000000001');

@@ -1,3 +1,4 @@
+import { isRejectionReason } from './payer';
 import { DomainError } from './types';
 import type { TrancheStatus } from './types';
 
@@ -51,6 +52,24 @@ export function rejectRequestDecision(status: TrancheStatus, who: RequestParty, 
   }
   checkMessage(reason);
   return 'REJECTED';
+}
+
+/**
+ * Lot C (T4) : refus avec un motif stable et une précision facultative (miroir de reject_request(p_tranche, p_reason_code,
+ * p_note), 0042). Motif absent : REASON_REQUIRED ; inconnu : VALIDATION ; précision vide = absente, sinon 3 à 2000 caractères.
+ */
+export function rejectWithReasonDecision(status: TrancheStatus, who: RequestParty, reasonCode: string, note?: string): { to: 'REJECTED'; note?: string } {
+  if (!who.isPayer) throw new DomainError('PAYER_ONLY', 'Réservé au payeur');
+  if (status !== 'SUBMITTED' && status !== 'INFO_REQUESTED') {
+    throw new DomainError('TRANSITION_UNKNOWN', `Transition de demande ${status} -> REJECTED inconnue`);
+  }
+  const code = reasonCode.trim().toUpperCase();
+  if (!code) throw new DomainError('REASON_REQUIRED', 'Motif de refus obligatoire');
+  if (!isRejectionReason(code)) throw new DomainError('VALIDATION', 'Motif de refus inconnu');
+  const text = note?.trim();
+  if (!text) return { to: 'REJECTED' };
+  checkMessage(text);
+  return { to: 'REJECTED', note: text };
 }
 
 /** Statuts où l’initiateur peut encore révoquer le jeton : la demande n’est pas payée (miroir de _check_token_manager, 0014). */

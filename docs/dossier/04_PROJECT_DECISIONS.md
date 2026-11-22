@@ -1,6 +1,6 @@
 # 04 — Décisions du projet
 
-**Version du 17 novembre 2026** (lot X-C terminé et fusionné). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
+**Version du 22 novembre 2026** (lots A et B fusionnés). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
 
 ## 1. Hiérarchie des sources
 
@@ -127,6 +127,45 @@ Détail : `docs/decisions.md` du dépôt, section « Lot X-C » (Xc-2 à Xc-9).
 | T9 | Image du QR masquée si le réglage manque ; build de boutique bloqué sans `EXPO_PUBLIC_API=supabase` (`mock` bloqué aussi) ; route orpheline retirée ; `MockAuth` aligné sur D5 ; `scripts/prod-readiness.sql` | Audit |
 | T10 | `docs/sources-client.md` (hiérarchie des sources) ; documents périmés mis à jour | Règle du projet |
 
+
+### 5.4 Lot A (fusionné dans `main` le 20 novembre, commit `2e664ae`, étiquette `lot-a`)
+
+Détail : `docs/decisions.md` du dépôt, décisions A-1 à A-8.
+
+| Décision | Source |
+|---|---|
+| Supabase est le serveur en usage normal ; le simulateur ne sert qu’avec `EXPO_PUBLIC_API=mock` explicite ; sans configuration, écran « Configuration manquante » | Constat de Jean-Baptiste ; règle du projet |
+| Simulateur du partenaire côté serveur : point d’entrée `receive_payment_webhook` avec vraie vérification de signature (clé de développement), même chemin que les événements réels, tâche planifiée toutes les 10 s, **uniquement en `mock_mode`** | `[CAHIER 5.2, 5.4]` |
+| Rôle affiché tiré de la place de l’utilisateur dans chaque opération (`myRoles`), jamais du profil | Livrable 4 validé |
+| Libellés de suivi du Dr calculés (`trackingLabel`), plus « Programmée » et l’indicateur « En retard » | Livrable 6 validé |
+| **« Acceptée » fusionnée avec « Paiement en cours »** : accepter et payer sont une seule action | `[NOUS]`, **à signaler au Dr** |
+| `draft_data` illisible par les parties ; l’initiateur relit son brouillon par `get_draft` ; toute nouvelle colonne de `transactions` doit être accordée explicitement | `[CAHIER 5.3]` |
+| Paiement et confirmation par scan : biométrie, sinon code de l’appareil ; sans aucun verrouillage, refus | `[CAHIER 5.2]`, `[INSTIT. DiasPay]` |
+| Réémission d’un jeton refusée sur une demande terminée (`REQUEST_CLOSED`) | Spécification du TrustToken validée |
+
+### 5.5 Lot B (fusionné dans `main`, commit `572d880`, étiquette `lot-b`)
+
+Détail : `docs/decisions.md` du dépôt, décisions B-1 et suivantes.
+
+| Décision | Source |
+|---|---|
+| Connexion par Google et Apple (natif, par jeton d’identité, aucune adresse d’entrée nouvelle), e-mail et mot de passe, ou numéro ; boutons affichés seulement si les identifiants sont configurés, Apple sur iOS seulement | Demande de Jean-Baptiste ; règles de l’App Store |
+| **Numéro vérifié exigé** pour agir comme partie (réglage `require_phone`, actif) ; 28 fonctions gardées (`PHONE_REQUIRED`) ; rattachement des invitations à un numéro ajouté après coup | `[NOUS]` ; **resserre K3** : question posée au Dr, réponse attendue ; désactivable sans retoucher le code |
+| E-mails d’authentification **par code, jamais par lien**, y compris la réinitialisation du mot de passe du personnel | `[MESSAGE cas 2 A]`, `[CAHIER §3.D]` |
+| Mot de passe d’au moins 10 caractères ; confirmation de l’e-mail obligatoire ; configuration d’authentification versionnée dans `supabase/config.toml`, appliquée par `supabase config push` | `[NOUS]` |
+| **Google sans nonce** (version gratuite de la bibliothèque) : protection par la vérification de l’audience et la courte durée du jeton ; risque connu, à réexaminer avant l’ouverture au public | `[NOUS]` (B-2) |
+| **N2 en revue manuelle** par un validateur non partie (file « Enrôlements » du bureau) ; N1 par KYC (simulé en développement) | Livrable 4 validé (B-4) |
+| Consentements enregistrés avec leur objet, la version du texte et la date ; pièce à reprendre avec motif, pièces acceptées conservées | `[CAHIER 5.3]` |
+| Bureau de contrôle : identité et niveau `aal` lus dans des claims vérifiés (`getClaims`, `mfa.listFactors`), jamais dans le cookie seul ; test du cookie falsifié | Critère B-01 |
+| Mot de passe des comptes de test lu à un seul endroit (`E2E_STAFF_PASSWORD`) ; `seed-staff` vérifie les comptes par une vraie connexion | Outillage |
+
+### 5.6 Identité visuelle
+
+| Règle | Source |
+|---|---|
+| **Le logo DiasPay est celui du dépôt** (symbole de QR à trois modules et coche rouge ; versions normale et inversée, icône d’application, écran de lancement) ; les maquettes de Claude ne le remplacent jamais | Jean-Baptiste, 20 nov. |
+| **Couleurs de marque, issues du logo** : vert `#0A7C3E`, jaune `#FCD116` (décor seulement, contraste insuffisant pour du texte), rouge `#CE1126` (la coche du logo), crème `#F7F4EA` (fond de la version inversée). Erreur : `#9B1C1C`, **toujours accompagnée d’une icône et d’un texte explicite** ; le rouge de marque `#CE1126` reste réservé au logo | Logo du dépôt ; décision interne `[NOUS]`, sans sollicitation du Dr |
+
 ## 6. Décisions remplacées (à ne pas réutiliser)
 
 | Ancien | Remplacé par | Effet |
@@ -178,4 +217,5 @@ Détail : `docs/decisions.md` du dépôt, section « Lot X-C » (Xc-2 à Xc-9).
 | 12 | Statut facultatif `PENDING_REVIEW` (hors liste du Dr) | Client |
 | 13 | Fournisseurs SMS et e-mail ; nom de domaine ; comptes Apple et Google | Client |
 | 14 | Documentation et bac à sable TrustPayWay et Amzara ; partenaire KYC | Client, partenaires |
-| 15 | Teinte d'erreur distincte du rouge de marque (`#9B1C1C` proposée) | Client |
+| 15 | ~~Teinte d'erreur~~ : **tranché en interne** (voir §5.6) | — |
+| 16 | Téléphone obligatoire (resserre K3) : réponse du Dr attendue | Client |

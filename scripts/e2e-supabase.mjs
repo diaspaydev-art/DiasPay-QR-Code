@@ -8,6 +8,9 @@
  * Parcours principal : connexion par téléphone et code, création d’un besoin en six étapes (pièce envoyée avec son
  * empreinte), soumission, détail (« Reçue par le payeur »), paiement (« Paiement en cours »), demande « Payée » par le
  * simulateur du partenaire côté serveur (tâche planifiée, mock_mode du projet), reçu. Sans aucun mode démonstration.
+ * Lot C : alerte → espace de vérification → pièce consultée ; devis (frais « À fixer »), confirmation, « Paiement en cours »,
+ * « Demande payée », reçu « Demandé par » ; demande d’un autre compte (+33 6 39 98 00 12) : question puis refus motivé ;
+ * scénario « échec » du simulateur (posé par scripts/db.sh) avec double appui, puis nouvel essai réussi.
  * Puis : écran « Configuration manquante » d’un export sans configuration.
  *
  * - Compte de test réservé aux tests automatisés : +33 6 39 98 00 11 (code fixe), données effacées avant et après
@@ -15,8 +18,10 @@
  * - Variables lues dans l’environnement (pnpm test:e2e:supabase les prend dans apps/mobile/.env.local) :
  *   SUPABASE_TEST_URL, SUPABASE_TEST_ANON_KEY (clé publique). Jamais affichées.
  * - Chrome installé, piloté par playwright-core (aucun navigateur téléchargé ; CHROME_PATH pour un autre exécutable).
- * - Lot B : E2E_STAFF_PASSWORD obligatoire, lu dans l’environnement seulement (comptes de test e-mail, `scripts/db.sh seed-staff` exécuté juste avant pour remettre
- *   lotb.e2e@diaspay.test sans numéro), connexion par e-mail puis étape du téléphone (+33 6 39 98 00 22, code fixe).
+ * - Lot B : E2E_STAFF_PASSWORD obligatoire, lu dans l’environnement seulement (comptes de test e-mail créés par
+ *   `scripts/db.sh seed-staff` ; lotb.e2e@diaspay.test est remis sans numéro au début de son étape par `scripts/db.sh
+ *   reset-account`), connexion par e-mail puis étape du téléphone (+33 6 39 98 00 22, code fixe).
+ * - Erreur de fréquence de Supabase (« only request this after N seconds ») : attente du délai puis nouvel essai.
  *   L’inscription avec code reçu par e-mail n’est pas couverte ici : le service d’e-mail de développement ne livre pas
  *   les codes (suite de contrat sur le simulateur).
  * - Ne couvre pas : biométrie, caméra (scan), réencodage des photos, stockage sécurisé, notifications : tests sur téléphone.
@@ -48,11 +53,25 @@ if (!STAFF_PASSWORD) { console.error('E2E_STAFF_PASSWORD absent de l’environne
 const { createClient } = createRequire(path.join(ROOT, 'packages/api-client/package.json'))('@supabase/supabase-js');
 
 /** Session du compte de test, côté test (lecture du serveur et nettoyage). */
-async function testSession() {
+/**
+ * Erreur de fréquence de Supabase (« For security purposes, you can only request this after N seconds ») : attendre le délai
+ * indiqué puis réessayer, deux fois au plus. Les suites ne dépendent ni de leur vitesse ni de leur ordre.
+ */
+const RATE_LIMIT = /only request this after (\d+) seconds?/i;
+async function withRateLimitRetry(label, fn) {
+  for (let i = 0; ; i++) {
+    const { error, ...rest } = await fn();
+    const m = error && RATE_LIMIT.exec(error.message ?? '');
+    if (!error) return rest;
+    if (!m || i >= 2) throw new Error(`${label} : ${error.message}`);
+    await new Promise((r) => setTimeout(r, (Number(m[1]) + 1) * 1000));
+  }
+}
+
+async function testSession(phone = PHONE) {
   const sb = createClient(URL, KEY, { auth: { persistSession: false } });
-  const { error: e1 } = await sb.auth.signInWithOtp({ phone: PHONE });
-  if (e1) throw new Error(`connexion du compte de test : ${e1.message}`);
-  const { data, error: e2 } = await sb.auth.verifyOtp({ phone: PHONE, token: '123456', type: 'sms' });
+  await withRateLimitRetry('connexion du compte de test', () => sb.auth.signInWithOtp({ phone }));
+  const { data, error: e2 } = await sb.auth.verifyOtp({ phone, token: '123456', type: 'sms' });
   if (e2 || !data.session) throw new Error(`code du compte de test : ${e2?.message}`);
   return { sb, uid: data.session.user.id };
 }
@@ -67,8 +86,8 @@ async function documentHashes() {
 }
 
 /** Efface les dossiers du compte de test (fichiers du bucket, puis demo_reset), comme resetDemoData. */
-async function resetAccount() {
-  const { sb, uid } = await testSession();
+async function resetAccount(phone = PHONE) {
+  const { sb, uid } = await testSession(phone);
   const { data: txs } = await sb.from('transactions').select('id').eq('created_by', uid);
   for (const t of txs ?? []) {
     const { data: docs } = await sb.from('documents').select('storage_path').eq('tx_id', t.id);
@@ -77,6 +96,53 @@ async function resetAccount() {
   const { error: e3 } = await sb.rpc('demo_reset');
   if (e3) throw new Error(`demo_reset : ${e3.message}`);
   await sb.auth.signOut();
+}
+
+/** Lot C (T4) : compte demandeur des tests automatisés (+33 6 39 98 00 12), qui adresse une demande au compte de test. */
+const REQUESTER_PHONE = '+33639980012';
+/** providerName distinct par demande : l’alerte (« {type} · {provider} vous adresse… ») désigne alors sans ambiguïté la bonne demande. */
+async function requestFromOther(purpose, providerName) {
+  const { sb } = await testSession(REQUESTER_PHONE);
+  const id = crypto.randomUUID();
+  const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: PHONE, amountMinor: '95000', currency: 'XAF', purpose,
+    beneficiaryReference: 'RM-34', desiredDate: due, planType: 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
+    tranches: [{ label: 'Soins', amountMinor: '95000', dueDate: due }] };
+  for (const [fn, args] of [['save_draft', { p_draft: draft }],
+    ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000 }],
+    ['submit_operation', { p_tx: id }]]) {
+    const { error } = await sb.rpc(fn, args);
+    if (error) throw new Error(`demande du demandeur (${fn}) : ${error.message}`);
+  }
+  const { data: tr } = await sb.from('tranches').select('id').eq('tx_id', id).single();
+  await sb.auth.signOut();
+  return { txId: id, trancheId: tr.id };
+}
+/** Dernier message d’une demande, lu par le demandeur (motif du refus). */
+async function requesterLastMessage(trancheId) {
+  const { sb } = await testSession(REQUESTER_PHONE);
+  const { data } = await sb.from('request_messages').select('kind, reason_code, body').eq('tranche_id', trancheId).order('created_at', { ascending: false }).limit(1);
+  await sb.auth.signOut();
+  return data?.[0];
+}
+
+/** Remet un compte de test du lot B à son état initial (scripts/db.sh reset-account). */
+function resetTestAccount(email) {
+  const r = spawnSync(path.join(ROOT, 'scripts/db.sh'), ['reset-account', email], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (r.status !== 0) throw new Error(`remise à zéro de ${email} impossible`);
+}
+/** Lot C (T6) : scénario du partenaire simulé côté serveur (app_config.sim_payment_scenario, mock_mode), par scripts/db.sh. */
+function simulatorScenario(scenario) {
+  const r = spawnSync(path.join(ROOT, 'scripts/db.sh'), ['psql', '-q', '-c', `update app_config set value = '${scenario === 'FAILURE' ? 'FAILURE' : 'SUCCESS'}' where key = 'sim_payment_scenario'`],
+    { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (r.status !== 0) throw new Error(`scénario du simulateur (${scenario}) non posé`);
+}
+/** Nombre de tentatives de paiement d’une demande, vues par le payeur (lecture permise aux parties). */
+async function payerAttempts(trancheId) {
+  const { sb } = await testSession();
+  const { data } = await sb.from('payment_attempts').select('id').eq('tranche_id', trancheId);
+  await sb.auth.signOut();
+  return (data ?? []).length;
 }
 
 function exportWeb(outDir, env) {
@@ -158,6 +224,28 @@ async function see(text, timeout = 20_000, exact = true) {
     await sleep(500);
   }
 }
+/** « Recevoir le code » ; si l’application répond « Patientez… » (fréquence de Supabase), attendre puis réessayer (deux fois). */
+async function requestCodeInUi() {
+  for (let i = 0; ; i++) {
+    await tap('Recevoir le code');
+    await sleep(1500);
+    if (!(await topmost(page.getByText('Patientez avant de demander un nouveau code.', { exact: true }))) || i >= 2) return;
+    await sleep(6000);
+  }
+}
+/**
+ * Après « Continuer » sur le profil : attendre que l’application ait quitté l’écran (enregistrement du profil, appel réseau),
+ * puis passer l’écran de biométrie s’il s’affiche. Un contrôle instantané de l’adresse tombait parfois avant la navigation.
+ */
+async function passBiometricsIfShown(next, timeout = 20_000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (page.url().includes('biometrics') && (await topmost(page.getByText('Sécurisez vos paiements', { exact: true })))) { await tap('Continuer'); return; }
+    if (await topmost(page.getByText(next, { exact: false }))) return;
+    if (Date.now() > end) throw new Error(`ni l’écran de biométrie ni « ${next} » après le profil`);
+    await sleep(300);
+  }
+}
 async function fill(label, value) {
   const el = visible(page.locator(`input[aria-label="${label}"], textarea[aria-label="${label}"]`));
   await el.waitFor({ timeout: 20_000 });
@@ -170,7 +258,8 @@ const empty = await serve(DIST_EMPTY);
 const emptyInternal = await serve(DIST_EMPTY_INTERNAL);
 try {
   await resetAccount();
-  step('compte de test remis à zéro (demo_reset)');
+  await resetAccount(REQUESTER_PHONE);
+  step('comptes de test remis à zéro (demo_reset)');
 
   // Connexion par téléphone et code (Supabase Auth, numéro de test).
   await page.goto(main.base, { waitUntil: 'networkidle' });
@@ -182,7 +271,7 @@ try {
   if (await topmost(page.getByText('Continuer avec Apple'))) throw new Error('bouton Apple affiché sur le web');
   await tap('Continuer avec mon numéro');
   await fill('Téléphone', '6 39 98 00 11');
-  await tap('Recevoir le code');
+  await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
   await tap('Valider');
@@ -190,7 +279,7 @@ try {
   if (page.url().includes('profile-setup')) {
     await fill('Nom complet', 'Test de contrat payer'); await tap('Choisir un pays'); await tap('France'); await tap('Continuer');
   }
-  if (page.url().includes('biometrics')) await tap('Continuer');
+  await passBiometricsIfShown('Nouveau besoin');
   await see('Nouveau besoin');
   step('connexion par téléphone et code (Supabase Auth), accueil');
 
@@ -230,27 +319,51 @@ try {
   if (hashes.length !== 1 || !/^[0-9a-f]{64}$/.test(hashes[0] ?? '')) throw new Error(`empreinte de la pièce absente : ${JSON.stringify(hashes)}`);
   step('pièce enregistrée avec son empreinte SHA-256 (serveur)');
 
-  // Liste et détail : place dans l’opération et libellé de suivi.
+  // Liste : place dans l’opération.
   await see('À payer par vous', 20_000, false);
-  await click(page.locator('[aria-label^="Santé, Clinique Sainte-Élise"]'));
-  await see(purpose);
-  await see('Reçue par le payeur', 20_000, false);   // mark_received à l’ouverture par le payeur
-  step('liste (« À payer par vous ») et détail (« Reçue par le payeur »)');
+  step('liste (« À payer par vous »)');
 
-  // Paiement, puis « Payée » par le simulateur du partenaire côté serveur (aucune démonstration).
-  await tap('Payer');
-  await tap('Payer avec Face ID');
-  await see('Paiement en cours', 20_000, false);
-  step('paiement lancé : « Paiement en cours »');
-  await see('Payée', 90_000, false);
-  step('demande « Payée » par le simulateur du serveur (événement signé, temps réel)');
+  // Lot C (T3) : depuis l’alerte, espace de vérification (DiasPay Link dans l’application), pièce consultée [P-01, P-02].
+  await tap('Alertes');
+  await tap('Paiement prêt', false);
+  await see('Demande de paiement', 20_000);
+  await see(purpose, 20_000, false);
+  await see('Reçue par le payeur', 20_000, false);   // mark_received à la première ouverture par le payeur
+  await see('Non consultée, touchez pour l’ouvrir', 10_000);
+  step('alerte → espace de vérification : montant, objet, « Reçue par le payeur », pièce non consultée');
+  await tap('Devis ou facture proforma');
+  await see('Votre consultation est enregistrée dans l’historique de la demande.', 20_000);
+  await see('Ouvrir le PDF', 20_000);
+  await click(page.locator('[aria-label="Retour"]'));
+  await see('En cours de vérification', 20_000, false);
+  await see('Consultée le', 20_000, false);
+  await see('Pièce consultée par vous : Devis ou facture proforma', 20_000);
+  step('pièce ouverte (journalisée) : « Consultée », « En cours de vérification », historique');
 
+  // Lot C (T5, T6) : devis détaillé, confirmation, paiement en cours, payée par le simulateur du serveur, reçu [P-03, P-04, P-07, P-11].
+  await tap('Accepter et payer');
+  await see('Total débité', 20_000);
+  await see('Frais de service', 5_000);
+  if (!(await topmost(page.getByText('À fixer', { exact: true })))) throw new Error('frais sans barème : « À fixer » attendu');
+  await see('Carte bancaire', 10_000);
+  await see('Devis valable encore', 10_000, false);
+  step('devis : frais « À fixer », moyens déclarés par le serveur, durée de validité');
+  await click(page.getByRole('button', { name: /^Payer / }));
+  await see('Confirmez le paiement', 10_000);
+  await see('Clinique Sainte-Élise', 5_000);
+  await tap('Confirmer (Face ID, empreinte ou code)');
+  await see('Paiement en cours de confirmation', 20_000);
+  step('confirmation (montant, bénéficiaire), puis « Paiement en cours de confirmation »');
+  await see('Demande payée', 120_000);
+  step('« Demande payée » par l’événement signé du simulateur du serveur (temps réel)');
   await tap('Voir le reçu');
   await see(purpose, 20_000, false);
-  step('reçu');
+  await see('Demandé par', 20_000);
+  step('reçu (« Demandé par »)');
 
   // Litige après paiement : ouverture, libellé « Contestée », suivi.
   await click(page.locator('[aria-label="Retour"]'));
+  await tap('Voir l’opération');
   await tap('Ouvrir un litige');
   await fill('Décrivez le problème', 'Les soins prévus n’ont pas eu lieu (test de bout en bout).');
   await tap('Ouvrir le litige');
@@ -268,6 +381,56 @@ try {
   await see('Tout marquer comme lu', 20_000);
   await tap('Tout marquer comme lu');
   step('alertes du serveur, tout marquer comme lu');
+
+  // Lot C (T4) : demande reçue d’un autre compte : question, puis refus avec un motif stable [P-09].
+  const other = await requestFromOther(`Consultation E2E ${Date.now()}`, 'Cabinet Refus E2E (test)');
+  await tap('Cabinet Refus E2E (test) vous adresse une demande de paiement', false);
+  await see('Demande de paiement', 20_000);
+  await see('Demandeur', 20_000, false);
+  await tap('Informations');
+  if (!(await topmost(page.getByText('Envoyer la question', { exact: true })))) throw new Error('bouton « Envoyer la question » absent');
+  await fill('Votre question', 'Pouvez-vous joindre le devis signé ?');
+  await tap('Envoyer la question');
+  await see('Informations complémentaires demandées', 20_000, false);
+  step('demande reçue : question au demandeur, « Informations complémentaires demandées »');
+  await tap('Refuser');
+  await tap('Le montant ne correspond pas');
+  await tap('Refuser la demande');
+  await see('Refuser définitivement ?', 10_000);
+  await tap('Refuser la demande');
+  await see('Rejetée', 20_000, false);
+  const motif = await requesterLastMessage(other.trancheId);
+  if (motif?.reason_code !== 'AMOUNT_MISMATCH') throw new Error(`motif du refus côté demandeur : ${JSON.stringify(motif)}`);
+  step('refus avec motif stable, vu par le demandeur (AMOUNT_MISMATCH)');
+
+  // Lot C (T6) : scénario « échec » du partenaire, double appui sans double paiement, puis nouvel essai réussi [P-06, P-08].
+  for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
+  const failing = await requestFromOther(`Échec E2E ${Date.now()}`, 'Cabinet Échec E2E (test)');
+  simulatorScenario('FAILURE');
+  try {
+    await tap('Alertes');
+    // L’alerte de CETTE demande (la précédente, refusée, a la même « Nouvelle demande de paiement » pour titre).
+    await tap('Cabinet Échec E2E (test) vous adresse une demande de paiement', false);
+    await see('Demande de paiement', 20_000);
+    await tap('Accepter et payer');
+    await see('Total débité', 20_000);
+    await click(page.getByRole('button', { name: /^Payer / }));
+    const confirm = visible(page.getByText('Confirmer (Face ID, empreinte ou code)', { exact: true }));
+    await confirm.waitFor({ timeout: 10_000 });
+    await Promise.all([confirm.click(), confirm.click({ delay: 30 }).catch(() => undefined)]);   // double appui
+    await see('Le paiement n’a pas abouti', 120_000);
+    if ((await payerAttempts(failing.trancheId)) !== 1) throw new Error('double appui : plus d’une tentative');
+    step('échec du partenaire : « Le paiement n’a pas abouti », aucun débit ; double appui : une seule tentative');
+  } finally {
+    simulatorScenario('SUCCESS');
+  }
+  await tap('Réessayer');
+  await see('Total débité', 20_000);
+  await click(page.getByRole('button', { name: /^Payer / }));
+  await tap('Confirmer (Face ID, empreinte ou code)');
+  await see('Demande payée', 120_000);
+  step('réessayer avec un nouveau devis : « Demande payée »');
+  for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
 
   // Profil, langue, sécurité.
   await tap('Profil');
@@ -296,9 +459,10 @@ try {
   await sleep(1500);
   step('hors connexion : bandeau, dernières données affichées');
 
-  // Lot B (T3, T5) : compte créé par e-mail, sans numéro (seed-staff : lotb.e2e@diaspay.test, remis sans numéro) :
+  // Lot B (T3, T5) : compte créé par e-mail, sans numéro (lotb.e2e@diaspay.test, remis sans numéro au début de l’étape) :
   // connexion par adresse et mot de passe, puis l’étape du téléphone s’impose avant le profil [C-05].
   if (STAFF_PASSWORD) {
+    resetTestAccount('lotb.e2e@diaspay.test');   // remis sans numéro au début de l’étape (indépendant de seed-staff)
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.goto(main.base, { waitUntil: 'networkidle' });
     await sleep(1500);
@@ -316,7 +480,7 @@ try {
     await see('Étape 1 sur 3', 5_000);
     step('connexion par e-mail et mot de passe ; message identique pour un mauvais mot de passe ; étape du téléphone imposée');
     await fill('Téléphone', '6 39 98 00 22');
-    await tap('Recevoir le code');
+    await requestCodeInUi();
     await see('Code de vérification', 15_000);
     await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
     await page.keyboard.type('123456'); await sleep(200);
@@ -328,7 +492,7 @@ try {
     // Lot B (T6) : profil, biométrie, compte prêt, puis vérification N1 jusqu’à « Identité vérifiée » (KYC simulé du
     // serveur : kyc_simulated_result = APPROVED sur le projet de développement) [V-02, V-06].
     await fill('Nom complet', 'Awa Ndongo (test e2e)'); await tap('Choisir un pays'); await tap('France'); await tap('Continuer');
-    if (page.url().includes('biometrics')) await tap('Continuer');
+    await passBiometricsIfShown('Votre compte est prêt');
     await see('Votre compte est prêt', 20_000);
     await tap('Vérifier mon identité');
     await see('N1, particulier', 15_000);
@@ -373,6 +537,7 @@ try {
   console.error('Capture :', shot, '— URL :', page.url());
 } finally {
   await resetAccount().catch((e) => console.error('Nettoyage :', e.message));
+  await resetAccount(REQUESTER_PHONE).catch((e) => console.error('Nettoyage :', e.message));
   await browser.close();
   main.server.close(); empty.server.close(); emptyInternal.server.close();
 }

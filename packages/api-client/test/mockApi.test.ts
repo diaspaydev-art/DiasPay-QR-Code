@@ -146,7 +146,7 @@ describe('MockApi', () => {
     const health = await api.getTransaction('tx-health');
     await api.payTranche(health.tranches[0]!.id);
     expect((await api.getTransaction('tx-health')).status).toBe('CLOSED');
-    expect((await api.timeline('tx-health')).map((e) => e.event)).toContain('TX_CLOSED');
+    expect((await api.journal('tx-health')).map((e) => e.event)).toContain('TX_CLOSED');
   });
   it('filtres et index de tranche', async () => {
     const { api } = make();

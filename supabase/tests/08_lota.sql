@@ -146,7 +146,7 @@ select t.hint($$select reissue_token((select v from t.ids where k = 'trA'), 'Nou
 -- Demande rejetée par le payeur, puis opération annulée : réémission refusée.
 select t.submit_health('fda10000-0000-4000-8000-000000000002', 'trB');
 select t.login('fda00000-0000-4000-8000-000000000001');
-select reject_request((select v from t.ids where k = 'trB'), 'Montant non convenu');
+select reject_request((select v from t.ids where k = 'trB'), 'AMOUNT_MISMATCH', 'Montant non convenu');   -- lot C (0048) : signature à code de motif
 select t.login('fda00000-0000-4000-8000-000000000007');
 select t.hint($$select reissue_token((select v from t.ids where k = 'trB'), 'Nouveau jeton')$$, 'REQUEST_CLOSED',
   'T2 : administrateur non partie : réémission refusée sur une demande rejetée');

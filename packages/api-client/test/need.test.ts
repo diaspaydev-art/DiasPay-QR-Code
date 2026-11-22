@@ -102,7 +102,7 @@ describe('soumission', () => {
     expect(await api.listDrafts()).toEqual([]);
     expect((await api.listTransactions()).some((t) => t.id === tx.id)).toBe(true);
     // Lot X-C (T7) : « TrustToken généré » juste avant la soumission de la demande, comme le serveur (_submit_request).
-    expect((await api.timeline(tx.id)).map((e) => e.event)).toEqual(['NEED_SUBMITTED', 'AUTO_ACTIVATED', 'TOKEN_ISSUED', 'REQUEST_SUBMITTED', 'PAYMENT_READY']);
+    expect((await api.journal(tx.id)).map((e) => e.event)).toEqual(['NEED_SUBMITTED', 'AUTO_ACTIVATED', 'TOKEN_ISSUED', 'REQUEST_SUBMITTED', 'PAYMENT_READY']);
   });
   it('refuse un écart de plan', async () => {
     const { api } = make();

@@ -7,6 +7,8 @@ import { palette, semantic } from '@diaspay/ui-tokens';
 export interface ReceiptLabels {
   title: string;            // « Tranche débloquée »
   date: string; payer: string; provider: string; purpose: string; reference: string; fingerprint: string;
+  /** Lot C (T6) : « Demandé par » (P-11). */
+  requestedBy?: string;
   verified: string;         // « Journal d’audit vérifié »
   notVerified: string;      // alerte si la chaîne ne se vérifie pas
   heading: string;          // « Reçu »
@@ -28,11 +30,15 @@ export interface ReceiptFormat {
   dateTime: (iso: string) => string;
 }
 
-export function receiptRows(r: Receipt, l: ReceiptLabels, f: ReceiptFormat): Array<[string, string]> {
+/** Lot C (T6) : nom vérifié du demandeur, quand l’écran le connaît (lecture du payeur, ou l’initiateur lui-même). */
+export interface ReceiptExtra { requesterName?: string }
+
+export function receiptRows(r: Receipt, l: ReceiptLabels, f: ReceiptFormat, extra: ReceiptExtra = {}): Array<[string, string]> {
   return [
     [l.date, f.dateTime(r.releasedAt)],
     [l.payer, r.payerName || '—'],
     [l.provider, r.providerName],
+    ...(l.requestedBy && extra.requesterName ? [[l.requestedBy, extra.requesterName] as [string, string]] : []),
     [l.purpose, r.purpose],
     [l.reference, r.reference || '—'],   // règlement direct : aucun jeton, donc aucune référence
     [l.fingerprint, shortHash(r.lastHash)],
@@ -40,17 +46,17 @@ export function receiptRows(r: Receipt, l: ReceiptLabels, f: ReceiptFormat): Arr
 }
 
 /** Texte pour « Partager » (sans empreinte complète, lisible dans une messagerie). */
-export function receiptShareText(r: Receipt, l: ReceiptLabels, f: ReceiptFormat): string {
+export function receiptShareText(r: Receipt, l: ReceiptLabels, f: ReceiptFormat, extra: ReceiptExtra = {}): string {
   const lines = [`${l.heading} · ${l.subtitle}`, `${l.title} : ${f.money(r.amountMinor, r.currency)}`,
-    ...receiptRows(r, l, f).map(([k, v]) => `${k} : ${v}`), r.chainValid ? l.verified : l.notVerified];
+    ...receiptRows(r, l, f, extra).map(([k, v]) => `${k} : ${v}`), r.chainValid ? l.verified : l.notVerified];
   return lines.join('\n');
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Modèle HTML du PDF, aux couleurs de la charte (expo-print). */
-export function receiptHtml(r: Receipt, l: ReceiptLabels, f: ReceiptFormat, lang: string): string {
-  const rows = receiptRows(r, l, f).map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td class="v">${esc(v)}</td></tr>`).join('');
+export function receiptHtml(r: Receipt, l: ReceiptLabels, f: ReceiptFormat, lang: string, extra: ReceiptExtra = {}): string {
+  const rows = receiptRows(r, l, f, extra).map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td class="v">${esc(v)}</td></tr>`).join('');
   const check = r.chainValid
     ? `<p class="ok">&#10003; ${esc(l.verified)}</p>`
     : `<p class="bad">${esc(l.notVerified)}</p>`;

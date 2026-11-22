@@ -4,6 +4,7 @@ const { TX_SELECT_WITH_PLACE } = convert;
 import type { DiasPayClient } from '../../src';
 import { contractSuite, healthDraft } from './contract';
 import type { ContractApi, Who } from './contract';
+import { resetTestAccount, withSmsRetry } from './testEnv';
 
 /**
  * Même suite contre un vrai projet Supabase (développement, mock_mode = 'true', seed exécuté).
@@ -28,7 +29,7 @@ async function signIn(who: Who): Promise<ContractApi> {
     url: URL!, anonKey: KEY!,
     storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, v); }, removeItem: (k) => { mem.delete(k); } },
   });
-  const auth = new SupabaseAuth(sb, { get: async () => null, set: async () => undefined });
+  const auth = withSmsRetry(new SupabaseAuth(sb, { get: async () => null, set: async () => undefined }));
   const { phone, role } = PHONES[who];
   await auth.requestOtp(phone);
   const s = await auth.verifyOtp(phone, '123456');
@@ -58,11 +59,13 @@ if (URL && KEY) {
     partyIsolation: true,
     phones: { PAYER: PHONES.PAYER.phone, REQUESTER: PHONES.REQUESTER.phone, OTHER: PHONES.OTHER.phone },
     userId: async (who) => (await signedIn(who) as unknown as { userId(): Promise<string> }).userId(),
-    // Lot B (T6) : compte N0 avec numéro (seed-staff : lotb.n1@diaspay.test, +33 6 39 98 00 23, remis à N0 à chaque exécution).
+    // Lot B (T6) : compte N0 avec numéro (lotb.n1@diaspay.test, +33 6 39 98 00 23), remis à N0 au début du test.
     enrolee: async () => {
+      // Remis à N0 au début du test, indépendamment de l’ordre des suites (scripts/db.sh reset-account).
+      resetTestAccount('lotb.n1@diaspay.test');
       const mem = new Map<string, string>();
       const sb = createDiasPayClient({ url: URL!, anonKey: KEY!, storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, v); }, removeItem: (k) => { mem.delete(k); } } });
-      const auth = new SupabaseAuth(sb, { get: async () => null, set: async () => undefined });
+      const auth = withSmsRetry(new SupabaseAuth(sb, { get: async () => null, set: async () => undefined }));
       await auth.requestOtp('+33639980023');
       await auth.verifyOtp('+33639980023', '123456');
       return { api: new SupabaseApi(sb, { anonKey: KEY!, demoSettle: true }) as unknown as ContractApi, kyc: 'APPROVED' as const };

@@ -14,6 +14,8 @@ export interface AuthHarness {
   name: string;
   /** Nouvelle instance, sans session. */
   make(): Promise<AuthApi>;
+  /** Remet le compte de test dans son état initial (sans numéro) ; absent : rien à faire (simulateur, compte neuf à chaque test). */
+  reset?(): Promise<void>;
   /** Compte e-mail confirmé, sans numéro (seed-staff : lotb.contrat@diaspay.test ; simulateur : créé par le harnais). */
   account: { email: string; password: string };
   /** Le test peut lire le code envoyé par e-mail (simulateur seulement). */
@@ -88,6 +90,7 @@ export function authContractSuite(h: AuthHarness): void {
     }, t);
 
     it('numéro exigé par défaut (require_phone) ; numéro d’un autre compte refusé sans rien en révéler [C-07]', async () => {
+      await h.reset?.();
       const auth = await h.make();
       await auth.signInWithPassword(h.account.email, h.account.password);
       expect(await auth.phoneRequired()).toBe(true);
@@ -98,6 +101,7 @@ export function authContractSuite(h: AuthHarness): void {
     }, t);
 
     it('numéro ajouté après coup : code SMS, numéro du compte ; ensuite la connexion par ce numéro ouvre le même compte [C-05]', async () => {
+      await h.reset?.();
       const auth = await h.make();
       const before = await auth.signInWithPassword(h.account.email, h.account.password);
       await auth.requestPhoneLink(h.phones.free);

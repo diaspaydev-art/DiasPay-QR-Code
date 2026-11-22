@@ -2,7 +2,7 @@ import {
   DEFAULT_MODULES, DomainError, PaymentEngine, RELEASE_RULES, SimulatedPaymentAdapter, answerInfoDecision, findModule, maxFilesFor, platformReviewDecision,
   requiredValidationsFor, sortModules, appendEntry, checkApproveRelease, checkContentHash, checkFile, checkFileCount, confirmService as confirmServiceRule,
   disputeOpening, effectiveCreatorRole, emptyDraft,
-  otherDossiersWithHash,
+  otherDossiersWithHash, isTimelineEvent, rejectWithReasonDecision, DEV_PAYMENT_METHODS,
   formatReference, isAutoReleasable, messageError, normalizeReference, paymentOutcome, rejectRequestDecision, requestInfoDecision,
   resolveDisputeDecision, shouldActivateTranche, shouldCloseOperation, toIsoDate, tokenRevocationError, tooManyAttempts, transitionOperation,
   transitionPaymentRequest, tokenReissueClosed, validateNeed, verifyChain, validatorDecisionError,
@@ -11,11 +11,11 @@ import {
 import type {
   Actor, ChainedAuditEntry, CreatorRole, DisputeOutcome, DraftDocument, FundsState, DraftDocumentInput, IncomingWebhook, LedgerState, ModuleCode, NeedDraft,
   RequestModule, RequestMessageKind, TrancheStatus, TxRole,
-  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod,
+  ConsentInput, EnrolmentDocumentInput, EnrolmentLevel, KycPort, SimulatedKycOutcome, Currency, EnrolmentLimit, FeeSchedule, FxQuote, FxRates, LimitsWhenMissing, PaymentMethod, TimelineActor, RejectionReason, PaymentMethodsByCurrency,
 } from '@diaspay/domain';
 import type {
   AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentDocumentView, EnrolmentView, IdentityFile, NotificationEvent, PaymentQuote, Persona, Receipt, ReferenceInfo, RequestMessage, Tranche,
-  TrancheToken, Transaction, TransactionApi,
+  TrancheToken, Transaction, TransactionApi, RequestView, TimelineEntry,
 } from './types';
 import { ApiError, MemoryDraftStore, SEED_PROVIDERS, foldText, newId, uriHasher } from './need';
 import type { DraftStore, FileHasher, ProviderSummary, StateStore } from './need';
@@ -73,12 +73,19 @@ export interface MockApiOptions {
   quoteTtlSeconds?: number;
   fxRates?: FxRates;
   feeSchedule?: FeeSchedule;
+  /** Lot C (T5) : moyens déclarés par devise débitée (défaut : liste de développement, comme 0043 en mock_mode). */
+  paymentMethods?: PaymentMethodsByCurrency;
+  /** Lot C (T5) : faux pour simuler un serveur hors mock_mode (FEES_NOT_CONFIGURED, SIMULATED refusé). */
+  devMode?: boolean;
+  /** Lot C (T7) : seuil de l’authentification renforcée par devise (absent : inactif) et fenêtre (dev_only 300 s). */
+  stepUpThreshold?: Partial<Record<Currency, number>>;
+  stepUpWindowSeconds?: number;
 }
 
 /** Jeton révoqué (lot X) : conservé pour refuser explicitement sa référence (TOKEN_REVOKED). */
 interface RevokedToken extends TrancheToken { revokedAt: string; reason: string }
 /** Message d’une demande, tel que conservé par le simulateur. */
-interface StoredMessage { id: string; txId: string; trancheId: string; kind: RequestMessageKind; body: string; at: string; authorId: string }
+interface StoredMessage { id: string; txId: string; trancheId: string; kind: RequestMessageKind; body: string; at: string; authorId: string; reasonCode?: RejectionReason }
 
 /** Version de l’instantané : un instantané d’une autre version est ignoré (on repart du jeu de démonstration). */
 export const STATE_VERSION = 1;
@@ -115,6 +122,8 @@ export interface MockUser {
    * n’agit pas comme partie (PHONE_REQUIRED, si require_phone).
    */
   phone?: string;
+  /** Lot C (T7) : dernière vérification d’un code SMS (miroir de l’entrée « otp » de amr), pour l’authentification renforcée. */
+  smsVerifiedAt?: string;
 }
 
 /** Bureau de contrôle simulé : validateur non partie au dossier. */
@@ -217,6 +226,10 @@ export class MockApi implements TransactionApi {
   private viewed: Record<string, string> = {};
   /** Lot A (T6) : première consultation d’une pièce de l’opération par son payeur (miroir de 0034, non persisté). */
   private payerDocViews: Record<string, string> = {};
+  /** Lot C (T2) : première ouverture de chaque pièce par un utilisateur (clé : utilisateur et pièce), miroir de DOCUMENT_VIEWED. */
+  private docViews: Record<string, string> = {};
+  /** Lot C (T2) : nom et niveau de l’initiateur au moment de la soumission (miroir du profil lu par payer_request_view). */
+  private requesters: Record<string, { name?: string; level: EnrolmentLevel }> = {};
   private failures = new Map<string, number[]>();
   private readonly eqrImage: boolean;
   private readonly hashFile: FileHasher;
@@ -229,6 +242,10 @@ export class MockApi implements TransactionApi {
   private readonly quoteTtl: number;
   private readonly fxRates: FxRates;
   private readonly feeSchedule?: FeeSchedule;
+  private readonly methods: PaymentMethodsByCurrency;
+  private readonly devMode: boolean;
+  private stepUpThreshold: Partial<Record<Currency, number>> | undefined;
+  private stepUpWindowSeconds: number | undefined;
   /** Lot X (X5) : moteur de paiement (miroir de 0010) et partenaire simulé, qui répond par des événements signés. */
   private payments: PaymentEngine;
   private readonly paymentPort: SimulatedPaymentAdapter;
@@ -244,6 +261,11 @@ export class MockApi implements TransactionApi {
   user: MockUser | null = null;
 
   private requirePhoneSetting: boolean;
+  /** Lot C (T6) : issue des paiements du partenaire simulé (miroir de app_config.sim_payment_scenario). */
+  paymentScenario: 'SUCCESS' | 'FAILURE' = 'SUCCESS';
+  setPaymentScenario(s: 'SUCCESS' | 'FAILURE'): void { this.paymentScenario = s; }
+  /** Lot C (T7) : tests seulement, seuil de l’authentification renforcée (null : inactive). */
+  setStepUpThreshold(t: Partial<Record<Currency, number>> | null): void { this.stepUpThreshold = t ?? undefined; }
   constructor(private readonly clock: () => Date = () => new Date(), seed?: Transaction[], options: MockApiOptions = {}) {
     this.requirePhoneSetting = options.requirePhone ?? true;
     this.txs = seed ?? seedTransactions(clock());
@@ -265,9 +287,17 @@ export class MockApi implements TransactionApi {
     this.quoteTtl = options.quoteTtlSeconds ?? 300;           // DÉVELOPPEMENT, comme fx_quote_ttl_seconds en mock_mode
     this.fxRates = options.fxRates ?? { 'EUR/XAF': '655.957' };
     this.feeSchedule = options.feeSchedule;
+    this.methods = options.paymentMethods ?? DEV_PAYMENT_METHODS;
+    this.devMode = options.devMode ?? true;
+    this.stepUpThreshold = options.stepUpThreshold;
+    this.stepUpWindowSeconds = options.stepUpWindowSeconds ?? (this.devMode ? 300 : undefined);
     this.payments = new PaymentEngine(clock);
     // Secret du simulateur (pas un secret réel) : les événements sont signés et vérifiés comme ceux d’un partenaire.
-    this.paymentPort = new SimulatedPaymentAdapter({ secret: 'diaspay-simulateur', sink: (w) => this.receiveWebhook(w), clock, newId: () => newId('evt') });
+    this.paymentPort = new SimulatedPaymentAdapter({
+      secret: 'diaspay-simulateur', sink: (w) => this.receiveWebhook(w), clock, newId: () => newId('evt'),
+      // Lot C (T6) : issue du partenaire simulé (sim_payment_scenario côté serveur) ; échec : demande de nouveau soumise.
+      outcome: () => (this.paymentScenario === 'FAILURE' ? 'FAILED' : 'CONFIRMED'),
+    });
     this.initSeed(seed === undefined);
   }
 
@@ -596,6 +626,8 @@ export class MockApi implements TransactionApi {
     if (!this.rolesFor(tx).includes('PAYER')) throw new DomainError('PAYER_ONLY', 'Réservé au payeur');
     // Comme 0018 : la suspension par un litige est annoncée avant l’état de l’opération (qu’elle suspend).
     if (tr.onHold) throw new DomainError('REQUEST_ON_HOLD', 'Demande suspendue par un litige');
+    // Lot C (T6) : opération suspendue : code dédié (miroir de 0044).
+    if (tx.status === 'SUSPENDED') throw new DomainError('OPERATION_SUSPENDED', 'Opération suspendue : paiement impossible pour l’instant');
     if (tx.status !== 'ACTIVE') throw new DomainError('TX_NOT_ACTIVE', 'L’opération n’est pas active');
     return { tx, tr };
   }
@@ -608,13 +640,19 @@ export class MockApi implements TransactionApi {
       throw new DomainError('PAYMENT_IN_PROGRESS', 'Un paiement est déjà en cours pour cette tranche');
     }
     this.checkNotExpired(tr);   // lot X-C (T6) : même ordre que get_quote
-    if (tr.status !== 'SUBMITTED') throw new DomainError('NOT_PAYABLE', 'Cette demande n’est pas à payer');
+    if (tr.status !== 'SUBMITTED') throw new ApiError('NOT_PAYABLE', 'Cette demande n’est pas à payer', { status: tr.status });
     const q = this.payments.createQuote({
       trancheId, payerId: this.payerKey(), amount: { amountMinor: tr.amountMinor, currency: tx.amount.currency }, debitCurrency, method,
-      ttlSeconds: this.quoteTtl, rates: this.fxRates, fees: this.feeSchedule, providerQuote: null,
+      ttlSeconds: this.quoteTtl, rates: this.fxRates, fees: this.feeSchedule, providerQuote: null, methods: this.methods, devMode: this.devMode,
     });
     this.record(tx.id, 'QUOTE_ISSUED', tr.id, undefined, 'payer');
     return toPaymentQuote(q);
+  }
+
+  /** Lot C (T5) : moyens déclarés pour une devise débitée (miroir de payment_methods). */
+  async paymentMethods(currency: Currency): Promise<PaymentMethod[]> {
+    this.requireUser();
+    return [...(this.methods[currency] ?? [])].filter((m) => m !== 'SIMULATED');
   }
 
   /** Accepter et payer (miroir de accept_and_pay) : devis valide, plafond du niveau, contribution et tentative INITIATED. */
@@ -629,15 +667,27 @@ export class MockApi implements TransactionApi {
     const known = this.payments.attemptsOf(trancheId).some((a) => a.status === 'INITIATED' || a.status === 'PENDING');
     if (known) throw new DomainError('PAYMENT_IN_PROGRESS', 'Un paiement est déjà en cours pour cette tranche');
     this.checkNotExpired(tr);   // lot X-C (T6) : même ordre que accept_and_pay
-    if (tr.status !== 'SUBMITTED') throw new DomainError('NOT_PAYABLE', 'Cette demande n’est pas à payer');
+    if (tr.status !== 'SUBMITTED') throw new ApiError('NOT_PAYABLE', 'Cette demande n’est pas à payer', { status: tr.status });
     // Lot X-C (T7) : tout paiement est associé au TrustToken actif de la demande (exigence 5.1).
-    if (!this.ensureToken(tr)) throw new DomainError('TOKEN_REVOKED', 'Jeton de la demande révoqué : paiement impossible');
+    if (!this.ensureToken(tr)) {
+      const last = [...this.revoked].reverse().find((k) => k.trancheId === tr.id);
+      throw new ApiError('TOKEN_REVOKED', 'Jeton de la demande révoqué : paiement impossible', { reason: last?.reason ?? null });
+    }
     const q = this.payments.quote(quoteId);
     if (!q || q.trancheId !== trancheId || q.payerId !== this.payerKey() || q.requestAmountMinor !== tr.amountMinor) {
       throw new DomainError('QUOTE_INVALID', 'Devis inconnu ou d’une autre demande');
     }
     if (q.usedAt) throw new DomainError('QUOTE_USED', 'Devis déjà utilisé');
     if (q.expiresAt <= this.clock().toISOString()) throw new DomainError('QUOTE_EXPIRED', 'Devis expiré : demandez-en un nouveau');
+    // Lot C (T7) : authentification renforcée selon le risque (miroir de 0046, 0047) ; inactive sans seuil.
+    const threshold = this.stepUpThreshold?.[tx.amount.currency];
+    if (threshold !== undefined && tr.amountMinor >= threshold) {
+      if (!this.stepUpWindowSeconds) throw new DomainError('NOT_CONFIGURED', 'Fenêtre de l’authentification renforcée non configurée');
+      const at = this.user?.smsVerifiedAt ? Date.parse(this.user.smsVerifiedAt) : NaN;
+      if (!(at >= this.clock().getTime() - this.stepUpWindowSeconds * 1000)) throw new DomainError('STEP_UP_REQUIRED', 'Confirmez ce paiement avec le code reçu par SMS');
+    }
+    // Lot C (T5) : frais non fixés : refus hors développement (miroir de accept_and_pay, 0043).
+    if (q.totalDebitMinor === null && !this.devMode) throw new DomainError('FEES_NOT_CONFIGURED', 'Frais non configurés : paiement impossible pour l’instant');
     const level = this.user ? this.levelOf(this.user) : 'N0';
     const now = this.clock();
     const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -676,6 +726,7 @@ export class MockApi implements TransactionApi {
       onPaid: (a) => {
         // Règlement direct : payée, versée au prestataire (journal) ; CONDITIONAL : fonds bloqués jusqu’à la libération.
         const { tx, tr } = this.find(a.trancheId);
+        this.record(tx.id, 'PAYMENT_SUCCEEDED', tr.id, undefined, 'system');   // lot C (T6) : comme _process_payment_event
         const outcome = paymentOutcome(tx.settlementMode);
         tr.fundsState = outcome.fundsState;
         // Lot X-C (0031) : en CONDITIONAL, le paiement ouvre la phase de confirmation : le jeton prend la durée validityMs.
@@ -684,7 +735,11 @@ export class MockApi implements TransactionApi {
         this.apply(a.trancheId, 'PAID', SYSTEM, 'REQUEST_PAID');
         if (tx.settlementMode === 'DIRECT') this.payments.release(tr.id);
       },
-      onRetryAllowed: (a) => { this.apply(a.trancheId, 'SUBMITTED', SYSTEM, 'PAYMENT_RETRY_ALLOWED'); },
+      onRetryAllowed: (a) => {
+        // Lot C (T6) : comme le serveur, l’échec est journalisé (PAYMENT_FAILED) avant le retour à « soumise ».
+        this.record(this.find(a.trancheId).tx.id, 'PAYMENT_FAILED', a.trancheId, undefined, 'system');
+        this.apply(a.trancheId, 'SUBMITTED', SYSTEM, 'PAYMENT_RETRY_ALLOWED');
+      },
       onRefunded: (r) => {
         const { tr } = this.find(r.trancheId);
         tr.refundedMinor += r.amountMinor;
@@ -693,6 +748,8 @@ export class MockApi implements TransactionApi {
     });
   }
 
+  /** Tests seulement (contrat) : fait expirer un devis. */
+  expireQuoteForTest(quoteId: string): void { this.payments.expireQuoteForTest(quoteId, new Date(this.clock().getTime() - 1000).toISOString()); }
   /** Test et démonstration : état du moteur de paiement (tentatives, journal, rapprochement). */
   paymentLedger(): PaymentEngine { return this.payments; }
   async getTranche(trancheId: string) {
@@ -792,8 +849,84 @@ export class MockApi implements TransactionApi {
     this.emit();
     return tx;
   }
-  async timeline(txId: string): Promise<AuditEntry[]> {
+  /** Simulateur seulement (tests) : journal chaîné complet, comme la lecture de audit_log réservée au personnel. */
+  journal(txId: string): AuditEntry[] {
     return (this.chains[txId] ?? []).map((e) => ({ at: e.at, event: e.event, trancheId: e.trancheId, detail: e.detail, actor: e.actor, hash: e.hash }));
+  }
+  /** Lot C (T2) : rôle d’un acteur du journal vu par l’utilisateur courant (miroir de _timeline_actor). */
+  private timelineActor(tx: Transaction, actor: string | undefined): TimelineActor {
+    const a = (actor ?? 'system').toLowerCase();
+    if (a === 'system') return 'SYSTEM';
+    if (a === 'staff' || a === 'validator' || a === 'admin') return 'STAFF';
+    const first = (a === 'creator' ? (this.creators[tx.id] ?? 'PAYER') : a.split('+')[0]!).toUpperCase();
+    const role: TimelineActor = first === 'PAYER' || first === 'PROVIDER' ? first : first === 'REQUESTER' || first === 'INITIATOR' ? 'REQUESTER' : 'SYSTEM';
+    return role !== 'SYSTEM' && (this.rolesFor(tx) as string[]).includes(role) ? 'YOU' : role;
+  }
+  private partyTimeline(tx: Transaction): TimelineEntry[] {
+    return (this.chains[tx.id] ?? []).filter((e) => isTimelineEvent(e.event)).map((e) => ({
+      at: e.at, event: e.event as TimelineEntry['event'], actor: this.timelineActor(tx, e.actor),
+      ...(e.trancheId ? { trancheId: e.trancheId, seq: tx.tranches.find((r) => r.id === e.trancheId)?.seq } : {}),
+      ...(e.event === 'DOCUMENT_VIEWED' && e.detail ? { documentKind: e.detail } : {}),
+    }));
+  }
+  /** Lot C (T2) : chronologie lisible par une partie (miroir de request_timeline) ; étranger : TX_NOT_FOUND. */
+  async timeline(txId: string): Promise<TimelineEntry[]> {
+    this.requireUser();
+    const tx = this.txById(txId);
+    if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TX_NOT_FOUND', 'Transaction introuvable');
+    return this.partyTimeline(tx);
+  }
+  /** Lot C (T2) : espace de vérification du payeur (miroir de payer_request_view). */
+  async getRequestView(trancheId: string): Promise<RequestView> {
+    const user = this.requireUser();
+    const { tx, tr } = this.find(trancheId);
+    if (!this.isParty(tx) && !this.isCreatorOf(tx)) throw new DomainError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    if (!this.rolesFor(tx).includes('PAYER')) throw new DomainError('PAYER_ONLY', 'Réservé au payeur');
+    const view = this.withPlace(tx);
+    const vtr = view.tranches.find((r) => r.id === tr.id)!;
+    const creator = this.creators[tx.id];
+    const req = this.requesters[tx.id];
+    const active = this.tokens.get(tr.id);
+    const token = active ?? [...this.revoked].reverse().find((k) => k.trancheId === tr.id);
+    const now = this.clock().toISOString();
+    const docs = this.submittedDocuments().filter((x) => x.tx.id === tx.id);
+    const all = this.submittedDocuments().map((x) => ({ txId: x.tx.id, contentHash: x.doc.contentHash, txStatus: x.tx.status }));
+    return {
+      trancheId: tr.id, txId: tx.id, seq: tr.seq, label: tr.label, trancheCount: tx.tranches.length, status: tr.status, txStatus: tx.status,
+      settlementMode: tx.settlementMode, vertical: tx.vertical, purpose: tx.purpose, amountMinor: tr.amountMinor, currency: tx.amount.currency,
+      totalAmountMinor: tx.amount.amountMinor, refundedMinor: tr.refundedMinor,
+      ...(tx.beneficiaryName ? { beneficiaryName: tx.beneficiaryName } : {}), ...(tx.beneficiaryReference ? { beneficiaryReference: tx.beneficiaryReference } : {}),
+      ...(tr.dueDate ? { dueDate: tr.dueDate } : {}), ...(tr.expiresAt ? { expiresAt: tr.expiresAt } : {}), onHold: tr.onHold,
+      ...(vtr.firstViewedAt ? { firstViewedAt: vtr.firstViewedAt } : {}),
+      ...(view.payerDocumentsViewedAt ? { payerDocumentsViewedAt: view.payerDocumentsViewedAt } : {}),
+      disputeOpen: !!vtr.disputeOpen,
+      requester: {
+        role: this.isCreatorOf(tx) ? 'YOU' : creator === 'PROVIDER' ? 'PROVIDER' : 'REQUESTER',
+        ...(req?.name ? { name: req.name } : {}), ...(req ? { level: req.level } : {}),
+      },
+      // Le simulateur n’a pas d’annuaire de comptes : établissement « vérifié » s’il est connu de l’annuaire, sans niveau.
+      provider: { name: tx.providerName, verified: this.providers.some((p) => p.verified && p.name === tx.providerName) },
+      ...(token ? { token: {
+        reference: token.reference,
+        state: !active || this.tokenSpent(tx, tr) ? 'REVOKED'
+          : token.expiresAt && token.expiresAt <= now ? 'EXPIRED' : token.usedAt ? 'USED' : 'ACTIVE',
+        ...(token.expiresAt ? { expiresAt: token.expiresAt } : {}),
+      } } : {}),
+      documents: docs.map(({ doc }) => ({
+        id: doc.id, kind: doc.kind, name: doc.name, mimeType: doc.mimeType, uploadedAt: doc.uploadedAt ?? tx.submittedAt ?? tx.createdAt,
+        uploadedBy: this.timelineActor(tx, 'creator'),
+        ...(this.docViews[`${user.id}:${doc.id}`] ? { viewedAt: this.docViews[`${user.id}:${doc.id}`] } : {}),
+        reuseCount: doc.contentHash ? otherDossiersWithHash(doc.contentHash, all, tx.id).length : 0,
+      })),
+      plan: {
+        ...(tx.planType ? { type: tx.planType } : {}), ...(tx.acceptedAt ? { acceptedAt: tx.acceptedAt } : {}),
+        tranches: tx.tranches.map((r) => ({
+          id: r.id, seq: r.seq, label: r.label, amountMinor: r.amountMinor, status: r.status, onHold: r.onHold,
+          ...(r.dueDate ? { dueDate: r.dueDate } : {}), ...(r.paidAt ? { paidAt: r.paidAt } : {}),
+        })),
+      },
+      timeline: this.partyTimeline(tx),
+    };
   }
 
   // ——— Lot 3 bis : alertes, litiges, reçus, abandon ———
@@ -1055,6 +1188,7 @@ export class MockApi implements TransactionApi {
     this.submitted.set(tx.id, { ...draft, correctionOf: undefined, rejectionReason: undefined });
     await this.drafts.remove(draft.id);
     this.creators[tx.id] = creatorRole;
+    this.requesters[tx.id] = { ...(user.name?.trim() ? { name: user.name.trim() } : {}), level: this.levelOf(user) };
     this.record(tx.id, previous ? 'NEED_RESUBMITTED' : 'NEED_SUBMITTED');
     // Lot X (X6) : le module décide de la revue (miroir de _platform_review). Sans revue : validation automatique.
     const decision = platformReviewDecision(module, {
@@ -1281,8 +1415,8 @@ export class MockApi implements TransactionApi {
     if (tx.status !== 'ACTIVE') throw new DomainError('TX_NOT_ACTIVE', 'L’opération n’est pas active');
     return { tx, tr, who: { isPayer: this.rolesFor(tx).includes('PAYER'), isCreator: this.isCreatorOf(tx), onHold: tr.onHold } };
   }
-  private addMessage(tx: Transaction, tr: Tranche, kind: RequestMessageKind, body: string): void {
-    this.messages.push({ id: newId('msg'), txId: tx.id, trancheId: tr.id, kind, body: body.trim(), at: this.clock().toISOString(), authorId: this.user?.id ?? '' });
+  private addMessage(tx: Transaction, tr: Tranche, kind: RequestMessageKind, body: string, reasonCode?: RejectionReason): void {
+    this.messages.push({ id: newId('msg'), txId: tx.id, trancheId: tr.id, kind, body: body.trim(), at: this.clock().toISOString(), authorId: this.user?.id ?? '', ...(reasonCode ? { reasonCode } : {}) });
   }
   async markReceived(trancheId: string): Promise<void> {
     this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
@@ -1315,14 +1449,16 @@ export class MockApi implements TransactionApi {
     this.emit();
     return tx;
   }
-  async rejectRequest(trancheId: string, reason: string): Promise<Transaction> {
+  async rejectRequest(trancheId: string, reasonCode: RejectionReason, note?: string): Promise<Transaction> {
     this.requirePhone();   // lot B (T5) : PHONE_REQUIRED, comme le serveur
     const { tx, tr, who } = this.requestTranche(trancheId);
-    const to = rejectRequestDecision(tr.status, who, reason);
-    this.addMessage(tx, tr, 'NOTE', reason);
+    // Lot C (T4) : motif stable obligatoire, précision facultative (miroir de reject_request, 0042).
+    const d = rejectWithReasonDecision(tr.status, who, reasonCode, note);
+    const code = reasonCode.trim().toUpperCase() as RejectionReason;
+    this.addMessage(tx, tr, 'NOTE', d.note ?? code, code);
     this.withdrawToken(tx, tr, 'Demande rejetée par le payeur');
-    tr.status = to;
-    this.record(tx.id, 'REQUEST_REJECTED', tr.id, reason.trim(), 'payer');
+    tr.status = d.to;
+    this.record(tx.id, 'REQUEST_REJECTED', tr.id, d.note ?? code, 'payer');
     this.notify({ type: 'REQUEST_REJECTED', txId: tx.id, trancheId: tr.id });
     this.closeIfDone(tx);
     this.emit();
@@ -1332,7 +1468,7 @@ export class MockApi implements TransactionApi {
     const { tx } = this.find(trancheId);
     if (!this.isParty(tx) && !this.isCreatorOf(tx)) return [];
     return this.messages.filter((m) => m.trancheId === trancheId)
-      .map((m) => ({ id: m.id, txId: m.txId, trancheId: m.trancheId, kind: m.kind, body: m.body, at: m.at, mine: m.authorId === this.user?.id }));
+      .map((m) => ({ id: m.id, txId: m.txId, trancheId: m.trancheId, kind: m.kind, body: m.body, at: m.at, mine: m.authorId === this.user?.id, ...(m.reasonCode ? { reasonCode: m.reasonCode } : {}) }));
   }
 
   // ——— Lot X (X3) ———
@@ -1382,6 +1518,7 @@ export class MockApi implements TransactionApi {
     const hit = this.submittedDocuments().find((x) => x.doc.id === documentId);
     if (!hit || !(this.isParty(hit.tx) || this.isCreatorOf(hit.tx))) throw new DomainError('NOT_FOUND', 'Pièce introuvable');
     this.record(hit.tx.id, 'DOCUMENT_VIEWED', undefined, hit.doc.kind, (this.rolesFor(hit.tx)[0] ?? 'creator').toLowerCase());
+    this.docViews[`${user.id}:${hit.doc.id}`] ??= this.clock().toISOString();
     if (this.rolesFor(hit.tx).includes('PAYER')) this.payerDocViews[hit.tx.id] ??= this.clock().toISOString();
     this.emit();
     return access(hit.doc);

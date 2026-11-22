@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest';
 import { SupabaseAuth, createDiasPayClient } from '../../src';
 import { authContractSuite } from './auth.contract';
+import { resetTestAccount, withSmsRetry } from './testEnv';
 
 /**
  * Lot B : contrat de l’authentification contre le projet Supabase de développement (`pnpm test:supabase`).
@@ -25,8 +26,10 @@ if (URL && KEY && PASSWORD) {
         url: URL, anonKey: KEY,
         storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, v); }, removeItem: (k) => { mem.delete(k); } },
       });
-      return new SupabaseAuth(sb, { get: async () => null, set: async () => undefined });
+      return withSmsRetry(new SupabaseAuth(sb, { get: async () => null, set: async () => undefined }));
     },
+    // Compte e-mail du contrat remis sans numéro au début des tests qui le supposent (indépendant de l’ordre des suites).
+    reset: async () => { resetTestAccount('lotb.contrat@diaspay.test'); },
     account: { email: 'lotb.contrat@diaspay.test', password: PASSWORD },
     canReceiveEmail: false,
     // Numéros de test à code fixe (supabase/config.toml) : 21 réservé au compte e-mail du contrat, 11 au payeur du contrat.

@@ -472,14 +472,14 @@ isOneToOne: false
                   ]
                 },"fx_quotes": {
                   Row: {
-                    "attempt_id": string | null,"debit_amount_minor": number,"debit_currency": Database["public"]['Enums']["currency"],"expires_at": string,"fee_fx_minor": number,"fee_method_minor": number,"fee_service_minor": number,"id": string,"method": string,"payer_id": string,"quoted_at": string,"rate": number,"request_amount_minor": number,"request_currency": Database["public"]['Enums']["currency"],"simulated": boolean,"source": string,"total_debit_minor": number,"tranche_id": string,"tx_id": string,"used_at": string | null,"_quote_json": Json | null
+                    "attempt_id": string | null,"debit_amount_minor": number,"debit_currency": Database["public"]['Enums']["currency"],"expires_at": string,"fee_fx_minor": number | null,"fee_method_minor": number | null,"fee_service_minor": number | null,"id": string,"method": string,"payer_id": string,"quoted_at": string,"rate": number,"request_amount_minor": number,"request_currency": Database["public"]['Enums']["currency"],"simulated": boolean,"source": string,"total_debit_minor": number | null,"tranche_id": string,"tx_id": string,"used_at": string | null,"_quote_json": Json | null
                   }
                   ComputedFields: "_quote_json"
                   Insert: {
-                    "attempt_id"?: string | null,"debit_amount_minor": number,"debit_currency": Database["public"]['Enums']["currency"],"expires_at": string,"fee_fx_minor"?: number,"fee_method_minor"?: number,"fee_service_minor"?: number,"id"?: string,"method": string,"payer_id": string,"quoted_at"?: string,"rate": number,"request_amount_minor": number,"request_currency": Database["public"]['Enums']["currency"],"simulated": boolean,"source": string,"total_debit_minor": number,"tranche_id": string,"tx_id": string,"used_at"?: string | null
+                    "attempt_id"?: string | null,"debit_amount_minor": number,"debit_currency": Database["public"]['Enums']["currency"],"expires_at": string,"fee_fx_minor"?: number | null,"fee_method_minor"?: number | null,"fee_service_minor"?: number | null,"id"?: string,"method": string,"payer_id": string,"quoted_at"?: string,"rate": number,"request_amount_minor": number,"request_currency": Database["public"]['Enums']["currency"],"simulated": boolean,"source": string,"total_debit_minor"?: number | null,"tranche_id": string,"tx_id": string,"used_at"?: string | null
                   }
                   Update: {
-                    "attempt_id"?: string | null,"debit_amount_minor"?: number,"debit_currency"?: Database["public"]['Enums']["currency"],"expires_at"?: string,"fee_fx_minor"?: number,"fee_method_minor"?: number,"fee_service_minor"?: number,"id"?: string,"method"?: string,"payer_id"?: string,"quoted_at"?: string,"rate"?: number,"request_amount_minor"?: number,"request_currency"?: Database["public"]['Enums']["currency"],"simulated"?: boolean,"source"?: string,"total_debit_minor"?: number,"tranche_id"?: string,"tx_id"?: string,"used_at"?: string | null
+                    "attempt_id"?: string | null,"debit_amount_minor"?: number,"debit_currency"?: Database["public"]['Enums']["currency"],"expires_at"?: string,"fee_fx_minor"?: number | null,"fee_method_minor"?: number | null,"fee_service_minor"?: number | null,"id"?: string,"method"?: string,"payer_id"?: string,"quoted_at"?: string,"rate"?: number,"request_amount_minor"?: number,"request_currency"?: Database["public"]['Enums']["currency"],"simulated"?: boolean,"source"?: string,"total_debit_minor"?: number | null,"tranche_id"?: string,"tx_id"?: string,"used_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -1010,14 +1010,14 @@ isOneToOne: false
                   ]
                 },"request_messages": {
                   Row: {
-                    "author_id": string,"body": string,"created_at": string,"id": string,"kind": string,"tranche_id": string | null,"tx_id": string
+                    "author_id": string,"body": string,"created_at": string,"id": string,"kind": string,"reason_code": string | null,"tranche_id": string | null,"tx_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"body": string,"created_at"?: string,"id"?: string,"kind": string,"tranche_id"?: string | null,"tx_id": string
+                    "author_id": string,"body": string,"created_at"?: string,"id"?: string,"kind": string,"reason_code"?: string | null,"tranche_id"?: string | null,"tx_id": string
                   }
                   Update: {
-                    "author_id"?: string,"body"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"tranche_id"?: string | null,"tx_id"?: string
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"reason_code"?: string | null,"tranche_id"?: string | null,"tx_id"?: string
                   }
                   Relationships: [
                     {
@@ -1866,6 +1866,9 @@ isOneToOne: false
 "_party_name":
 { Args: { "p_role": Database["public"]['Enums']["tx_role"],"p_tx": string }; Returns: string
                            },
+"_party_timeline":
+{ Args: { "p_tx": string }; Returns: Json
+                           },
 "_party_token":
 { Args: { "p_ref": string }; Returns: {
               "created_at": string,
@@ -1887,6 +1890,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_payment_methods":
+{ Args: { "p_currency": string }; Returns: (string)[]
+                           },
 "_phone_verified":
 { Args: { "p_uid": string }; Returns: boolean
                            },
@@ -2270,6 +2276,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_timeline_actor":
+{ Args: { "p_actor": string,"p_tx": string }; Returns: string
+                           },
+"_timeline_events":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "_token_hash":
 { Args: { "p_ref": string }; Returns: string
                            },
@@ -2923,6 +2935,12 @@ isOneToOne: false
 "open_document":
 { Args: { "p_doc": string }; Returns: Json
                            },
+"payer_request_view":
+{ Args: { "p_tranche": string }; Returns: Json
+                           },
+"payment_methods":
+{ Args: { "p_currency": string }; Returns: (string)[]
+                           },
 "payment_simulator_tick":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -2934,6 +2952,38 @@ isOneToOne: false
                            },
 "reject_request":
 { Args: { "p_reason": string,"p_tranche": string }; Returns: {
+              "amount_minor": number,
+"confirmed_at": string | null,
+"contest_ends_at": string | null,
+"contest_hours": number,
+"created_at": string,
+"currency": Database["public"]['Enums']["currency"] | null,
+"due_date": string | null,
+"evidence_submitted_at": string | null,
+"expires_at": string | null,
+"first_viewed_at": string | null,
+"funds_state": string,
+"id": string,
+"label": string,
+"on_hold": boolean,
+"paid_at": string | null,
+"refunded_minor": number,
+"release_mode": Database["public"]['Enums']["release_mode"],
+"released_at": string | null,
+"scheduled_for": string | null,
+"seq": number,
+"status": Database["public"]['Enums']["tranche_status"],
+"target_amount_minor": number | null,
+"tx_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "tranches"
+        isOneToOne: true
+        isSetofReturn: false
+      } } |
+{ Args: { "p_note": string,"p_reason_code": string,"p_tranche": string }; Returns: {
               "amount_minor": number,
 "confirmed_at": string | null,
 "contest_ends_at": string | null,
@@ -3036,6 +3086,9 @@ isOneToOne: false
       } },
 "request_refund":
 { Args: { "p_amount_minor": number,"p_idempotency_key": string,"p_reason": string,"p_tranche": string }; Returns: Json
+                           },
+"request_timeline":
+{ Args: { "p_tx": string }; Returns: Json
                            },
 "required_validations":
 { Args: { "p_tranche"?: string,"p_tx": string }; Returns: number

@@ -140,13 +140,14 @@ const btnBg: Record<Tone, ViewStyle> = {
   primary: { backgroundColor: palette.green },
   secondary: { borderWidth: 1.5, borderColor: palette.green },
   accent: { backgroundColor: palette.yellow },
-  danger: { borderWidth: 1.5, borderColor: palette.red },
-  destructive: { backgroundColor: palette.red },
+  // Charte : le rouge du drapeau est réservé au logo ; refus et suppressions prennent la teinte d’erreur (#9B1C1C).
+  danger: { borderWidth: 1.5, borderColor: semantic.error },
+  destructive: { backgroundColor: semantic.error },
   neutral: { borderWidth: 1.5, borderColor: palette.line },
   text: {},
   disabled: { backgroundColor: neutralTint },
 };
-const btnFg: Record<Tone, string> = { primary: '#fff', secondary: palette.green, accent: palette.ink, danger: palette.red, destructive: '#FFFFFF', neutral: palette.ink, text: palette.green, disabled: palette.muted };
+const btnFg: Record<Tone, string> = { primary: '#fff', secondary: palette.green, accent: palette.ink, danger: semantic.error, destructive: '#FFFFFF', neutral: palette.ink, text: palette.green, disabled: palette.muted };
 
 export type StatusKind = keyof typeof chips;
 /** Libellé de statut : point de 7 px + texte 12 px gras, sans pastille. */

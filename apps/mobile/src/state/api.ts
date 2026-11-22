@@ -58,7 +58,7 @@ export const api: AppApi = withInvalidation<AppApi>(mockApi ?? (CONFIGURED ? get
 // ——— Utilisateur courant et profil de démonstration ———
 
 /** Lot B (T5) : phone = numéro vérifié de la session ; absent, le simulateur refuse d’agir comme partie (PHONE_REQUIRED). */
-export interface CurrentUser { id: string; role: 'PAYER' | 'REQUESTER' | 'PROVIDER'; name?: string; phone?: string }
+export interface CurrentUser { id: string; role: 'PAYER' | 'REQUESTER' | 'PROVIDER'; name?: string; phone?: string; smsVerifiedAt?: string }
 let currentUser: CurrentUser | null = null;
 export const getCurrentUser = () => currentUser;
 export function setCurrentUser(u: CurrentUser | null): void {

@@ -83,7 +83,7 @@ describe('alertes', () => {
     const { api } = make({ seedNotifications: false, modules: CONDITIONAL_REVIEWED });
     const { tx, trId } = await fullFlow(api);
     expect(await types(api, tx.id)).toEqual(FULL_FLOW_ALERTS);
-    const events = (await api.timeline(tx.id)).map((e) => e.event);
+    const events = (await api.journal(tx.id)).map((e) => e.event);
     for (const t of FULL_FLOW_ALERTS) expect(events).toContain(t);
     const confirmed = (await api.listNotifications()).find((n) => n.event.type === 'TRANCHE_CONFIRMED')!;
     expect(confirmed.event).toMatchObject({ trancheId: trId, releaseAt: expect.any(String) });
@@ -95,7 +95,7 @@ describe('alertes', () => {
     const { tx, trId } = await directFlow(api);
     expect(await types(api, tx.id)).toEqual(['PAYMENT_READY', 'REQUEST_PAID']);
     expect((await api.listNotifications())[0]?.event).toEqual({ type: 'REQUEST_PAID', txId: tx.id, trancheId: trId });
-    const events = (await api.timeline(tx.id)).map((e) => e.event);
+    const events = (await api.journal(tx.id)).map((e) => e.event);
     for (const t of ['NEED_SUBMITTED', 'AUTO_ACTIVATED', 'REQUEST_SUBMITTED', 'PAYMENT_READY', 'REQUEST_PAID', 'TX_CLOSED']) expect(events).toContain(t);
     expect(events).not.toContain('TX_VALIDATED');
     expect((await api.getTransaction(tx.id)).status).toBe('CLOSED');
@@ -189,7 +189,7 @@ describe('litiges', () => {
     const tx = await api.simulateDisputeResolution(trId, { outcome: 'REFUND_FULL', note: 'Non justifiée' });
     expect(tx.tranches[0]).toMatchObject({ status: 'REFUNDED', refundedMinor: 180_000 });
     expect(await api.getDispute(trId)).toMatchObject({ status: 'RESOLVED', outcome: 'REFUND_FULL', refundAmountMinor: 180_000 });
-    expect((await api.timeline(tx.id)).map((e) => e.event)).toContain('REQUEST_REFUNDED');
+    expect((await api.journal(tx.id)).map((e) => e.event)).toContain('REQUEST_REFUNDED');
     // Miroir de get_receipt : le reçu existe pour une demande payée puis remboursée.
     expect((await api.getReceipt(trId)).amountMinor).toBe(180_000);
   });
@@ -223,7 +223,7 @@ describe('reçu et journal chaîné', () => {
     });
     expect(r.reference).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{2}$/);
     expect(r.lastHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(r.entryCount).toBe((await api.timeline(tx.id)).length);
+    expect(r.entryCount).toBe((await api.journal(tx.id)).length);
   });
   it('reçu d’un paiement direct : dès le paiement, avec la référence du TrustToken (lot X-C, T7)', async () => {
     const { api } = make({ seedNotifications: false });
@@ -233,7 +233,7 @@ describe('reçu et journal chaîné', () => {
     expect(r).toMatchObject({ trancheId: trId, amountMinor: 180_000, payerName: 'Marie N.', releasedAt: paid.paidAt, chainValid: true });
     expect(paid.reference).toMatch(/^[0-9a-f]{18}$/);
     expect(r.reference.replace(/-/g, '').toLowerCase()).toBe(paid.reference);
-    expect(r.entryCount).toBe((await api.timeline(tx.id)).length);
+    expect(r.entryCount).toBe((await api.journal(tx.id)).length);
   });
   it('une modification volontaire du journal est détectée', async () => {
     const { api } = make({ seedNotifications: false, modules: CONDITIONAL_REVIEWED });
@@ -262,7 +262,7 @@ describe('annulation et suppression (D4, lot X v2)', () => {
     expect(done.status).toBe('CANCELLED');
     expect(done.tranches.map((t) => t.status)).toEqual(['CANCELLED']);
     expect((await api.listTransactions()).some((t) => t.id === tx.id)).toBe(true);
-    const cancelled = (await api.timeline(tx.id)).find((e) => e.event === 'TX_CANCELLED');
+    const cancelled = (await api.journal(tx.id)).find((e) => e.event === 'TX_CANCELLED');
     expect(cancelled?.detail).toBe('Soins pris en charge par l’assurance');
     expect(await code(api.cancelOperation(tx.id))).not.toBe('OK');   // déjà annulée
     expect(await code(api.payTranche(tx.tranches[0]!.id))).toBe('TX_NOT_ACTIVE');
@@ -328,7 +328,7 @@ describe('persistance de l’état du simulateur', () => {
     expect(await types(second, tx.id)).toEqual(FULL_FLOW_ALERTS);
     expect(second.paymentLedger().state()).toEqual(first.api.paymentLedger().state());
     expect((await second.getReceipt(trId)).chainValid).toBe(true);
-    expect((await second.timeline(tx.id)).length).toBe((await first.api.timeline(tx.id)).length);
+    expect((await second.journal(tx.id)).length).toBe((await first.api.journal(tx.id)).length);
   });
   it('ignore un instantané périmé ou illisible et repart du jeu de démonstration', async () => {
     const state = new MemoryStateStore();

@@ -21,3 +21,4 @@ export * from './payments';
 export * from './modules';
 export * from './enrolment';
 export * from './tracking';
+export * from './payer';

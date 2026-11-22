@@ -1,18 +1,18 @@
-import { IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, emptyDraft, normalizeReference } from '@diaspay/domain';
+import { PAYMENT_METHODS, IDENTITY_MAX_BYTES, IDENTITY_MIME_TYPES, checkContentHash, checkFile, checkFileCount, emptyDraft, normalizeReference } from '@diaspay/domain';
 import type {
   ConsentInput, CreatorRole, Currency, DisputeOutcome, DraftDocument, DraftDocumentInput, EnrolmentDocumentInput, EnrolmentLevel, ModuleCode, NeedDraft, PaymentMethod,
-  RequestModule,
+  RequestModule, RejectionReason,
 } from '@diaspay/domain';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, fetchHasher, newUuid } from '../need';
 import type { FileHasher, ProviderSummary } from '../need';
 import type {
-  AppNotification, AuditEntry, DisputeView, DocumentAccess, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
+  AppNotification, DisputeView, DocumentAccess, RequestView, TimelineEntry, DocumentReuse, EnrolmentCaseView, EnrolmentView, IdentityFile, PaymentQuote, Receipt, ReferenceInfo, RequestMessage, Tranche, TrancheToken, Transaction,
   TransactionApi,
 } from '../types';
 import type { Database, Json } from './database.types';
 import {
-  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toAuditEntry, toDispute, toMessage, toModule, toNotification, toProvider,
+  TX_SELECT_WITH_PLACE, draftFromServer, draftToServer, storagePath, storagePathOf, toDispute, toRequestView, toTimeline, toMessage, toModule, toNotification, toProvider,
   toReceipt, toReferenceInfo, toToken, toTransaction, toEnrolment, toEnrolmentCase, toQuote,
 } from './convert';
 import type { TxWithRelations } from './convert';
@@ -134,6 +134,11 @@ export class SupabaseApi implements TransactionApi {
     return toQuote(unwrap(await this.sb.rpc('get_quote', { p_request: trancheId, ...(debitCurrency ? { p_debit_currency: debitCurrency } : {}), p_method: method }), 'getQuote'));
   }
 
+  /** Lot C (T5) : moyens déclarés pour la devise débitée (payment_methods, 0043). */
+  async paymentMethods(currency: Currency): Promise<PaymentMethod[]> {
+    const list = unwrap(await this.sb.rpc('payment_methods', { p_currency: currency }), 'paymentMethods') as unknown as string[];
+    return (list ?? []).filter((m): m is PaymentMethod => (PAYMENT_METHODS as readonly string[]).includes(m) && m !== 'SIMULATED');
+  }
   async acceptAndPay(trancheId: string, quoteId: string, idempotencyKey: string = newUuid()): Promise<Transaction> {
     const a = unwrap(await this.sb.rpc('accept_and_pay', { p_request: trancheId, p_idempotency_key: idempotencyKey, p_quote_id: quoteId }), 'acceptAndPay') as Record<string, unknown>;
     return this.afterPayment(a, 'acceptAndPay');
@@ -187,10 +192,15 @@ export class SupabaseApi implements TransactionApi {
     return this.getTransaction(d.tx_id);
   }
 
-  async timeline(txId: string): Promise<AuditEntry[]> {
-    const rows = unwrap(await this.sb.from('audit_log').select('*').eq('tx_id', txId).order('id'), 'timeline');
-    return rows.map(toAuditEntry);
+  /** Lot C (T2) : chronologie en liste blanche (request_timeline) ; la lecture directe de audit_log est réservée au personnel. */
+  async timeline(txId: string): Promise<TimelineEntry[]> {
+    return toTimeline(unwrap(await this.sb.rpc('request_timeline', { p_tx: txId }), 'timeline'));
   }
+  /** Lot C (T2) : espace de vérification du payeur (payer_request_view). */
+  async getRequestView(trancheId: string): Promise<RequestView> {
+    return toRequestView(unwrap(await this.sb.rpc('payer_request_view', { p_tranche: trancheId }), 'getRequestView'));
+  }
+
 
   // ——— Création d’un besoin ———
 
@@ -384,8 +394,9 @@ export class SupabaseApi implements TransactionApi {
     return this.getTransaction(tr.tx_id);
   }
 
-  async rejectRequest(trancheId: string, reason: string): Promise<Transaction> {
-    const tr = unwrap(await this.sb.rpc('reject_request', { p_tranche: trancheId, p_reason: reason }), 'rejectRequest');
+  async rejectRequest(trancheId: string, reasonCode: RejectionReason, note?: string): Promise<Transaction> {
+    // Lot C (T4) : signature à motif stable (0042) ; l’ancienne, à texte libre, n’est plus appelée.
+    const tr = unwrap(await this.sb.rpc('reject_request', { p_tranche: trancheId, p_reason_code: reasonCode, p_note: note ?? '' }), 'rejectRequest');
     return this.getTransaction(tr.tx_id);
   }
 

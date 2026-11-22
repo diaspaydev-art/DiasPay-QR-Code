@@ -23,6 +23,11 @@ export interface Session {
   biometricEnabled: boolean;
   /** Préférence « Notifications push » (les vraies notifications viennent plus tard). */
   pushEnabled?: boolean;
+  /**
+   * Lot C (T7) : simulateur seulement, moment de la dernière vérification d’un code SMS dans cette session (miroir de l’entrée
+   * « otp » de la revendication amr du jeton, lue par le serveur pour l’authentification renforcée).
+   */
+  smsVerifiedAt?: string;
 }
 
 /** Lot B (T4) : fournisseurs d’identité, connexion native par jeton (aucune redirection vers l’application). */
@@ -162,6 +167,8 @@ interface Account {
   name?: string;
   biometricEnabled: boolean;
   pushEnabled: boolean;
+  /** Lot C (T7) : dernière vérification d’un code SMS (authentification renforcée). */
+  smsAt?: string;
 }
 
 export interface MockAuthOptions {
@@ -245,7 +252,7 @@ export class MockAuth implements AuthApi {
     this.session = {
       userId: a.id, phone: a.phone ?? '', ...(a.email && a.emailConfirmed ? { email: a.email } : {}),
       profile: a.profile, ...(!a.profile && a.name ? { suggestedName: a.name } : {}),
-      biometricEnabled: a.biometricEnabled, pushEnabled: a.pushEnabled,
+      biometricEnabled: a.biometricEnabled, pushEnabled: a.pushEnabled, ...(a.smsAt ? { smsVerifiedAt: a.smsAt } : {}),
     };
     return { ...this.session };
   }
@@ -265,6 +272,7 @@ export class MockAuth implements AuthApi {
     this.consume(`sms:${phone}`, code, false);
     // Un numéro déjà rattaché à un compte (créé par e-mail puis vérifié) ouvre ce même compte.
     const a = this.byPhone(phone) ?? this.newAccount({ id: `u-${phone.slice(1)}`, phone });
+    a.smsAt = new Date(this.now()).toISOString();
     return this.open(a);
   }
 

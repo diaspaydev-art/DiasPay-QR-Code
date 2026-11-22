@@ -296,12 +296,12 @@ select t.hint($$select get_quote((select v from t.ids where k = 'p1'))$$, 'PAYER
 select t.login('fd000000-0000-4000-8000-000000000001');
 insert into t.res values ('qx', get_quote((select v from t.ids where k = 'p1')));
 select t.check((select v->>'source' = 'IDENTITY' and (v->>'rate')::numeric = 1 and (v->>'debitAmountMinor')::bigint = 100000
-                and (v->>'totalDebitMinor')::bigint = 100000 and v->>'debitCurrency' = 'XAF' from t.res where k = 'qx'),
-  'X5 : devis dans la devise de la demande : taux 1, aucun frais (barème absent)');
+                and v->'totalDebitMinor' = 'null'::jsonb and (v->>'devOnlyTotalMinor')::bigint = 100000 and v->>'debitCurrency' = 'XAF' from t.res where k = 'qx'),
+  'X5 : devis dans la devise de la demande : taux 1 ; barème absent : total « à fixer » (lot C, 0043), dev_only 100 000');
 insert into t.res values ('qe', get_quote((select v from t.ids where k = 'p1'), 'EUR'));
 select t.check((select v->>'source' = 'SIMULATED' and (v->>'simulated')::boolean and (v->>'debitAmountMinor')::bigint = 15245
-                and v->>'requestCurrency' = 'XAF' and (v->>'requestAmountMinor')::bigint = 100000 and (v->'fees'->>'fxMinor')::bigint = 0 from t.res where k = 'qe'),
-  'X5 : devis EUR simulé et marqué : 100 000 XAF = 152,45 € (parité 655,957, arrondi au supérieur)');
+                and v->>'requestCurrency' = 'XAF' and (v->>'requestAmountMinor')::bigint = 100000 and v->'fees'->'fxMinor' = 'null'::jsonb from t.res where k = 'qe'),
+  'X5 : devis EUR simulé et marqué : 100 000 XAF = 152,45 € (parité 655,957, arrondi au supérieur) ; frais de change « à fixer » (lot C, 0043)');
 select t.check((select expires_at > quoted_at and source = 'SIMULATED' and simulated from fx_quotes where id = ((select v->>'id' from t.res where k = 'qe'))::uuid),
   'X5 : devis conservé avec source, horodatage et expiration');
 select t.hint($$select get_quote((select v from t.ids where k = 'p1'), 'USD')$$, 'QUOTE_UNAVAILABLE', 'X5 : aucune cotation inventée (USD absent des taux simulés)');

@@ -28,6 +28,12 @@ contractSuite({
     api.setKycOutcome('RESUBMIT_BACK');
     return { api, kyc: 'RESUBMIT_BACK' };
   },
+  expireQuote: async (id) => { api.expireQuoteForTest(id); },
+  paymentScenario: async (sc) => { api.setPaymentScenario(sc); },
+  stepUp: {
+    threshold: async (th) => { api.setStepUpThreshold(th); },
+    smsVerified: async (at) => { if (api.user) api.setUser({ ...api.user, smsVerifiedAt: at }); },
+  },
   identityFile: (name) => ({ uri: `file:///${name}.jpg`, mimeType: 'image/jpeg', sizeBytes: 2_000 }),
   timeout: 5_000,
 });

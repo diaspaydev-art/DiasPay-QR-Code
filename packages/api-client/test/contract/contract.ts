@@ -48,6 +48,15 @@ export interface Harness {
   enrolee?(): Promise<{ api: ContractApi; kyc: 'APPROVED' | 'RESUBMIT_BACK' }>;
   /** Lot B (T6) : fichier de pièce d’identité à envoyer (photo ou PDF). */
   identityFile(name: string): { uri: string; mimeType: string; sizeBytes: number };
+  /** Lot C (T5) : fait expirer un devis (simulateur seulement ; côté serveur, contrôlé par 10_lotc.sql). */
+  expireQuote?(quoteId: string): Promise<void>;
+  /** Lot C (T6) : issue du partenaire simulé (simulateur seulement ; côté serveur, sim_payment_scenario dans 10_lotc.sql). */
+  paymentScenario?(s: 'SUCCESS' | 'FAILURE'): Promise<void>;
+  /**
+   * Lot C (T7) : seuil de l’authentification renforcée et code SMS récent (simulateur seulement ; côté serveur, la revendication
+   * amr du jeton est contrôlée par 10_lotc.sql).
+   */
+  stepUp?: { threshold(t: Record<string, number> | null): Promise<void>; smsVerified(at: string | undefined): Promise<void> };
   timeout: number;
 }
 
@@ -219,9 +228,12 @@ export function contractSuite(h: Harness): void {
       const first = await api.getToken(tr.id);
       expect(first.reference).toMatch(/^[0-9a-f]{18}$/);
       expect(first.expiresAt).toBeUndefined();            // le jeton suit la demande : aucune durée fixée pour la santé
-      expect((await api.timeline(tx.id)).map((e) => e.event)).toContain('TOKEN_ISSUED');
       // Le payeur est ici l’initiateur : il réémet (nouvelle référence) puis révoque.
       await api.reissueToken(tr.id, 'Nouveau QR');
+      // Lot C : chronologie en liste blanche, « TrustToken généré » (TOKEN_ISSUED, 0048) puis réémis (TOKEN_REISSUED).
+      const events = (await api.timeline(tx.id)).map((e) => e.event);
+      expect(events).toContain('TOKEN_ISSUED');
+      expect(events).toContain('TOKEN_REISSUED');
       const second = await api.getToken(tr.id);
       expect(second.reference).not.toBe(first.reference);
       await api.revokeToken(tr.id, 'Lien compromis');
@@ -266,14 +278,21 @@ export function contractSuite(h: Harness): void {
       expect(msgs.map((m) => m.kind)).toEqual(['INFO_REQUEST', 'INFO_ANSWER']);
       expect(msgs.map((m) => m.mine)).toEqual([true, false]);
       expect((await p2.listNotifications()).some((n) => n.event.type === 'INFO_ANSWERED' && n.event.txId === tx(done))).toBe(true);
-      expect(await code(p2.rejectRequest(tr.id, ''))).toBe('REASON_REQUIRED');
-      const closed = await p2.rejectRequest(tr.id, 'Je ne reconnais pas cette demande.');
+      // Lot C (T4) : motif stable obligatoire, précision facultative (3 caractères au moins si présente) [P-09].
+      expect(await code(p2.rejectRequest(tr.id, '' as never))).toBe('REASON_REQUIRED');
+      expect(await code(p2.rejectRequest(tr.id, 'PAS_UN_MOTIF' as never))).toBe('VALIDATION');
+      expect(await code(p2.rejectRequest(tr.id, 'OTHER', 'ab'))).toBe('REASON_REQUIRED');
+      expect(await code((await h.as('REQUESTER')).rejectRequest(tr.id, 'OTHER'))).toBe('PAYER_ONLY');
+      const closed = await (await h.as('PAYER')).rejectRequest(tr.id, 'NOT_RECOGNISED', 'Je ne reconnais pas cette demande.');
       expect(closed.tranches[0]!.status).toBe('REJECTED');
       expect(closed.status).toBe('CLOSED');
       expect(await code(p2.requestInfo(tr.id, 'Encore ?'))).toBe('TX_NOT_ACTIVE');
       expect(await code(p2.payTranche(tr.id, newUuid()))).toBe('TX_NOT_ACTIVE');
       expect(await code(p2.getToken(tr.id))).toBe('NO_TOKEN');   // règlement direct : jamais de jeton
       expect((await p2.listMessages(tr.id)).map((m) => m.kind)).toEqual(['INFO_REQUEST', 'INFO_ANSWER', 'NOTE']);
+      // Le demandeur voit le motif (code) et la précision du refus [P-09].
+      const seen = (await (await h.as('REQUESTER')).listMessages(tr.id)).at(-1)!;
+      expect(seen).toMatchObject({ kind: 'NOTE', reasonCode: 'NOT_RECOGNISED', body: 'Je ne reconnais pas cette demande.', mine: false });
       expect((await (await h.as('REQUESTER')).listNotifications()).some((n) => n.event.type === 'REQUEST_REJECTED' && n.event.txId === tx(done))).toBe(true);
     }, t * 3);
 
@@ -580,6 +599,44 @@ export function contractSuite(h: Harness): void {
   });
 
   describe('lot X version 2 (X5) : devis, accepter et payer', () => {
+    it('lot C (T2) : espace de vérification réservé au payeur ; pièce consultée ; chronologie sans identifiant [P-01, P-02, D-05, T-02]', async () => {
+      const requester = await h.as('REQUESTER');
+      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      expect(await code(requester.getRequestView(tr.id))).toBe('PAYER_ONLY');
+      const payer = await h.as('PAYER');
+      const view = await payer.getRequestView(tr.id);
+      expect(view).toMatchObject({ trancheId: tr.id, txId: tx0.id, seq: 1, trancheCount: 1, status: 'SUBMITTED', txStatus: 'ACTIVE',
+        amountMinor: 180_000, currency: 'XAF', purpose: 'Soins (test de contrat)', beneficiaryReference: 'RM-12', disputeOpen: false });
+      expect(view.requester).toMatchObject({ role: 'REQUESTER', level: 'N2' });
+      expect(view.provider.name).toBe('Cabinet (test de contrat)');
+      expect(view.token?.state).toBe('ACTIVE');
+      expect(view.plan.tranches.map((r) => r.id)).toEqual([tr.id]);
+      expect(view.documents).toHaveLength(1);
+      const doc = view.documents[0]!;
+      expect(doc).toMatchObject({ kind: 'QUOTE', uploadedBy: 'REQUESTER' });
+      expect(doc.reuseCount).toBeGreaterThanOrEqual(1);   // même fichier dans les autres dossiers de la suite : signalé par un nombre (D-05)
+      expect(doc.viewedAt).toBeUndefined();
+      await payer.getDocumentAccess(doc.id);
+      const after = await payer.getRequestView(tr.id);
+      expect(after.documents[0]!.viewedAt).toBeTruthy();
+      expect(after.payerDocumentsViewedAt).toBeTruthy();
+      // Chronologie : liste blanche, l’acteur est un rôle vu par le payeur ; ni identifiant ni numéro d’une autre partie.
+      expect(after.timeline.map((e) => e.event)).toEqual(expect.arrayContaining(['REQUEST_SUBMITTED', 'DOCUMENT_VIEWED']));
+      expect(after.timeline.find((e) => e.event === 'DOCUMENT_VIEWED')).toMatchObject({ actor: 'YOU', documentKind: 'QUOTE' });
+      expect(after.timeline.every((e) => ['YOU', 'PAYER', 'REQUESTER', 'PROVIDER', 'STAFF', 'SYSTEM'].includes(e.actor))).toBe(true);
+      const raw = JSON.stringify(after);
+      expect(raw).not.toContain(await h.userId('REQUESTER'));
+      expect(raw).not.toContain(h.phones.REQUESTER.replace('+', ''));
+      expect((await payer.timeline(tx0.id)).map((e) => e.event)).toContain('DOCUMENT_VIEWED');
+      if (h.partyIsolation) {
+        const other = await h.as('OTHER');
+        expect(await code(other.getRequestView(tr.id))).toBe('TRANCHE_NOT_FOUND');
+        expect(await code(other.getRequestView(newUuid()))).toBe('TRANCHE_NOT_FOUND');
+        expect(await code(other.timeline(tx0.id))).toBe('TX_NOT_FOUND');
+      }
+    }, t);
+
     it('devis EUR simulé et figé, refus d’un devis inconnu, paiement avec le devis, rejeu de la même clé', async () => {
       const requester = await h.as('REQUESTER');
       const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
@@ -587,11 +644,13 @@ export function contractSuite(h: Harness): void {
       expect(await code(requester.getQuote(tr.id))).toBe('PAYER_ONLY');
       const payer = await h.as('PAYER');
       const same = await payer.getQuote(tr.id);
-      expect(same).toMatchObject({ source: 'IDENTITY', rate: '1', requestCurrency: 'XAF', debitCurrency: 'XAF', debitAmountMinor: 180_000, totalDebitMinor: 180_000 });
+      // Lot C (T5) : sans barème, frais et total « à fixer » (null) ; en développement, débit sans frais marqué dev_only [P-03].
+      expect(same).toMatchObject({ source: 'IDENTITY', rate: '1', requestCurrency: 'XAF', debitCurrency: 'XAF', debitAmountMinor: 180_000,
+        totalDebitMinor: null, feesConfigured: false, devOnlyTotalMinor: 180_000, fees: { serviceMinor: null, fxMinor: 0, methodMinor: null } });
       const eur = await payer.getQuote(tr.id, 'EUR');
       // 180 000 XAF / 655,957 = 274,41 € (arrondi au supérieur) ; aucun frais sans barème.
-      expect(eur).toMatchObject({ source: 'SIMULATED', simulated: true, debitCurrency: 'EUR', debitAmountMinor: 27_441, totalDebitMinor: 27_441,
-        fees: { serviceMinor: 0, fxMinor: 0, methodMinor: 0 } });
+      expect(eur).toMatchObject({ source: 'SIMULATED', simulated: true, debitCurrency: 'EUR', debitAmountMinor: 27_441, totalDebitMinor: null,
+        devOnlyTotalMinor: 27_441, fees: { serviceMinor: null, fxMinor: null, methodMinor: null } });
       expect(Date.parse(eur.expiresAt)).toBeGreaterThan(Date.parse(eur.quotedAt));
       expect(await code(payer.getQuote(tr.id, 'USD'))).toBe('QUOTE_UNAVAILABLE');
       expect(await code(payer.acceptAndPay(tr.id, newUuid(), newUuid()))).toBe('QUOTE_INVALID');
@@ -600,6 +659,72 @@ export function contractSuite(h: Harness): void {
       expect(paid.tranches[0]).toMatchObject({ status: 'PAID', fundsState: 'NONE' });
       expect((await payer.acceptAndPay(tr.id, eur.id, key)).tranches[0]!.status).toBe('PAID');   // même clé : même résultat
       expect(await code(payer.getQuote(tr.id))).toBe('TX_NOT_ACTIVE');                            // opération close après paiement
+    }, h.timeout);
+
+    it('lot C (T5) : moyens déclarés par le serveur, moyen choisi dans le devis (tentative : 10_lotc.sql) ; devis expiré refusé, nouveau devis accepté [P-03, P-05]', async () => {
+      const requester = await h.as('REQUESTER');
+      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      const payer = await h.as('PAYER');
+      const methods = await payer.paymentMethods('EUR');
+      expect(methods.length).toBeGreaterThan(0);
+      expect(methods).not.toContain('SIMULATED');
+      const card = await payer.getQuote(tr.id, 'EUR', 'CARD');
+      expect(card).toMatchObject({ method: 'CARD', debitCurrency: 'EUR', feesConfigured: false });
+      if (h.expireQuote) {
+        await h.expireQuote(card.id);
+        expect(await code(payer.acceptAndPay(tr.id, card.id, newUuid()))).toBe('QUOTE_EXPIRED');
+      }
+      const fresh = await payer.getQuote(tr.id, 'EUR', 'MOBILE_MONEY');
+      const paid = await payer.acceptAndPay(tr.id, fresh.id, newUuid());
+      expect(paid.tranches[0]!.status).toBe('PAID');
+      expect(await code(payer.acceptAndPay(tr.id, fresh.id, newUuid()))).not.toBe('OK');   // devis à usage unique
+    }, h.timeout);
+
+    it('lot C (T6) : référence révoquée : refus avec sa raison ; échec du partenaire : demande de nouveau soumise, nouvel essai avec un nouveau devis [P-05, P-08]', async () => {
+      const requester = await h.as('REQUESTER');
+      const revoked = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      const r = revoked.tranches[0]!;
+      const payer = await h.as('PAYER');
+      const q0 = await payer.getQuote(r.id, undefined, 'CARD');
+      await (await h.as('REQUESTER')).revokeToken(r.id, 'Erreur de montant');
+      const err = await (await h.as('PAYER')).acceptAndPay(r.id, q0.id, newUuid()).then(() => null, (e: { code?: string; details?: { reason?: string } }) => e);
+      expect(err?.code).toBe('TOKEN_REVOKED');
+      expect(err?.details?.reason).toBe('Erreur de montant');
+      if (!h.paymentScenario) return;
+      const tx0 = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      const p = await h.as('PAYER');
+      await h.paymentScenario('FAILURE');
+      try {
+        const failed = await p.acceptAndPay(tr.id, (await p.getQuote(tr.id, undefined, 'CARD')).id, newUuid());
+        expect(failed.tranches[0]!.status).toBe('SUBMITTED');
+      } finally { await h.paymentScenario('SUCCESS'); }
+      expect((await p.getRequestView(tr.id)).timeline.map((e) => e.event)).toContain('PAYMENT_FAILED');
+      const ok = await p.acceptAndPay(tr.id, (await p.getQuote(tr.id, undefined, 'CARD')).id, newUuid());
+      expect(ok.tranches[0]!.status).toBe('PAID');
+    }, h.timeout);
+
+    it('lot C (T7) : authentification renforcée inactive sans seuil ; au-delà du seuil, code SMS récent exigé puis paiement repris [exigence 5.2]', async () => {
+      if (!h.stepUp) return;
+      const tx0 = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      const payer = await h.as('PAYER');
+      await h.stepUp.smsVerified(undefined);
+      try {
+        await h.stepUp.threshold({ XAF: 100_000 });
+        const key = newUuid();
+        expect(await code(payer.acceptAndPay(tr.id, (await payer.getQuote(tr.id, undefined, 'CARD')).id, key))).toBe('STEP_UP_REQUIRED');
+        await h.stepUp.smsVerified(new Date(Date.now() - 10 * 60_000).toISOString());   // hors fenêtre
+        expect(await code(payer.acceptAndPay(tr.id, (await payer.getQuote(tr.id, undefined, 'CARD')).id, key))).toBe('STEP_UP_REQUIRED');
+        await h.stepUp.smsVerified(new Date().toISOString());
+        expect((await payer.acceptAndPay(tr.id, (await payer.getQuote(tr.id, undefined, 'CARD')).id, key)).tranches[0]!.status).toBe('PAID');
+      } finally {
+        await h.stepUp.threshold(null);
+      }
+      const other = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
+      const p2 = await h.as('PAYER');
+      expect((await p2.acceptAndPay(other.tranches[0]!.id, (await p2.getQuote(other.tranches[0]!.id, undefined, 'CARD')).id, newUuid())).tranches[0]!.status).toBe('PAID');
     }, h.timeout);
   });
 }
