@@ -387,6 +387,14 @@ select t.hint($$select submit_witness_statement(t.w('w8'), 'CONFIRMED', 'Trop ta
 select t.login('fff00000-0000-4000-8000-000000000001');
 select t.hint($$select designate_witness(t.tr('r1'), '+33625800006', 'Inscription', true)$$, 'NOT_PAYABLE', 'T2 : demande payée : plus de nouveau témoin');
 
+-- ===================== Remise à zéro de démonstration (développement) =====================
+select t.login('fff00000-0000-4000-8000-000000000002');
+select t.ok($$select demo_reset()$$, 'demo_reset : les opérations avec témoins et pièces de témoin s’effacent (développement seulement)');
+select t.admin();
+select t.check(not exists (select 1 from witnesses where tx_id::text like 'fff10000-%')
+           and not exists (select 1 from documents where tx_id::text like 'fff10000-%'),
+  'demo_reset : témoins et pièces partis avec leurs opérations');
+
 -- ===================== Visiteur [T-01] =====================
 select t.anon();
 select t.check(t.denied($$select witness_invitations()$$) and t.denied($$select * from witnesses$$), 'Visiteur : ni fonction ni table des témoins [T-01]');
