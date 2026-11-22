@@ -50,7 +50,7 @@ export default function DesignateWitness() {
       <Field label={t('witnessPhone')} value={phone} onChangeText={setPhone} placeholder={t('phoneIntlPlaceholder')} keyboardType="phone-pad"
         textContentType="telephoneNumber" error={touched && formError === 'phone' ? t('err_PHONE_INVALID') : null} />
       <Field label={t('witnessSubject')} value={subject} onChangeText={setSubject} placeholder={t('witnessSubjectPlaceholder')} maxLength={2000}
-        multiline error={touched && formError === 'subject' ? t('witnessSubjectRequired') : null} />
+        multiline style={st.area} error={touched && formError === 'subject' ? t('witnessSubjectRequired') : null} />
       <Checkbox checked={blocking} onChange={setBlocking} label={t('witnessBlocking')} />
       <Text style={st.note}>{t('witnessIdentifiedNote')}</Text>
       {error ? <Banner tone="error" text={error} /> : null}
@@ -61,4 +61,5 @@ export default function DesignateWitness() {
 const st = StyleSheet.create({
   intro: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
   note: { fontSize: fontSize.small, lineHeight: 19, color: palette.muted },
+  area: { height: 96, textAlignVertical: 'top', paddingTop: 12 },
 });

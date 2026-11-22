@@ -28,10 +28,17 @@ export function WitnessSection({ v }: { v: RequestView }) {
     <View style={{ gap: spacing.md }}>
       <View style={st.head}>
         <Text style={st.h2} accessibilityRole="header">{declared ? t('witnessStatements') : t('witnessTitle')}</Text>
-        {add ? <Button small tone="secondary" label={t('witnessAdd')} onPress={() => router.push(`/witness/new/${v.trancheId}`)} /> : null}
+        {add && list.length === 0 ? <Button small tone="secondary" label={t('witnessAdd')} onPress={() => router.push(`/witness/new/${v.trancheId}`)} /> : null}
       </View>
       {list.length === 0 ? <Text style={st.muted}>{t('witnessOptional')}</Text> : null}
       {list.map((w) => <WitnessCard key={w.id} w={w} v={v} />)}
+      {/* F10-04 : le titre seul au-dessus des déclarations ; un autre témoin s’ajoute sous les cartes. */}
+      {add && list.length > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push(`/witness/new/${v.trancheId}`)} style={st.addMore}>
+          <Icon name="plus" size={20} color={palette.green} />
+          <Text style={st.addMoreText}>{t('witnessAdd')}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -53,7 +60,7 @@ function WitnessCard({ w, v }: { w: PayerWitness; v: RequestView }) {
   return (
     <View style={st.card}>
       <View style={st.who}>
-        <Avatar initials={initialsOf(w.name ?? w.invitedPhone)} size={52} />
+        <Avatar initials={initialsOf(w.name)} size={52} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={st.name}>{w.name ?? w.invitedPhone ?? t('actorCap_WITNESS')}</Text>
           <Text style={st.sub}>{!w.name ? t('witnessInvitedNoAccount') : verified ? t('witnessRoleVerified') : t('witnessRole')}</Text>
@@ -122,4 +129,6 @@ const st = StyleSheet.create({
   docText: { flex: 1, fontSize: fontSize.body, color: palette.ink },
   note: { fontSize: fontSize.small, lineHeight: 19, color: palette.muted },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  addMore: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
+  addMoreText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.green },
 });
