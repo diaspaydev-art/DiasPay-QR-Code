@@ -196,11 +196,38 @@ select t.check(exists (select 1 from jsonb_array_elements(request_timeline('fdd1
   'T4 : le payeur voit « pièce ajoutée par le demandeur » dans la chronologie');
 select t.login('fdd00000-0000-4000-8000-000000000008');
 select t.hint($$select t.info_doc('a1', repeat('f', 64))$$, 'TRANCHE_NOT_FOUND', 'T4 : étranger : demande introuvable [T-02]');
+-- Stockage (0050, 0052) : le service crée l’objet par INSERT … RETURNING ; l’envoi est accepté pour l’initiateur pendant
+-- la question, refusé pour un autre utilisateur et hors question.
+select t.admin();
+create function t.storage_put(p_name text) returns boolean language plpgsql as $$
+declare v uuid;
+begin
+  insert into storage.objects(bucket_id, name) values ('dossiers', p_name) returning id into v;   -- annulé avec tout le test
+  return v is not null;
+exception when others then return false;
+end $$;
+grant execute on function t.storage_put(text) to authenticated;
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select t.check(t.storage_put('fdd10000-0000-4000-8000-000000000001/INFO_ANSWER/' || gen_random_uuid() || '.pdf'),
+  'T4 : stockage : l’initiateur envoie le fichier de sa réponse pendant la question (INSERT … RETURNING) [S-03]');
+select t.check(not t.storage_put('fdd10000-0000-4000-8000-000000000001/QUOTE/' || gen_random_uuid() || '.pdf'),
+  'T4 : stockage : hors du sous-dossier INFO_ANSWER : refusé');
+select t.login('fdd00000-0000-4000-8000-000000000001');
+select t.check(not t.storage_put('fdd10000-0000-4000-8000-000000000001/INFO_ANSWER/' || gen_random_uuid() || '.pdf'),
+  'T4 : stockage : le payeur (autre utilisateur) ne dépose rien');
+select t.login('fdd00000-0000-4000-8000-000000000008');
+select t.check(not t.storage_put('fdd10000-0000-4000-8000-000000000001/INFO_ANSWER/' || gen_random_uuid() || '.pdf'),
+  'T4 : stockage : un étranger ne dépose rien');
+select t.login('fdd00000-0000-4000-8000-000000000006');
+select t.check(not t.storage_put('fdd10000-0000-4000-8000-000000000002/INFO_ANSWER/' || gen_random_uuid() || '.pdf'),
+  'T4 : stockage : demande sans question en cours : refusé');
 -- Réponse : texte obligatoire ; la demande redevient « Soumise » ; ensuite plus aucune pièce.
 select t.login('fdd00000-0000-4000-8000-000000000006');
 select t.hint($$select answer_info(t.tr('a1'), '  ')$$, 'REASON_REQUIRED', 'T4 : réponse sans texte refusée [S-03]');
 select t.check((select status from answer_info(t.tr('a1'), 'Voici la quittance signée.')) = 'SUBMITTED', 'T4 : réponse : la demande redevient « Soumise » [S-03]');
 select t.hint($$select t.info_doc('a1', repeat('9', 64))$$, 'DOCUMENT_LOCKED', 'T4 : hors « Informations demandées » : pièce refusée');
+select t.check(not t.storage_put('fdd10000-0000-4000-8000-000000000001/INFO_ANSWER/' || gen_random_uuid() || '.pdf'),
+  'T4 : stockage : après la réponse (plus de question) : refusé');
 select t.check(t.mine('fdd10000-0000-4000-8000-000000000001')->>'group' = 'IN_PROGRESS' and not (t.mine('fdd10000-0000-4000-8000-000000000001') ? 'question'),
   'T4 : après la réponse : plus de question en cours, « En cours »');
 select t.admin();

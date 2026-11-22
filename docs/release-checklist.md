@@ -118,7 +118,7 @@
 
 ## Suivi du demandeur et demande d’un prestataire (lot D)
 
-68. **Pièces de réponse** : aucune politique d’insertion directe dans `documents` (`docs_insert_info` absente) ; côté stockage, seule `dossiers_insert_info_answer` (initiateur, question en cours, sous-dossier `INFO_ANSWER`) autorise l’envoi d’un fichier de réponse (décision D-2) : `select policyname from pg_policies where tablename in ('documents','objects') and policyname like '%info%'`.
+68. **Pièces de réponse** : aucune politique d’insertion directe dans `documents` (`docs_insert_info` absente) ; côté stockage, seules `dossiers_insert_info_answer` et `dossiers_read_info_answer` (0052 ; initiateur, question en cours, sous-dossier `INFO_ANSWER`) autorisent l’envoi d’un fichier de réponse (décision D-2) : `select policyname from pg_policies where tablename in ('documents','objects') and policyname like '%info%'`.
 69. **Annulation** : `transition_tx(…, 'CANCELLED')` refuse pendant un paiement (`PAYMENT_IN_PROGRESS`, 0051) ; aucune annulation d’une seule échéance d’un plan (décision D-3).
 70. **Onglet Transactions** : ramené aux trois filtres de la maquette (Toutes, À payer, Envoyées) avant le pilote ; le retour après l’envoi d’un dossier mène à « Envoyées » (décision D-6).
 71. **Accueil du prestataire** : décomptes réels seulement (en attente de décision, payées ce mois), aucune statistique ; « Nouvelle demande de paiement » réservée aux niveaux N2 et N3 côté serveur (`ENROLMENT_REQUIRED`).

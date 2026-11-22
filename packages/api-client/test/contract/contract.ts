@@ -759,6 +759,7 @@ export function contractSuite(h: Harness): void {
       const payer = await h.as('PAYER');
       await payer.requestInfo(tr.id, 'Pouvez-vous joindre la quittance ?');
       expect(await code((await h.as('PAYER')).addInfoDocument(tr.id, h.file('QUOTE')))).toBe('INITIATOR_ONLY');
+      if (h.partyIsolation) expect(await code((await h.as('OTHER')).addInfoDocument(tr.id, h.file('QUOTE')))).toBe('TRANCHE_NOT_FOUND');
       const doc = await (await h.as('REQUESTER')).addInfoDocument(tr.id, { ...h.file('QUOTE'), name: 'quittance.pdf' });
       expect(doc).toMatchObject({ trancheId: tr.id, name: 'quittance.pdf' });
       expect(doc.reuseCount).toBeGreaterThanOrEqual(0);

@@ -217,14 +217,16 @@ export class SupabaseApi implements TransactionApi {
     if (!hashed) throw new ApiError('HASH_REQUIRED', 'Empreinte de la pièce obligatoire');
     const contentHash = hashed;
     const path = storagePath(row.tx_id, 'INFO_ANSWER', newUuid(), mimeType);
-    // Refus de la règle de stockage (question close entre-temps) : même code que le serveur.
-    const signedRes = await this.sb.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: true });
-    if (signedRes.error && /row-level security|unauthori[sz]ed|forbidden|\b40[13]\b/i.test(`${signedRes.error.message} ${(signedRes.error as { statusCode?: string }).statusCode ?? ''}`)) {
-      throw new ApiError('DOCUMENT_LOCKED', 'Pièces non modifiables : aucune question en cours sur cette demande');
+    // Chemin neuf à chaque pièce : pas d’écrasement (upsert) à autoriser. Un refus du stockage n’est traduit en
+    // DOCUMENT_LOCKED que si l’état relu le confirme (question close entre-temps) ; sinon l’erreur reste celle du stockage.
+    const signedRes = await this.sb.storage.from(BUCKET).createSignedUploadUrl(path);
+    if (signedRes.error) {
+      const now = unwrapMaybe(await this.sb.from('tranches').select('status').eq('id', trancheId).maybeSingle(), 'addInfoDocument');
+      if (now?.status !== 'INFO_REQUESTED') throw new ApiError('DOCUMENT_LOCKED', 'Pièces non modifiables : aucune question en cours sur cette demande');
     }
     const signed = unwrap(signedRes, 'createSignedUploadUrl');
     try {
-      await this.uploader({ url: signed.signedUrl, headers: { 'content-type': mimeType, 'x-upsert': 'true', apikey: this.opts.anonKey } },
+      await this.uploader({ url: signed.signedUrl, headers: { 'content-type': mimeType, apikey: this.opts.anonKey } },
         { uri: file.uri, mimeType, sizeBytes: file.sizeBytes });
     } catch (e) {
       throw e instanceof ApiError ? e : new ApiError('UPLOAD_FAILED', 'L’envoi a échoué');
