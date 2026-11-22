@@ -77,6 +77,7 @@ export default function SentRequest() {
       <View style={st.steps} accessibilityRole="list">
         {steps.map((s, i) => <Step key={s.key} s={s} last={i === steps.length - 1} date={s.at ? shortDate(s.at) : ''} />)}
       </View>
+      {r.tranches.length > 1 ? <Button tone="secondary" label={t('seePlan', { n: r.tranches.length })} onPress={() => router.push(`/sent/plan/${r.txId}`)} /> : null}
       <H2>{t('historyTitle')}</H2>
       <Timeline entries={r.timeline} many={r.tranches.length > 1} />
       <CancelSheet visible={cancelling} txId={r.txId} payerName={firstName(r.payer?.name) || t('actorCap_PAYER')} mode="request" onClose={() => setCancelling(false)} />

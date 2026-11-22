@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dashboardGroup, featuredTrancheIndex } from '../src';
+import { dashboardGroup, featuredTrancheIndex, planSummary } from '../src';
 
 const now = new Date('2026-11-21T10:00:00.000Z');
 describe('lot D (T2) : groupes du tableau de bord du demandeur [S-01, S-02]', () => {
@@ -22,5 +22,16 @@ describe('lot D (T2) : groupes du tableau de bord du demandeur [S-01, S-02]', ()
     expect(featuredTrancheIndex([{ status: 'SUBMITTED' }, { status: 'SUBMITTED', dueDate: '2026-11-01' }], now)).toBe(1);
     expect(featuredTrancheIndex([{ status: 'PAID' }, { status: 'DRAFT' }], now)).toBe(1);
     expect(featuredTrancheIndex([{ status: 'PAID' }, { status: 'PAID' }], now)).toBe(1);
+  });
+});
+
+describe('lot D (T6) : échéancier consolidé [S-05]', () => {
+  it('total, payé, restant, progression', () => {
+    expect(planSummary(450_000, [{ status: 'PAID', amountMinor: 150_000 }, { status: 'DRAFT', amountMinor: 150_000 }, { status: 'DRAFT', amountMinor: 150_000 }]))
+      .toEqual({ totalMinor: 450_000, paidMinor: 150_000, refundedMinor: 0, remainingMinor: 300_000, progress: 1 / 3 });
+  });
+  it('remboursement partiel : payé net, remboursé à part ; échéances annulées hors du restant', () => {
+    expect(planSummary(300_000, [{ status: 'REFUNDED', amountMinor: 100_000, refundedMinor: 40_000 }, { status: 'CANCELLED', amountMinor: 100_000 }, { status: 'SUBMITTED', amountMinor: 100_000 }]))
+      .toMatchObject({ paidMinor: 60_000, refundedMinor: 40_000, remainingMinor: 100_000 });
   });
 });

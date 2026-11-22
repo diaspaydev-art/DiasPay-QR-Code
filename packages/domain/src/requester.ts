@@ -34,3 +34,19 @@ export function featuredTrancheIndex(tranches: ReadonlyArray<{ status: PaymentRe
   ]) if (i >= 0) return i;
   return Math.max(0, tranches.length - 1);
 }
+
+/**
+ * Lot D (T6) : échéancier consolidé (F6-03, critère S-05). Payé = montants des échéances payées, nets des remboursements ;
+ * remboursé = total des remboursements ; restant = échéances encore dues (soumises, programmées, en paiement) ; les échéances
+ * annulées, refusées ou échues ne sont plus dues. Progression = payé / total.
+ */
+const STILL_DUE: readonly PaymentRequestStatus[] = ['DRAFT', 'SUBMITTED', 'INFO_REQUESTED', 'ACCEPTED'];
+export interface PlanSummary { totalMinor: number; paidMinor: number; refundedMinor: number; remainingMinor: number; progress: number }
+export function planSummary(totalMinor: number, tranches: ReadonlyArray<{ status: PaymentRequestStatus; amountMinor: number; refundedMinor?: number }>): PlanSummary {
+  let paid = 0; let refunded = 0; let remaining = 0;
+  for (const r of tranches) {
+    if (r.status === 'PAID' || r.status === 'REFUNDED') { paid += r.amountMinor - (r.refundedMinor ?? 0); refunded += r.refundedMinor ?? 0; }
+    else if (STILL_DUE.includes(r.status)) remaining += r.amountMinor;
+  }
+  return { totalMinor, paidMinor: paid, refundedMinor: refunded, remainingMinor: remaining, progress: totalMinor > 0 ? Math.min(1, Math.max(0, paid / totalMinor)) : 0 };
+}

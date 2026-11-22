@@ -726,6 +726,10 @@ export const fr = {
   cancelRemainingText: 'Les échéances déjà payées restent acquises. {name} ne pourra plus payer les suivantes, et leurs références seront révoquées.',
   cancelRemaining: 'Annuler les échéances restantes', cancelRemainingDone: 'Échéances restantes annulées.',
   tl_REQUEST_CANCELLED: 'Demande annulée par {who}',
+  // Lot D (T6) : échéancier consolidé (F6-03).
+  seePlan: 'Voir l’échéancier ({n} échéances)', planTotal: 'Total', planPaid: 'Payé', planRemaining: 'Restant', planRefunded: 'Dont remboursé : {amount}',
+  paidOnShort: 'Payée le {date}', scheduledFor: 'Programmée, soumise le {date}',
+  planOverdueNote: 'Une échéance impayée après sa date est signalée « En retard ».',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1449,6 +1453,10 @@ export const en: Record<Key, string> = {
   cancelRemainingText: 'Instalments already paid stay paid. {name} will no longer be able to pay the next ones, and their references will be revoked.',
   cancelRemaining: 'Cancel the remaining instalments', cancelRemainingDone: 'Remaining instalments cancelled.',
   tl_REQUEST_CANCELLED: 'Request cancelled by {who}',
+  // Lot D (T6): consolidated plan (F6-03).
+  seePlan: 'See the plan ({n} instalments)', planTotal: 'Total', planPaid: 'Paid', planRemaining: 'Remaining', planRefunded: 'Of which refunded: {amount}',
+  paidOnShort: 'Paid on {date}', scheduledFor: 'Scheduled, submitted on {date}',
+  planOverdueNote: 'An instalment unpaid after its date is flagged “Overdue”.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

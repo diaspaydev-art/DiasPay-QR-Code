@@ -101,13 +101,16 @@ async function resetAccount(phone = PHONE) {
 /** Lot C (T4) : compte demandeur des tests automatisés (+33 6 39 98 00 12), qui adresse une demande au compte de test. */
 const REQUESTER_PHONE = '+33639980012';
 /** providerName distinct par demande : l’alerte (« {type} · {provider} vous adresse… ») désigne alors sans ambiguïté la bonne demande. */
-async function requestFromOther(purpose, providerName, from = REQUESTER_PHONE, to = PHONE) {
+async function requestFromOther(purpose, providerName, from = REQUESTER_PHONE, to = PHONE, instalments = 1) {
   const { sb } = await testSession(from);
   const id = crypto.randomUUID();
-  const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-  const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: to, amountMinor: '95000', currency: 'XAF', purpose,
-    beneficiaryReference: 'RM-34', desiredDate: due, planType: 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
-    tranches: [{ label: 'Soins', amountMinor: '95000', dueDate: due }] };
+  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const due = day(3);
+  // Lot D (T6) : plan de plusieurs échéances (la première due bientôt, les suivantes programmées).
+  const tranches = Array.from({ length: instalments }, (_, i) => ({ label: `Échéance ${i + 1}`, amountMinor: '95000', dueDate: day(3 + 60 * i) }));
+  const draft = { id, vertical: 'HEALTH', creatorRole: 'REQUESTER', counterpartyPhone: to, amountMinor: String(95000 * instalments), currency: 'XAF', purpose,
+    beneficiaryReference: 'RM-34', desiredDate: due, planType: instalments > 1 ? 'INSTALLMENTS' : 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
+    tranches };
   for (const [fn, args] of [['save_draft', { p_draft: draft }],
     ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000 }],
     ['submit_operation', { p_tx: id }]]) {
@@ -482,6 +485,17 @@ try {
   await tap('Annuler la demande');
   await see('Annulée', 20_000, false);
   step('annulation avant tout paiement : « Annulée » [S-04]');
+
+  // Lot D (T6) : échéancier consolidé d’un plan de trois échéances [S-05].
+  await requestFromOther(`Scolarité E2E ${Date.now()}`, 'Collège E2E (test)', PHONE, REQUESTER_PHONE, 3);
+  for (let i = 0; i < 5 && !(await topmost(page.getByText('Transactions', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
+  await tap('Transactions');
+  await tap('Envoyées');
+  await click(page.getByRole('radio', { name: /En cours$/ }));
+  await click(page.locator('[aria-label*="Scolarité E2E"]'));
+  await tap('Voir l’échéancier (3 échéances)');
+  for (const text of ['Total', 'Payé', 'Restant', 'Programmée']) await see(text, 20_000, false);
+  step('échéancier consolidé : total, payé, restant, état de chaque échéance [S-05]');
   for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
 
   // Profil, langue, sécurité.
