@@ -577,6 +577,11 @@ export const frErrors: Record<ErrorCode, string> = {
   KYC_PENDING: 'Le résultat de la vérification automatique est attendu.',
   AUDIT_IMMUTABLE: 'Ce journal ne se modifie pas.',
   LIMITS_NOT_CONFIGURED: 'Paiement impossible pour l’instant : les plafonds de votre niveau ne sont pas encore configurés.',
+  // Lot C : devis, moyens de paiement, suspension, authentification renforcée.
+  PAYMENT_METHOD_UNAVAILABLE: 'Aucun moyen de paiement n’est proposé pour cette devise pour l’instant.',
+  FEES_NOT_CONFIGURED: 'Paiement impossible pour l’instant : les frais ne sont pas encore fixés.',
+  OPERATION_SUSPENDED: 'Cette opération est suspendue : aucun paiement n’est possible pour l’instant.',
+  STEP_UP_REQUIRED: 'Pour ce montant, le payeur doit confirmer le paiement avec le code reçu par SMS.',
   LIMIT_EXCEEDED: 'Ce paiement dépasse le plafond de votre niveau de vérification.',
   BENEFICIARY_NAME_NOT_ALLOWED: 'Pour ce type de besoin, n’indiquez pas le nom du bénéficiaire.',
   BENEFICIARY_REFERENCE_INVALID: 'Référence : un code ou des initiales, sans espace (16 caractères au plus).',

@@ -366,7 +366,8 @@ select t.check((select status from tranches where id = t.tr('f1')) = 'ACCEPTED',
 -- Échec du partenaire : demande de nouveau soumise, aucun débit, nouvel essai avec un nouveau devis [P-08].
 select t.admin();
 update app_config set value = 'FAILURE' where key = 'sim_payment_scenario';
-select simulate_payment_attempt((select (v->>'id')::uuid from t.res where k = 'f1a'));
+select t.check(simulate_payment_attempt((select (v->>'id')::uuid from t.res where k = 'f1a'))->>'step' = 'FAILED',
+  'T6 : le partenaire simulé refuse (événement signé appliqué)');
 update app_config set value = 'SUCCESS' where key = 'sim_payment_scenario';
 select t.check((select status from tranches where id = t.tr('f1')) = 'SUBMITTED'
            and not exists (select 1 from ledger_journals where attempt_id = (select (v->>'id')::uuid from t.res where k = 'f1a')),
