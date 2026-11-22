@@ -197,6 +197,19 @@ select t.check((select user_id is null and invited_phone = '+237699000099' from 
                  where tx_id = (select tx_id from tranches where id = t.tr('s5')) and role = 'PAYER'),
   'T2 : client sans compte : invité par son numéro normalisé');
 
+-- Refus par le client (motif OTHER, sans précision) : la vente refusée ferme l’opération ; plus aucun QR (TX_NOT_ACTIVE).
+select t.sale('s8', 7000, 'Riz 5 kg');
+select t.login('fee00000-0000-4000-8000-000000000001');
+select claim_presentation_token(t.ref('s8'));
+select reject_request(t.tr('s8'), 'OTHER', null);
+select t.login('fee00000-0000-4000-8000-000000000002');
+insert into t.res select 'm8', e from jsonb_array_elements(requester_requests()) e where e->>'txId' = (select v->>'txId' from t.res where k = 's8');
+select t.check((select v->'tranches'->0->>'status' = 'REJECTED' and v->'refusal'->>'reasonCode' = 'OTHER' and v->'refusal'->>'note' is null
+                       and v->>'status' <> 'ACTIVE' and v->>'group' = 'DONE' from t.res where k = 'm8'),
+  'T4 : vente refusée par le client : vue refusée par le commerçant (OTHER, sans précision), opération fermée [M-05]');
+select t.hint($$select issue_presentation_token(t.tr('s8'))$$, 'TX_NOT_ACTIVE', 'T4 : vente refusée : plus aucun QR');
+select t.admin();
+
 -- ===================== T5 : sécurité de la prise en charge =====================
 create function t.count(sql text) returns int language plpgsql as $$
 declare n int; begin begin execute sql into n; exception when others then n := -1; end; return n; end $$;

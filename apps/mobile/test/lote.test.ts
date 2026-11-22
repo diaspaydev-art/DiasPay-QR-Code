@@ -22,6 +22,10 @@ describe('lot E : étape de la vente', () => {
   it('payée, refusée, annulée, échue', () => {
     expect(saleStage(sale({ status: 'CLOSED' }, 'PAID'))).toBe('PAID');
     expect(saleStage(sale({}, 'REJECTED'))).toBe('REJECTED');
+    // Le refus de la seule demande ferme l’opération (serveur et simulateur) : l’écran reste « Refusée par le client »,
+    // avec « Refaire la vente », et non « Vente annulée ».
+    expect(saleStage(sale({ status: 'CLOSED', group: 'DONE' }, 'REJECTED'))).toBe('REJECTED');
+    expect(saleStage(sale({ status: 'CANCELLED', group: 'DONE' }, 'REJECTED'))).toBe('REJECTED');
     expect(saleStage(sale({ status: 'CANCELLED' }, 'CANCELLED'))).toBe('CANCELLED');
     expect(saleStage(sale({}, 'EXPIRED'))).toBe('CLOSED');
   });

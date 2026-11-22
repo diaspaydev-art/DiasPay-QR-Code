@@ -831,7 +831,9 @@ export function contractSuite(h: Harness): void {
       expect(mine.tranches[0]!.status).toBe('REJECTED');
       expect(mine.refusal).toMatchObject({ trancheId: sale.trancheId, reasonCode: 'OTHER' });
       expect(mine.refusal?.note).toBeUndefined();
-      expect(await code((await h.as('REQUESTER')).issuePresentationQr(sale.trancheId))).toBe('NOT_PAYABLE');
+      // Le refus de la seule demande ferme l’opération : plus aucun QR (TX_NOT_ACTIVE, comme le serveur).
+      expect(mine.status).not.toBe('ACTIVE');
+      expect(await code((await h.as('REQUESTER')).issuePresentationQr(sale.trancheId))).toBe('TX_NOT_ACTIVE');
     }, h.timeout);
   });
 }

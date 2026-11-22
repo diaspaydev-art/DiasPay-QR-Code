@@ -1343,6 +1343,9 @@ export class MockApi implements TransactionApi {
     this.requirePhone();
     this.requireUser();
     const { tx, tr } = this.find(trancheId);
+    // Même ordre que issue_presentation_token (_request_tranche) : opération active d’abord (une vente refusée ou payée
+    // ferme l’opération : TX_NOT_ACTIVE), puis initiateur, puis demande soumise (NOT_PAYABLE).
+    if (tx.status !== 'ACTIVE') throw new DomainError('TX_NOT_ACTIVE', 'L’opération n’est pas active');
     if (!this.isCreatorOf(tx)) throw new ApiError('INITIATOR_ONLY', 'Réservé à l’initiateur de la demande');
     if (tr.status !== 'SUBMITTED') throw new ApiError('NOT_PAYABLE', 'Seule une demande soumise se présente');
     const now = this.clock();
