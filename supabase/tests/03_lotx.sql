@@ -224,9 +224,12 @@ select t.check((select count(*) from tranche_transitions where (from_status, to_
    (('SUBMITTED','INFO_REQUESTED'),('INFO_REQUESTED','SUBMITTED'),('SUBMITTED','REJECTED'),('INFO_REQUESTED','REJECTED'),('ACCEPTED','PAID'))) = 5
            and not exists (select 1 from tranche_transitions where to_status::text in ('RELEASED','AWAITING_PAYMENT','PAID_LOCKED','CONFIRMED')),
   'transitions de demande du lot X en statuts v2 (décisions du payeur, paiement ACCEPTED → PAID, plus de déblocage direct)');
-select t.check(exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'dossiers_insert_info')
-           and exists (select 1 from pg_policies where tablename = 'documents' and policyname = 'docs_insert_info'),
-  'pièces d’une réponse : politiques d’insertion (table et bucket)');
+-- Lot D (0050) : une pièce de réponse passe par add_info_document ; plus d’insertion directe dans documents ; côté stockage,
+-- la règle d’envoi est resserrée (initiateur, question en cours, chemin INFO_ANSWER).
+select t.check(exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'dossiers_insert_info_answer')
+           and not exists (select 1 from pg_policies where tablename = 'documents' and policyname = 'docs_insert_info')
+           and exists (select 1 from pg_proc where proname = 'add_info_document'),
+  'pièces d’une réponse : add_info_document, règle d’envoi resserrée, plus d’insertion directe (lot D)');
 
 -- ---------- X2 : décisions du payeur (tranche 2) ----------
 select t.login('f9000000-0000-4000-8000-000000000001');
