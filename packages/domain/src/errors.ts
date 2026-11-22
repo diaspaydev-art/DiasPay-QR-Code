@@ -124,6 +124,7 @@ export const ERROR_CODES = {
   // Lot C (T5) : devis et moyens de paiement
   PAYMENT_METHOD_UNAVAILABLE: 'D S — moyen de paiement non déclaré pour la devise débitée (app_config.payment_methods, point ouvert 15)',
   OPERATION_SUSPENDED: 'D S — opération suspendue : aucun paiement pour l’instant (lot C, 0044)',
+  STEP_UP_REQUIRED: 'D S — authentification renforcée : code SMS récent exigé au-delà du seuil (lot C, 0046 ; inactive sans seuil)',
   FEES_NOT_CONFIGURED: 'S — frais non fixés (barème absent) : paiement refusé hors développement (point ouvert 9)',
   // Litiges
   DISPUTE_NOT_ALLOWED: 'D S — litige impossible dans cet état ou après le délai',

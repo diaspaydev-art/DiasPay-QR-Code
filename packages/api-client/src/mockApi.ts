@@ -77,6 +77,9 @@ export interface MockApiOptions {
   paymentMethods?: PaymentMethodsByCurrency;
   /** Lot C (T5) : faux pour simuler un serveur hors mock_mode (FEES_NOT_CONFIGURED, SIMULATED refusé). */
   devMode?: boolean;
+  /** Lot C (T7) : seuil de l’authentification renforcée par devise (absent : inactif) et fenêtre (dev_only 300 s). */
+  stepUpThreshold?: Partial<Record<Currency, number>>;
+  stepUpWindowSeconds?: number;
 }
 
 /** Jeton révoqué (lot X) : conservé pour refuser explicitement sa référence (TOKEN_REVOKED). */
@@ -119,6 +122,8 @@ export interface MockUser {
    * n’agit pas comme partie (PHONE_REQUIRED, si require_phone).
    */
   phone?: string;
+  /** Lot C (T7) : dernière vérification d’un code SMS (miroir de l’entrée « otp » de amr), pour l’authentification renforcée. */
+  smsVerifiedAt?: string;
 }
 
 /** Bureau de contrôle simulé : validateur non partie au dossier. */
@@ -239,6 +244,8 @@ export class MockApi implements TransactionApi {
   private readonly feeSchedule?: FeeSchedule;
   private readonly methods: PaymentMethodsByCurrency;
   private readonly devMode: boolean;
+  private stepUpThreshold: Partial<Record<Currency, number>> | undefined;
+  private stepUpWindowSeconds: number | undefined;
   /** Lot X (X5) : moteur de paiement (miroir de 0010) et partenaire simulé, qui répond par des événements signés. */
   private payments: PaymentEngine;
   private readonly paymentPort: SimulatedPaymentAdapter;
@@ -257,6 +264,8 @@ export class MockApi implements TransactionApi {
   /** Lot C (T6) : issue des paiements du partenaire simulé (miroir de app_config.sim_payment_scenario). */
   paymentScenario: 'SUCCESS' | 'FAILURE' = 'SUCCESS';
   setPaymentScenario(s: 'SUCCESS' | 'FAILURE'): void { this.paymentScenario = s; }
+  /** Lot C (T7) : tests seulement, seuil de l’authentification renforcée (null : inactive). */
+  setStepUpThreshold(t: Partial<Record<Currency, number>> | null): void { this.stepUpThreshold = t ?? undefined; }
   constructor(private readonly clock: () => Date = () => new Date(), seed?: Transaction[], options: MockApiOptions = {}) {
     this.requirePhoneSetting = options.requirePhone ?? true;
     this.txs = seed ?? seedTransactions(clock());
@@ -280,6 +289,8 @@ export class MockApi implements TransactionApi {
     this.feeSchedule = options.feeSchedule;
     this.methods = options.paymentMethods ?? DEV_PAYMENT_METHODS;
     this.devMode = options.devMode ?? true;
+    this.stepUpThreshold = options.stepUpThreshold;
+    this.stepUpWindowSeconds = options.stepUpWindowSeconds ?? (this.devMode ? 300 : undefined);
     this.payments = new PaymentEngine(clock);
     // Secret du simulateur (pas un secret réel) : les événements sont signés et vérifiés comme ceux d’un partenaire.
     this.paymentPort = new SimulatedPaymentAdapter({
@@ -668,6 +679,13 @@ export class MockApi implements TransactionApi {
     }
     if (q.usedAt) throw new DomainError('QUOTE_USED', 'Devis déjà utilisé');
     if (q.expiresAt <= this.clock().toISOString()) throw new DomainError('QUOTE_EXPIRED', 'Devis expiré : demandez-en un nouveau');
+    // Lot C (T7) : authentification renforcée selon le risque (miroir de 0046, 0047) ; inactive sans seuil.
+    const threshold = this.stepUpThreshold?.[tx.amount.currency];
+    if (threshold !== undefined && tr.amountMinor >= threshold) {
+      if (!this.stepUpWindowSeconds) throw new DomainError('NOT_CONFIGURED', 'Fenêtre de l’authentification renforcée non configurée');
+      const at = this.user?.smsVerifiedAt ? Date.parse(this.user.smsVerifiedAt) : NaN;
+      if (!(at >= this.clock().getTime() - this.stepUpWindowSeconds * 1000)) throw new DomainError('STEP_UP_REQUIRED', 'Confirmez ce paiement avec le code reçu par SMS');
+    }
     // Lot C (T5) : frais non fixés : refus hors développement (miroir de accept_and_pay, 0043).
     if (q.totalDebitMinor === null && !this.devMode) throw new DomainError('FEES_NOT_CONFIGURED', 'Frais non configurés : paiement impossible pour l’instant');
     const level = this.user ? this.levelOf(this.user) : 'N0';

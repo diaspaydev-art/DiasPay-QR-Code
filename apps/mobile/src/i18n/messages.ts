@@ -706,6 +706,10 @@ export const fr = {
   paymentPendingText: 'Le partenaire de paiement confirme l’opération. Vous pouvez quitter cet écran : vous serez prévenu.',
   stepAcceptedByYou: 'Accepté par vous', stepPartner: 'Confirmation du partenaire', stepPartnerSub: 'Quelques secondes', stepPaid: 'Payée',
   requestedBy: 'Demandé par',
+  // Lot C (T7) : authentification renforcée selon le risque (inactive tant qu’aucun seuil n’est fixé).
+  stepUpTitle: 'Confirmez avec le code reçu par SMS', stepUpText: 'Pour ce montant, DiasPay vérifie que c’est bien vous : saisissez le code envoyé au {phone}.',
+  stepUpCodeLabel: 'Code reçu par SMS', stepUpConfirm: 'Valider et payer',
+  err_STEP_UP_REQUIRED: 'Pour ce montant, confirmez le paiement avec le code reçu par SMS.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1409,6 +1413,10 @@ export const en: Record<Key, string> = {
   paymentPendingText: 'The payment partner is confirming the operation. You can leave this screen: you will be notified.',
   stepAcceptedByYou: 'Accepted by you', stepPartner: 'Partner confirmation', stepPartnerSub: 'A few seconds', stepPaid: 'Paid',
   requestedBy: 'Requested by',
+  // Lot C (T7): risk-based strong authentication (inactive while no threshold is set).
+  stepUpTitle: 'Confirm with the code sent by text message', stepUpText: 'For this amount, DiasPay checks that it is really you: enter the code sent to {phone}.',
+  stepUpCodeLabel: 'Code received by text message', stepUpConfirm: 'Confirm and pay',
+  err_STEP_UP_REQUIRED: 'For this amount, confirm the payment with the code sent by text message.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

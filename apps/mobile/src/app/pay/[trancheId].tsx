@@ -14,6 +14,7 @@ import { useRequestViewQuery } from '@/state/queries';
 import { verifyOwner } from '@/lib/biometric';
 import { deviceAuthMessageKey } from '@/lib/deviceAuth';
 import { ConfirmSheet } from '@/features/request/ConfirmSheet';
+import { StepUpSheet } from '@/features/request/StepUpSheet';
 import { inverseRate, mmss, payRefusal, payableAmount, secondsLeft } from '@/features/request/payment';
 import type { PayRefusal } from '@/features/request/payment';
 import { QueryGate } from '@/ui/states';
@@ -40,6 +41,7 @@ export default function Pay() {
   const [now, setNow] = useState(() => new Date());
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [stepUp, setStepUp] = useState(false);
   // Une clé d’idempotence par écran : double appui, réseau coupé ou nouvel essai ne créent jamais un second paiement (P-06).
   const [idempotencyKey] = useState(newUuid);
 
@@ -83,19 +85,27 @@ export default function Pay() {
   const forWhom = [v.beneficiaryReference ?? v.beneficiaryName, v.trancheCount > 1 ? t('instalmentOf', { n: v.seq, total: v.trancheCount }).toLowerCase() : '']
     .filter(Boolean).join(', ');
 
+  /** Accepter et payer avec ce devis et la clé de l’écran ; STEP_UP_REQUIRED : code SMS, puis reprise (lot C, T7). */
+  async function submit() {
+    if (!v || !quote) return;
+    try {
+      await api.acceptAndPay(v.trancheId, quote.id, idempotencyKey);
+      router.replace(`/pay/status/${v.trancheId}`);
+    } catch (e) {
+      if ((e as { code?: string }).code === 'STEP_UP_REQUIRED' && session?.phone) { setStepUp(true); return; }
+      setRefusal(payRefusal(e));
+    }
+  }
+
   async function confirmAndPay() {
     if (!v || !quote || busy) return;
     setBusy(true); setRefusal(null);
     try {
       // Lot A (T8b) : jamais de paiement sans vérification (biométrie, sinon code ; aucun verrouillage : refusé).
       const auth = await verifyOwner(t('bioReason'));
-      if (auth !== 'OK') { setConfirming(false); setRefusal({ key: deviceAuthMessageKey(auth) }); return; }
-      await api.acceptAndPay(v.trancheId, quote.id, idempotencyKey);
       setConfirming(false);
-      router.replace(`/pay/status/${v.trancheId}`);
-    } catch (e) {
-      setConfirming(false);
-      setRefusal(payRefusal(e));
+      if (auth !== 'OK') { setRefusal({ key: deviceAuthMessageKey(auth) }); return; }
+      await submit();
     } finally {
       setBusy(false);
     }
@@ -140,6 +150,8 @@ export default function Pay() {
       </View>
       {quote ? <Text style={st.validity}>{expired ? t('quoteExpired') : t('quoteValidFor', { time: mmss(left) })}</Text> : null}
       {refusal ? <Refusal r={refusal} trancheId={v.trancheId} onRequote={() => void requote()} /> : null}
+      <StepUpSheet visible={stepUp} phone={session?.phone ?? ''} onCancel={() => setStepUp(false)}
+        onVerified={() => { setStepUp(false); setBusy(true); void submit().finally(() => setBusy(false)); }} />
       <ConfirmSheet visible={confirming} busy={busy} amount={amountLabel} paidTo={v.provider.name} forWhom={forWhom}
         onCancel={() => setConfirming(false)} onConfirm={() => void confirmAndPay()} />
     </Screen>

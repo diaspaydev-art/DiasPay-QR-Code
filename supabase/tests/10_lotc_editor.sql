@@ -381,6 +381,59 @@ select t.check(accept_and_pay(t.tr('f1'), 'lotc-t6-fail-0002', (select (v->>'id'
   'T6 : réessayer avec un nouveau devis [P-08]');
 select t.admin();
 
+-- ===================== T7 : authentification renforcée selon le risque, inactive par défaut (0046, 0047) =====================
+-- Connexion avec une revendication amr (méthode, horodatage) comme dans un jeton de Supabase Auth.
+create function t.login_amr(uid uuid, p_amr jsonb) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'amr', p_amr)::text, true);
+  perform set_config('request.jwt.claim.sub', uid::text, true);
+  execute 'set local role authenticated';
+end $$;
+grant execute on function t.login_amr(uuid, jsonb) to authenticated;
+create function t.pay(p_key text, p_idem text) returns jsonb language plpgsql as $$
+begin
+  return accept_and_pay(t.tr(p_key), p_idem, (get_quote(t.tr(p_key), null, 'CARD')->>'id')::uuid);
+end $$;
+grant execute on function t.pay(text, text) to authenticated;
+select t.check((select value from app_config where key = 'step_up_threshold') is null, 'T7 : aucun seuil par défaut (mécanisme inactif)');
+-- Sans seuil, même sans fenêtre (projet de production) : aucun changement de comportement.
+select t.admin();
+delete from app_config where key = 'step_up_window_seconds';
+select t.submit_health('fdc10000-0000-4000-8000-00000000000b', 's0');
+select t.login_amr('fdc00000-0000-4000-8000-000000000001', ('[{"method":"password","timestamp":1}]')::jsonb);
+select t.check(t.pay('s0', 'lotc-t7-s0-0001')->>'status' = 'INITIATED', 'T7 : sans seuil (et sans fenêtre) : paiement accepté sans code récent');
+select t.admin();
+-- Seuil défini sans fenêtre : réglage incomplet, refus explicite.
+insert into app_config(key, value) values ('step_up_threshold', '{"XAF": 150000}');
+select t.submit_health('fdc10000-0000-4000-8000-00000000000c', 's1');
+select t.login_amr('fdc00000-0000-4000-8000-000000000001', '[]');
+select t.hint($$select t.pay('s1', 'lotc-t7-s1-0001')$$, 'NOT_CONFIGURED', 'T7 : seuil sans fenêtre : NOT_CONFIGURED');
+select t.admin();
+insert into app_config(key, value) values ('step_up_window_seconds', '300');
+-- Seuil atteint : code récent exigé.
+select t.login_amr('fdc00000-0000-4000-8000-000000000001', ('[{"method":"password","timestamp":' || extract(epoch from now())::bigint || '}]')::jsonb);
+select t.hint($$select t.pay('s1', 'lotc-t7-s1-0002')$$, 'STEP_UP_REQUIRED', 'T7 : seuil atteint, connexion par mot de passe : STEP_UP_REQUIRED [exigence 5.2]');
+select t.login_amr('fdc00000-0000-4000-8000-000000000001', ('[{"method":"otp","timestamp":' || (extract(epoch from now())::bigint - 600) || '}]')::jsonb);
+select t.hint($$select t.pay('s1', 'lotc-t7-s1-0003')$$, 'STEP_UP_REQUIRED', 'T7 : code trop ancien (hors fenêtre) : STEP_UP_REQUIRED');
+select t.check((select status from tranches where id = t.tr('s1')) = 'SUBMITTED' and not exists (select 1 from payment_attempts where tranche_id = t.tr('s1')),
+  'T7 : refus : aucune tentative, demande toujours soumise');
+select t.login_amr('fdc00000-0000-4000-8000-000000000001', ('[{"method":"password","timestamp":1},{"method":"otp","timestamp":' || (extract(epoch from now())::bigint - 30) || '}]')::jsonb);
+select t.check(t.pay('s1', 'lotc-t7-s1-0004')->>'status' = 'INITIATED', 'T7 : code SMS récent (dans la fenêtre) : paiement repris');
+-- Sous le seuil, ou seuil d’une autre devise : aucun code exigé.
+select t.admin();
+select t.submit_health('fdc10000-0000-4000-8000-00000000000d', 's2', 100000);
+select t.login_amr('fdc00000-0000-4000-8000-000000000001', '[]');
+select t.check(t.pay('s2', 'lotc-t7-s2-0001')->>'status' = 'INITIATED', 'T7 : montant sous le seuil : aucun code exigé');
+select t.admin();
+update app_config set value = '{"EUR": 1000}' where key = 'step_up_threshold';
+select t.submit_health('fdc10000-0000-4000-8000-00000000000e', 's3');
+select t.login_amr('fdc00000-0000-4000-8000-000000000001', '[]');
+select t.check(t.pay('s3', 'lotc-t7-s3-0001')->>'status' = 'INITIATED', 'T7 : seuil défini pour une autre devise : aucun code exigé');
+select t.admin();
+delete from app_config where key = 'step_up_threshold';
+select t.check(not has_function_privilege('authenticated', '_step_up_required(text, bigint)', 'execute')
+           and not has_function_privilege('authenticated', '_recent_sms_otp()', 'execute'), 'T7 : fonctions internes non exécutables');
+
 -- ===================== Fin =====================
 select t.check(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                             where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),

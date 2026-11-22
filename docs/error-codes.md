@@ -173,6 +173,7 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `LIMIT_EXCEEDED` | D, S | Plafond du niveau dépassé (detail : `window` OPERATION, DAY ou MONTH, `limit`, `used`) |
 | `PAYMENT_METHOD_UNAVAILABLE` | D, S | Lot C (0043) : moyen de paiement non déclaré pour la devise débitée (`app_config.payment_methods`, point ouvert 15) ; `SIMULATED` en développement seulement |
 | `OPERATION_SUSPENDED` | D, S | Lot C (0044) : opération suspendue (bureau de contrôle ou litige d’une autre demande) : ni devis ni paiement ; remplace `TX_NOT_ACTIVE` dans ce cas |
+| `STEP_UP_REQUIRED` | D, S | Lot C (0046, 0047) : montant au-delà de `step_up_threshold` (par devise, absent par défaut) sans code SMS récent (entrée `otp` de `amr` dans `step_up_window_seconds`) : l’application demande le code puis reprend le paiement |
 | `FEES_NOT_CONFIGURED` | S | Lot C (0043) : frais « à fixer » (barème `fee_schedule` absent ou incomplet) : `accept_and_pay` refuse hors `mock_mode` (point ouvert 9) |
 
 ## Litiges

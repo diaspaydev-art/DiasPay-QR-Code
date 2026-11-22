@@ -41,8 +41,10 @@ function set(patch: Partial<AuthState>) {
   // La simulation filtre les brouillons par utilisateur : à la déconnexion, plus aucun brouillon n’est visible.
   const s = state.session;
   const u = getCurrentUser();
-  if (s?.userId !== u?.id || (role && role !== u?.role) || s?.profile?.fullName !== u?.name || (s?.phone || undefined) !== u?.phone) {
-    setCurrentUser(s ? { id: s.userId, role: role ?? 'PAYER', name: s.profile?.fullName, phone: s.phone || undefined } : null);
+  if (s?.userId !== u?.id || (role && role !== u?.role) || s?.profile?.fullName !== u?.name || (s?.phone || undefined) !== u?.phone
+      || s?.smsVerifiedAt !== u?.smsVerifiedAt) {
+    setCurrentUser(s ? { id: s.userId, role: role ?? 'PAYER', name: s.profile?.fullName, phone: s.phone || undefined,
+      ...(s.smsVerifiedAt ? { smsVerifiedAt: s.smsVerifiedAt } : {}) } : null);
   }
   listeners.forEach((f) => f());
 }

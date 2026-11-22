@@ -52,6 +52,11 @@ export interface Harness {
   expireQuote?(quoteId: string): Promise<void>;
   /** Lot C (T6) : issue du partenaire simulé (simulateur seulement ; côté serveur, sim_payment_scenario dans 10_lotc.sql). */
   paymentScenario?(s: 'SUCCESS' | 'FAILURE'): Promise<void>;
+  /**
+   * Lot C (T7) : seuil de l’authentification renforcée et code SMS récent (simulateur seulement ; côté serveur, la revendication
+   * amr du jeton est contrôlée par 10_lotc.sql).
+   */
+  stepUp?: { threshold(t: Record<string, number> | null): Promise<void>; smsVerified(at: string | undefined): Promise<void> };
   timeout: number;
 }
 
@@ -698,6 +703,28 @@ export function contractSuite(h: Harness): void {
       expect((await p.getRequestView(tr.id)).timeline.map((e) => e.event)).toContain('PAYMENT_FAILED');
       const ok = await p.acceptAndPay(tr.id, (await p.getQuote(tr.id, undefined, 'CARD')).id, newUuid());
       expect(ok.tranches[0]!.status).toBe('PAID');
+    }, h.timeout);
+
+    it('lot C (T7) : authentification renforcée inactive sans seuil ; au-delà du seuil, code SMS récent exigé puis paiement repris [exigence 5.2]', async () => {
+      if (!h.stepUp) return;
+      const tx0 = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
+      const tr = tx0.tranches[0]!;
+      const payer = await h.as('PAYER');
+      await h.stepUp.smsVerified(undefined);
+      try {
+        await h.stepUp.threshold({ XAF: 100_000 });
+        const key = newUuid();
+        expect(await code(payer.acceptAndPay(tr.id, (await payer.getQuote(tr.id, undefined, 'CARD')).id, key))).toBe('STEP_UP_REQUIRED');
+        await h.stepUp.smsVerified(new Date(Date.now() - 10 * 60_000).toISOString());   // hors fenêtre
+        expect(await code(payer.acceptAndPay(tr.id, (await payer.getQuote(tr.id, undefined, 'CARD')).id, key))).toBe('STEP_UP_REQUIRED');
+        await h.stepUp.smsVerified(new Date().toISOString());
+        expect((await payer.acceptAndPay(tr.id, (await payer.getQuote(tr.id, undefined, 'CARD')).id, key)).tranches[0]!.status).toBe('PAID');
+      } finally {
+        await h.stepUp.threshold(null);
+      }
+      const other = await submitHealth(await h.as('REQUESTER'), { counterpartyPhone: h.phones.PAYER });
+      const p2 = await h.as('PAYER');
+      expect((await p2.acceptAndPay(other.tranches[0]!.id, (await p2.getQuote(other.tranches[0]!.id, undefined, 'CARD')).id, newUuid())).tranches[0]!.status).toBe('PAID');
     }, h.timeout);
   });
 }
