@@ -513,3 +513,16 @@ Aucun contrôle supprimé sans remplaçant. Les nouveaux contrôles du lot D son
   fiche de suivi (`/sent/<opération>`) au lieu du détail (`/tx/<opération>`) ; un prestataire non initiateur garde le détail.
 - Contrat, test X3 (demande d’un prestataire) : enrichi (identité vérifiée vue par le payeur, place `PROVIDER` dans la lecture
   du demandeur).
+
+## Lot E : contrôles modifiés (0053)
+
+Aucun contrôle supprimé ni affaibli. Les nouveaux contrôles du lot E sont dans `12_lote.sql` (54 vérifications : module
+`RETAIL`, `create_sale`, QR de présentation, prise en charge, refus du client, sécurité de la prise en charge).
+
+- Suite de contrat, « X6 » (types de besoin) : vérifie en plus que le module `RETAIL` n’est jamais dans la liste
+  (`listModules`, décision E-1) ; les attendus existants ne changent pas.
+- Suite de contrat, lot E : le contrôle « un tiers ne reprend pas une vente prise en charge » est dans `12_lote.sql`, pas dans
+  le contrat (chaque échec compte dans la limite horaire du compte de test, `TOO_MANY_ATTEMPTS`).
+- Suite de contrat, lot E (T7) : QR demandé pour une vente refusée : `TX_NOT_ACTIVE` au lieu de `NOT_PAYABLE`, sur le serveur
+  et dans le simulateur, aligné sur l’ordre des contrôles de `issue_presentation_token` (décision E-7).
+- Aucun fichier SQL des lots précédents n’est modifié : `03_lotx.sql` à `11_lotd.sql` passent sans changement.

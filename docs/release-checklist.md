@@ -122,3 +122,10 @@
 69. **Annulation** : `transition_tx(…, 'CANCELLED')` refuse pendant un paiement (`PAYMENT_IN_PROGRESS`, 0051) ; aucune annulation d’une seule échéance d’un plan (décision D-3).
 70. **Onglet Transactions** : ramené aux trois filtres de la maquette (Toutes, À payer, Envoyées) avant le pilote ; le retour après l’envoi d’un dossier mène à « Envoyées » (décision D-6).
 71. **Accueil du prestataire** : décomptes réels seulement (en attente de décision, payées ce mois), aucune statistique ; « Nouvelle demande de paiement » réservée aux niveaux N2 et N3 côté serveur (`ENROLMENT_REQUIRED`).
+
+## Vente en magasin (lot E)
+
+72. **`EXPO_PUBLIC_E2E_SCAN` interdite en production** (décision E-8) : jamais posée pour un build ou un export déployé (réservée à l’export web des tests de bout en bout). Contrôle automatique : la garde de publication bloque un build de production qui la contient (`e2eScanReleaseViolation`), et le bout en bout vérifie qu’un export de production sans la variable ne contient pas `__diaspayE2EScan`.
+73. **Durée de vie du QR de présentation** fixée par le client (paramètre ouvert 2) : `presentation_token_ttl_seconds` posé sur la production ; sans lui, aucune vente (`NOT_CONFIGURED`). La valeur 90 s est celle du développement.
+74. **Sur téléphone** (non couvert par les tests automatiques) : renouvellement automatique du QR à l’expiration, l’ancien QR refusé (« remplacé ») ; lecture du QR par la caméra du client, en lumière faible avec la lampe ; permission de la caméra refusée puis accordée dans les réglages ; vibration à la lecture ; onglet Scanner absent pour un client, présent pour un prestataire.
+75. **Module `RETAIL` fermé** : `select enabled from request_modules where code = 'RETAIL'` renvoie `false` (une vente ne naît que par `create_sale`, décision E-1).

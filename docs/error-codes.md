@@ -25,7 +25,7 @@ Origine : **D** règle du domaine (`@diaspay/domain`, appliquée aussi par le si
 | `PAYER_ONLY` | D, S | Réservé au payeur : déblocage anticipé ; lot X : demande reçue (`mark_received`), demande d’informations, rejet |
 | `INITIATOR_ONLY` | D, S | Réservé à l’initiateur de la demande : réponse à une demande d’informations, révocation ou réémission du jeton (lot X) ; pièce jointe à une réponse (`add_info_document`, lot D, 0050) |
 | `INITIATOR_MISMATCH` | S | Soumission d’un brouillon dont `initiator_id` ne coïncide pas avec le créateur : falsification (aucun flux ne les distingue, 0014) — lot X-C, T3 |
-| `ENROLMENT_REQUIRED` | D, S | Niveau d’enrôlement insuffisant : N1 pour initier une demande en demandeur, N2 en prestataire, N1 avant N2 ou N3 (detail : `required`, `current` ; lot X v2, X4). Remplace `INITIATION_NOT_ALLOWED` (`can_initiate_requests`, supprimée par 0020) |
+| `ENROLMENT_REQUIRED` | D, S | Niveau d’enrôlement insuffisant : N1 pour initier une demande en demandeur, N2 en prestataire, N1 avant N2 ou N3 (detail : `required`, `current` ; lot X v2, X4) ; N2 pour vendre (`create_sale`, lot E). Remplace `INITIATION_NOT_ALLOWED` (`can_initiate_requests`, supprimée par 0020) |
 | `VALIDATOR_ONLY` | D, S | Réservé aux validateurs |
 | `VALIDATOR_IS_PARTY` | D, S | Un validateur ou administrateur partie au dossier ne peut pas décider |
 | `ADMIN_ONLY` | D, S | Réservé aux administrateurs (litiges, RG-09) |
@@ -36,13 +36,13 @@ Origine : **D** règle du domaine (`@diaspay/domain`, appliquée aussi par le si
 |---|---|---|
 | `TRANSITION_UNKNOWN` | D, S | Transition inexistante depuis l’état courant |
 | `TRANSITION_FORBIDDEN` | D, S | Transition interdite pour ce rôle |
-| `TX_NOT_ACTIVE` | D, S | La transaction n’est pas en cours (IN_PROGRESS) |
+| `TX_NOT_ACTIVE` | D, S | La transaction n’est pas en cours (IN_PROGRESS). Lot E : nouveau QR demandé pour une vente refusée ou payée (l’opération est fermée, décision E-7) |
 | `TX_CONTEXT_REQUIRED` | D | Contexte de soumission manquant (erreur de programmation) |
 | `NOT_IN_REVIEW` | S | Le dossier n’est pas en validation |
 | `ALREADY_DECIDED` | S | Ce validateur a déjà décidé |
 | `NOT_EDITABLE` | S | Seul un brouillon (ou un dossier rejeté) se modifie |
 | `NOT_REJECTED` | C | Seul un dossier rejeté se corrige |
-| `VERTICAL_UNAVAILABLE` | S | Type de besoin non ouvert (vague 2) |
+| `VERTICAL_UNAVAILABLE` | S | Type de besoin non ouvert (vague 2) ; lot E : module `RETAIL` soumis par l’assistant (une vente ne naît que par `create_sale`) |
 
 ## Saisie
 
@@ -54,7 +54,7 @@ Origine : **D** règle du domaine (`@diaspay/domain`, appliquée aussi par le si
 | `AMOUNT_NOT_CHECKED` | S | Approbation sans la case « J’ai vérifié que le montant correspond aux pièces » (D6, lot 5 : `decide_tx`) |
 | `BAD_DATE` | D | Date invalide |
 | `PHONE_INVALID` | D, S | Numéro de téléphone invalide |
-| `SELF_PAYER` | D, S | Un prestataire initiateur ne se désigne pas lui-même payeur (lot X) |
+| `SELF_PAYER` | D, S | Un prestataire initiateur ne se désigne pas lui-même payeur (lot X) ; un commerçant n’est pas le client de sa propre vente (`create_sale`, lot E) |
 | `REASON_REQUIRED` | S, C | Motif obligatoire (rejet, décision de litige) ; lot C (0042) : refus du payeur sans code de motif, ou précision de moins de 3 caractères (un code inconnu répond `VALIDATION`) |
 | `REASON_TOO_SHORT` | D, S | Description de litige trop courte (10 caractères) |
 | `PROFILE_INVALID` | C | Nom ou pays de résidence manquant |
@@ -91,15 +91,15 @@ Origine : **D** règle du domaine (`@diaspay/domain`, appliquée aussi par le si
 |---|---|---|
 | `NO_TOKEN` | C, S | Aucun jeton actif : demande pas encore soumise, ou au statut final (lot X-C, T7 : un jeton par demande soumise, en `DIRECT` comme en `CONDITIONAL`) |
 | `EQR_MALFORMED` | D | QR illisible ou étranger à DiasPay |
-| `UNKNOWN_REFERENCE` | D, S | Référence d’eQR inconnue, ou d’un dossier dont l’utilisateur n’est pas partie : même réponse, pour ne pas révéler l’existence de la référence (lot X). `resolve_reference_info` renvoie `null` dans ces deux cas, que le client traduit par ce code |
-| `TOKEN_REVOKED` | D, S | eQR révoqué par l’initiateur ou un administrateur, ou après rejet de la demande (lot X) ; lot X-C (T7) : paiement refusé quand la demande n’a pas de jeton actif Lot C (0044) : dans `accept_and_pay`, `detail.reason` porte le motif de révocation connu du serveur ; l’application affiche un message neutre suivi de ce motif. |
+| `UNKNOWN_REFERENCE` | D, S | Référence d’eQR inconnue, ou d’un dossier dont l’utilisateur n’est pas partie : même réponse, pour ne pas révéler l’existence de la référence (lot X). `resolve_reference_info` renvoie `null` dans ces deux cas, que le client traduit par ce code. Lot E : QR de présentation inconnu, vente désignée à un autre client, ou commerçant qui scanne sa propre vente : `claim_presentation_token` renvoie `null` (échec enregistré), traduit par ce code |
+| `TOKEN_REVOKED` | D, S | eQR révoqué par l’initiateur ou un administrateur, ou après rejet de la demande (lot X) ; lot E : QR de présentation remplacé par un plus récent ; lot X-C (T7) : paiement refusé quand la demande n’a pas de jeton actif Lot C (0044) : dans `accept_and_pay`, `detail.reason` porte le motif de révocation connu du serveur ; l’application affiche un message neutre suivi de ce motif. |
 | `NOT_REVOCABLE` | D, S | Tranche déjà payée : seul un administrateur non partie révoque ou réémet son jeton (lot X) |
 | `CONFIG_MISSING` | C | Application mobile sans configuration du serveur : `EXPO_PUBLIC_API` absente (ni `supabase` ni `mock`), ou URL et clé publique du projet manquantes. Écran « Configuration manquante », aucun repli sur le simulateur (lot A, T4) |
 | `SIMULATOR_DISABLED` | S | Simulateur du partenaire de paiement désactivé : serveur hors `mock_mode`, ou clé du simulateur absente. Fonctions réservées au propriétaire de la base (lot A, T3, 0033) |
 | `REQUEST_CLOSED` | D, S | Demande terminée (payée en `DIRECT`, rejetée, expirée, annulée, remboursée ; en `CONDITIONAL`, payée dont les fonds ne sont plus bloqués) : aucun jeton ne peut être réémis, y compris par un administrateur non partie. La réémission reste permise pendant la confirmation en `CONDITIONAL` (lot A, T2, 0032) |
-| `TOO_MANY_ATTEMPTS` | D, S | Plus de 10 résolutions de référence échouées par l’utilisateur dans l’heure ; événement `SUSPICIOUS_ACTIVITY` dans `security_events` (lot X) |
-| `TOKEN_USED` | D, S | EQR déjà utilisé |
-| `TOKEN_EXPIRED` | D, S | EQR expiré |
+| `TOO_MANY_ATTEMPTS` | D, S | Plus de 10 résolutions de référence échouées par l’utilisateur dans l’heure ; événement `SUSPICIOUS_ACTIVITY` dans `security_events` (lot X) ; lot E : prise en charge d’un QR de présentation refusée, même valide, et ce QR n’est pas consommé |
+| `TOKEN_USED` | D, S | EQR déjà utilisé ; lot E : QR de présentation déjà pris en charge |
+| `TOKEN_EXPIRED` | D, S | EQR expiré ; lot E : QR de présentation expiré (durée : paramètre ouvert 2) |
 | `DEVICE_TIME_INVALID` | D, S | Heure de l’appareil incohérente |
 | `NOT_PAID` | D, S | Tranche non payée ou déjà traitée |
 | `NOT_PAYABLE` | D, S | Tranche non ouverte au paiement. Lot C (0044) : `detail.status` donne le statut de la demande (`PAID`, `CANCELLED`, `REJECTED`, `EXPIRED`…), l’application dit pourquoi. |

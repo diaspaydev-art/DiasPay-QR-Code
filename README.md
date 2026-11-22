@@ -82,6 +82,21 @@ prestation sont refusés, sauf en développement (`expo start`) et dans l’expo
 - **Tests** : SQL `11_lotd.sql` ; suites qui lisent `.env.local` lancées l’une après l’autre, `scripts/db.sh seed-staff` avant
   chacune.
 
+## Vente en magasin (lot E)
+
+- **Commerçant** (tout compte N2 ou N3, profil « Prestataire ») : « Nouvelle vente » sur l’accueil (montant en FCFA, détail),
+  puis « Afficher le QR » : QR de présentation `DPP1`, sans lien ni montant, à usage unique, renouvelé automatiquement
+  (90 s en développement, paramètre ouvert 2). L’écran suit la vente : client qui a scanné, « Vente payée » en temps réel
+  (reçu envoyé au client), « Refusée par le client » avec « Refaire la vente » ; « Annuler la vente » tant que le QR est affiché.
+- **Client** : « Scanner » sur l’accueil ouvre le lecteur (caméra, seul un QR DiasPay est reconnu, aucune saisie). Après la
+  prise en charge, il voit le commerçant (identité vérifiée), le montant et le détail lus auprès du serveur, puis « Payer »
+  (parcours du lot C) ou « Refuser ».
+- **Serveur** : migration 0053 (module `RETAIL` fermé à l’assistant, `create_sale`) ; décisions E-1 à E-8 dans
+  `docs/decisions.md`.
+- **Tests** : SQL `12_lote.sql` ; contrat (vente, renouvellement, usage unique, refus) ; bout en bout avec deux contextes
+  (commerçant et client) et l’injection de QR des tests (`EXPO_PUBLIC_E2E_SCAN`, export interne seulement, interdite en
+  production). Caméra, lampe et renouvellement du QR : sur téléphone (liste de contrôle, point 74).
+
 ## Parcours de démarrage (lot 1)
 | Situation | Parcours |
 |---|---|
@@ -118,6 +133,7 @@ En dehors de ces cas, le profil de démonstration suit le rôle choisi à l'insc
 | `EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE` | `1` : autorise le mode démonstration dans un build de production interne (démonstration, captures). Jamais pour les stores | absent |
 | `EXPO_PUBLIC_HELP_URL` | Adresse du centre d’aide (Profil › Centre d’aide) ; vide → « Bientôt disponible » | vide |
 | `EXPO_PUBLIC_TERMS_URL` | Adresse des conditions et de la confidentialité (Profil) ; vide → « Bientôt disponible » | vide |
+| `EXPO_PUBLIC_E2E_SCAN` | Tests de bout en bout seulement : injection d’un QR lu sur le lecteur du client (aucun champ à l’écran). **Jamais en production** : un build de production qui la contient est bloqué | absent |
 | `EXPO_PUBLIC_UPLOAD_FAILURE_RATE` | Probabilité (0 à 1) d’échec simulé de l’envoi d’une pièce, pour tester la reprise | `0` (désactivé) |
 ## Serveur Supabase (lot 4)
 

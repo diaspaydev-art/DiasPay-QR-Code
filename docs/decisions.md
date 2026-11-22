@@ -596,3 +596,43 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 
 - **Date** : 22 novembre 2026 (lot D, T3)
 - **Choisi** : « À payer par vous » (prochaine demande dont l’utilisateur est le payeur, avec « Demandée par … »), « Vos demandes envoyées » (trois au plus), « + Nouvelle demande » ; l’encadré « Fonds bloqués » et les compteurs du lot 1 sont retirés (absents de F3-01) ; le bouton « Scanner » relève du lot E et n’est pas affiché. Le texte « Nouveau besoin » devient « Nouvelle demande ».
+
+## E-1 — Vente d’un commerçant : module RETAIL et `create_sale`
+
+- **Date** : 22 novembre 2026 (lot E, T2, décision 1 ; critère M-01)
+- **Choisi** : une vente est une opération du module `RETAIL` (« Achat en magasin », 0053) : règlement direct, une seule demande, aucun bénéficiaire, aucune pièce, aucune revue du bureau. Le module est **fermé** (`enabled = false`) : l’assistant « Nouvelle demande » ne peut pas le soumettre (`submit_operation` répond `VERTICAL_UNAVAILABLE`), et le client l’écarte de la liste des types de besoin (`withoutSaleModule`, `@diaspay/domain`). Une vente ne naît que par `create_sale(montant, détail, numéro du client facultatif)` : montant en francs CFA, détail de 3 à 200 caractères, client désigné jamais soi-même (`SELF_PAYER`). Elle est soumise aussitôt (opération active, demande soumise, TrustToken) avec son **premier QR de présentation**, émis par `issue_presentation_token` (empreinte seule, usage unique). Le renouvellement passe par la même fonction, qui révoque l’ancien QR. L’écran F9-01 n’a pas de champ « client désigné », comme la maquette ; le serveur et l’API l’acceptent.
+
+## E-2 — Commerçant : tout compte N2 au moins, sans rôle distinct
+
+- **Date** : 22 novembre 2026 (lot E, T2 et T3, décision 2 ; K8)
+- **Choisi** : vendre exige le niveau N2 ou N3 (`ENROLMENT_REQUIRED` en dessous, contrôlé par le serveur) ; aucun rôle « commerçant » n’est ajouté. « Nouvelle vente » est sur l’accueil du profil « Prestataire » (F7-01), au-dessus de « Nouvelle demande de paiement » ; sous N2, le bouton mène aux niveaux. Comme au lot D, le profil ne choisit que l’écran d’accueil : un compte N2 au profil « Demandeur » n’a pas ce bouton (le bout en bout met donc le compte 12 en « Prestataire » le temps des étapes du commerçant).
+
+## E-3 — QR de présentation : `DPP1:<référence>`
+
+- **Date** : 22 novembre 2026 (lot E, T2, décision 3 ; critère M-06)
+- **Choisi** : le QR porte `DPP1:` suivi de la référence opaque de 32 caractères hexadécimaux, sans montant, nom ni lien (`encodePresentation`, `decodePresentation`). Le serveur n’en garde que l’empreinte ; l’application la garde en mémoire seulement (ni dans l’adresse, ni sur le disque). Durée de vie : `presentation_token_ttl_seconds` (paramètre ouvert 2) ; l’écran F9-02 affiche un compte à rebours et demande un nouveau QR à l’expiration.
+
+## E-4 — Refus du client : motif `OTHER`, « Refaire la vente »
+
+- **Date** : 22 novembre 2026 (lot E, T4 et T7, décision 4 ; critère M-05)
+- **Choisi** : « Refuser » sur F9-03 appelle `reject_request` avec le motif `OTHER`, sans précision. Le client garde l’écran avec la confirmation « Vente refusée. Le commerçant en est informé. » jusqu’à « Retour à l’accueil » (au lieu d’un message de 2,2 s pendant le retour à l’accueil, trop bref pour être lu : correction de T7). Le commerçant voit « Refusée par le client » et « Refaire la vente », qui rouvre F9-01 avec le même montant et le même détail.
+
+## E-5 — Onglet Scanner réservé au prestataire ; lecteur du client distinct, sans saisie
+
+- **Date** : 22 novembre 2026 (lot E, T3 et T4, décision 5 ; critères M-02, M-06)
+- **Choisi** : l’onglet Scanner (confirmation eQR `DPQ1`, lot 2) n’apparaît que pour un profil « Prestataire ». Le client lit un QR de présentation depuis « Scanner » sur l’accueil (F9-02b, écran `store/scan`). Seul un QR `DPP1` est envoyé au serveur (`claimPresentation`) ; tout autre QR (lien, eQR, référence nue) donne un message neutre sans aucun appel. Aucune saisie manuelle. Anti-rebond de 2 s, pour qu’un même QR refusé ne soit pas renvoyé en boucle (chaque échec compte dans la limite horaire, `TOO_MANY_ATTEMPTS`). Après une prise en charge valide, F9-03 lit le nom du commerçant, son identité vérifiée, le montant et le détail dans l’espace de vérification du payeur (lot C), jamais dans le QR ; « Payer » ouvre le parcours de paiement du lot C.
+
+## E-6 — « Le client a scanné » : relecture toutes les 5 s
+
+- **Date** : 22 novembre 2026 (lot E, T6)
+- **Choisi** : la prise en charge n’écrit que dans les parties de l’opération (`transaction_parties`), table que le temps réel ne suit pas. Tant que la vente attend (QR affiché ou client en train de décider), l’écran du commerçant relit sa lecture toutes les 5 s, en plus du temps réel (qui suffit pour « Vente payée » et « Refusée par le client », portées par la demande). L’état « Le client a scanné le QR » n’est pas dans la maquette : il remplace le QR dès que le client l’a pris en charge.
+
+## E-7 — QR d’une vente refusée : `TX_NOT_ACTIVE`
+
+- **Date** : 22 novembre 2026 (lot E, T7)
+- **Choisi** : refuser la seule demande d’une vente ferme l’opération. `issue_presentation_token` contrôle l’opération avant la demande (`_request_tranche`) : une vente refusée (ou payée) répond `TX_NOT_ACTIVE`, pas `NOT_PAYABLE`. Le simulateur suit le même ordre (opération, initiateur, demande) ; suite de contrat et `12_lote.sql` attendent ce code. L’écran du commerçant reste « Refusée par le client » même quand l’opération est fermée.
+
+## E-8 — Injection d’un QR lu pour les tests de bout en bout
+
+- **Date** : 22 novembre 2026 (lot E, T6, décision 6)
+- **Choisi** : `EXPO_PUBLIC_E2E_SCAN` installe `globalThis.__diaspayE2EScan` sur le lecteur du client, pour les tests dans un navigateur (sans caméra) ; aucun champ à l’écran. La variable est remplacée à la compilation : sans elle, la fonction est absente du code livré (vérifié par le bout en bout sur l’export de production). La garde de publication bloque un build de production qui la contient (`e2eScanReleaseViolation`), sauf build interne déclaré (`EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE=1`, export des tests). Dans le bout en bout, la référence lue est obtenue par l’API du commerçant (le QR affiché n’est pas lu par une caméra).
