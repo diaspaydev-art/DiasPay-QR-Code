@@ -198,6 +198,15 @@ export class SupabaseApi implements TransactionApi {
   }
   /** Lot D (T4) : pièce jointe à une réponse (add_info_document) ; fichier envoyé par adresse signée sous `<opération>/INFO_ANSWER/`. */
   async addInfoDocument(trancheId: string, file: { name: string; mimeType?: string; sizeBytes: number; uri: string; contentHash?: string }): Promise<InfoDocument> {
+    // Contrôles de l’état AVANT l’envoi du fichier, dans l’ordre de add_info_document et du simulateur : sinon la règle de
+    // stockage (question en cours, initiateur) refuserait l’envoi et l’erreur remonterait brute (UNEXPECTED).
+    const row = unwrapMaybe(await this.sb.from('tranches').select('tx_id, status').eq('id', trancheId).maybeSingle(), 'addInfoDocument');
+    if (!row) throw new ApiError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    const uid = await this.userId();
+    const tx = unwrapMaybe(await this.sb.from('transactions').select('initiator_id, created_by').eq('id', row.tx_id).maybeSingle(), 'addInfoDocument');
+    if (!tx) throw new ApiError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
+    if ((tx.initiator_id ?? tx.created_by) !== uid) throw new ApiError('INITIATOR_ONLY', 'Réservé à l’initiateur de la demande');
+    if (row.status !== 'INFO_REQUESTED') throw new ApiError('DOCUMENT_LOCKED', 'Pièces non modifiables : aucune question en cours sur cette demande');
     const mimeType = checkFile(file);
     let hashed: string | undefined;
     try {
@@ -207,10 +216,13 @@ export class SupabaseApi implements TransactionApi {
     }
     if (!hashed) throw new ApiError('HASH_REQUIRED', 'Empreinte de la pièce obligatoire');
     const contentHash = hashed;
-    const row = unwrapMaybe(await this.sb.from('tranches').select('tx_id').eq('id', trancheId).maybeSingle(), 'addInfoDocument');
-    if (!row) throw new ApiError('TRANCHE_NOT_FOUND', 'Tranche introuvable');
     const path = storagePath(row.tx_id, 'INFO_ANSWER', newUuid(), mimeType);
-    const signed = unwrap(await this.sb.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: true }), 'createSignedUploadUrl');
+    // Refus de la règle de stockage (question close entre-temps) : même code que le serveur.
+    const signedRes = await this.sb.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: true });
+    if (signedRes.error && /row-level security|unauthori[sz]ed|forbidden|\b40[13]\b/i.test(`${signedRes.error.message} ${(signedRes.error as { statusCode?: string }).statusCode ?? ''}`)) {
+      throw new ApiError('DOCUMENT_LOCKED', 'Pièces non modifiables : aucune question en cours sur cette demande');
+    }
+    const signed = unwrap(signedRes, 'createSignedUploadUrl');
     try {
       await this.uploader({ url: signed.signedUrl, headers: { 'content-type': mimeType, 'x-upsert': 'true', apikey: this.opts.anonKey } },
         { uri: file.uri, mimeType, sizeBytes: file.sizeBytes });
