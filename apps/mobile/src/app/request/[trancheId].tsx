@@ -11,6 +11,7 @@ import { useRequestViewQuery } from '@/state/queries';
 import { trackingKey, trackingKind } from '@/features/tx/tracking';
 import { decisionsOf, initialsOf, receiptAvailableForView, shortReference, trackingOfView } from '@/features/request/model';
 import { Timeline } from '@/features/request/Timeline';
+import { WitnessSection } from '@/features/witness/WitnessSection';
 
 import { QueryGate } from '@/ui/states';
 import { Avatar, Banner, Button, Divider, H2, Icon, Row, Screen, StatusLabel, TopBar } from '@/ui';
@@ -20,6 +21,7 @@ import { Text } from '@/ui/text';
  * F5-02 et prototype P3 — Espace de vérification du payeur (DiasPay Link, dans l’application seulement) : qui demande (identité
  * vérifiée et niveau), combien, pour quoi, à qui, sur quelles pièces, l’échéancier et l’historique ; puis les quatre décisions.
  * Première ouverture : mark_received (« Reçue par le payeur »). Critères P-01, P-02, D-05, P-09, P-10.
+ * Lot F : section « Témoin » (P6, F10-04) ; « Accepter et payer » attend la déclaration d’un témoin bloquant (W-06).
  */
 export default function RequestSpace() {
   const { trancheId } = useLocalSearchParams<{ trancheId: string }>();
@@ -51,6 +53,7 @@ export default function RequestSpace() {
       <Divider />
       <Details v={v} />
       <Documents v={v} />
+      <WitnessSection v={v} />
       {v.trancheCount > 1 ? (
         <Pressable accessibilityRole="link" onPress={() => router.push(`/request/plan/${v.trancheId}`)} style={st.planLink}>
           <Text style={st.planText}>{t(d.acceptPlan ? 'planAccept' : 'planView', { n: v.trancheCount })}</Text>
@@ -156,7 +159,9 @@ function Decisions({ v }: { v: RequestView }) {
   }
   return (
     <>
-      {d.pay ? <Button label={t('acceptAndPay')} onPress={() => router.push(`/pay/${v.trancheId}`)} /> : null}
+      {/* Lot F (K2, W-06) : un témoin bloquant n’a pas encore répondu : le paiement attend sa déclaration. */}
+      {d.pay && v.witnessPending > 0 ? <Banner tone="pending" text={t('witnessPayWaits')} /> : null}
+      {d.pay ? <Button label={t('acceptAndPay')} onPress={() => router.push(`/pay/${v.trancheId}`)} disabled={v.witnessPending > 0} /> : null}
       <View style={st.row3}>
         {d.info ? <Button small tone="neutral" label={t('decInfo')} onPress={() => router.push(`/request/info/${v.trancheId}`)} /> : null}
         {d.contest ? <Button small tone="neutral" label={t('decContest')} onPress={() => router.push(`/dispute/${v.trancheId}`)} /> : null}

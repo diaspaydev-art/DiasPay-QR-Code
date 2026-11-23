@@ -5,7 +5,7 @@
  * dans docs/supabase-setup.md.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODULES, IDENTITY_CONSENT, SALE_MODULE_CODE, decodePresentation, emptyDraft, encodePresentation, isErrorCode, trackingLabel } from '@diaspay/domain';
+import { DEFAULT_MODULES, IDENTITY_CONSENT, SALE_MODULE_CODE, WITNESS_CONSENT_VERSION, decodePresentation, emptyDraft, encodePresentation, isErrorCode, trackingLabel } from '@diaspay/domain';
 import type { DisputeOutcome, DraftDocumentInput, NeedDraft, Vertical } from '@diaspay/domain';
 import { isSent, isToPay, newUuid, placeIn } from '../../src';
 import type { Transaction, TransactionApi } from '../../src';
@@ -834,6 +834,65 @@ export function contractSuite(h: Harness): void {
       // Le refus de la seule demande ferme l’opération : plus aucun QR (TX_NOT_ACTIVE, comme le serveur).
       expect(mine.status).not.toBe('ACTIVE');
       expect(await code((await h.as('REQUESTER')).issuePresentationQr(sale.trancheId))).toBe('TX_NOT_ACTIVE');
+    }, h.timeout);
+
+    // ——— Lot F : témoins. Demande créée par le payeur lui-même : le compte « demandeur » n’en est pas partie et sert de témoin. ———
+    const consent = { consentVersion: WITNESS_CONSENT_VERSION, locale: 'fr' as const };
+    it('lot F (T2) : témoin bloquant désigné par le payeur ; il accepte, déclare avec une pièce ; le paiement attend sa déclaration [W-01, W-02, W-04, W-06, W-07]', async () => {
+      const payer = await h.as('PAYER');
+      const tx = await submitHealth(payer, { creatorRole: 'PAYER' });
+      const trancheId = tx.tranches[0]!.id;
+      const subject = 'La facture des soins (test de contrat)';
+      const w = await payer.designateWitness(trancheId, { phone: h.phones.REQUESTER, subject, blocking: true });
+      expect(w).toMatchObject({ trancheId, status: 'INVITED', blocking: true, removed: false, subject });
+      expect(await code(payer.designateWitness(trancheId, { phone: h.phones.REQUESTER, subject, blocking: false }))).toBe('WITNESS_DUPLICATE');
+      expect(await code(payer.designateWitness(trancheId, { phone: h.phones.PAYER, subject, blocking: false }))).toBe('WITNESS_NOT_ALLOWED');
+      expect((await payer.getRequestView(trancheId)).witnessPending).toBe(1);
+      expect(await code(payer.payTranche(trancheId, newUuid()))).toBe('WITNESS_PENDING');
+      if (h.partyIsolation) expect(await code((await h.as('OTHER')).getWitnessView(w.id))).toBe('WITNESS_NOT_FOUND');
+
+      const witness = await h.as('REQUESTER');
+      const inv = (await witness.listWitnessInvitations()).find((x) => x.id === w.id)!;
+      expect(inv).toMatchObject({ status: 'INVITED', subject, open: true, request: { vertical: 'HEALTH', amountMinor: 180_000, currency: 'XAF' } });
+      expect(inv.documents).toBeUndefined();   // aucune pièce avant l’acceptation [W-07]
+      expect(await code(witness.submitWitnessStatement(w.id, { outcome: 'CONFIRMED', statement: 'Vu sur place' }))).toBe('WITNESS_CLOSED');
+      expect(await code(witness.acceptWitness(w.id, { hasLink: false, notCertification: false, ...consent }))).toBe('CONSENT_REQUIRED');
+      expect(await code(witness.acceptWitness(w.id, { hasLink: false, linkDetail: 'cousin', notCertification: true, ...consent }))).toBe('VALIDATION');
+      const accepted = await witness.acceptWitness(w.id, { hasLink: false, notCertification: true, ...consent });
+      expect(accepted.status).toBe('ACCEPTED');
+      expect(accepted.documents).toEqual([]);   // module Santé : jamais de pièce pour le témoin (décision A)
+      expect(await code(witness.submitWitnessStatement(w.id, { outcome: 'CONFIRMED', statement: ' ' }))).toBe('REASON_REQUIRED');
+      const done = await witness.submitWitnessStatement(w.id, { outcome: 'CONFIRMED', statement: 'J’ai vu la facture à l’accueil.', files: [h.file('WITNESS')] });
+      expect(done.status).toBe('CONFIRMED');
+      expect(done.myDocuments).toHaveLength(1);
+      expect(done.myDocuments![0]!.contentHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(await code(witness.submitWitnessStatement(w.id, { outcome: 'ANOMALY', statement: 'Autre chose' }))).toBe('WITNESS_CLOSED');
+
+      const view = await payer.getRequestView(trancheId);
+      expect(view.witnessPending).toBe(0);
+      const seen = view.witnesses.find((x) => x.id === w.id)!;
+      expect(seen).toMatchObject({ status: 'CONFIRMED', statement: 'J’ai vu la facture à l’accueil.', hasLink: false, blocking: true });
+      expect(seen.documents).toHaveLength(1);
+      expect(view.documents.some((d) => d.kind === 'WITNESS_EVIDENCE')).toBe(false);
+      expect(await payer.getDocumentAccess(seen.documents![0]!.id)).toMatchObject({ contentHash: seen.documents![0]!.contentHash });
+      expect(view.timeline.some((e) => e.event === 'WITNESS_DECLARED' && e.actor === 'WITNESS')).toBe(true);
+      expect((await payer.payTranche(trancheId, newUuid())).tranches[0]!.status).not.toBe('SUBMITTED');
+    }, h.timeout);
+    it('lot F (T2) : lien déclaré ; le payeur ne veut plus attendre, ou retire le témoin, tant qu’il n’a pas déclaré (décision C) [W-03, W-06]', async () => {
+      const payer = await h.as('PAYER');
+      const tx = await submitHealth(payer, { creatorRole: 'PAYER' });
+      const trancheId = tx.tranches[0]!.id;
+      const w = await payer.designateWitness(trancheId, { phone: h.phones.REQUESTER, subject: 'Les soins (test de contrat)', blocking: true });
+      const witness = await h.as('REQUESTER');
+      const accepted = await witness.acceptWitness(w.id, { hasLink: true, linkDetail: 'Voisin du demandeur', notCertification: true, ...consent });
+      expect(accepted).toMatchObject({ hasLink: true, linkDetail: 'Voisin du demandeur' });
+      const back = await h.as('PAYER');
+      expect((await back.getRequestView(trancheId)).witnesses.find((x) => x.id === w.id)).toMatchObject({ hasLink: true, linkDetail: 'Voisin du demandeur' });
+      expect((await back.updateWitness(w.id, 'STOP_WAITING')).blocking).toBe(false);
+      expect((await back.getRequestView(trancheId)).witnessPending).toBe(0);
+      expect((await back.updateWitness(w.id, 'REMOVE')).removed).toBe(true);
+      expect(await code(back.updateWitness(w.id, 'REMOVE'))).toBe('WITNESS_CLOSED');
+      expect(await code((await h.as('REQUESTER')).getWitnessView(w.id))).toBe('WITNESS_NOT_FOUND');
     }, h.timeout);
   });
 }

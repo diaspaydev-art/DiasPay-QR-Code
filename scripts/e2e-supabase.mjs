@@ -30,6 +30,10 @@
  *   Vente, prise en charge, paiement par le parcours du lot C, « Vente payée » chez le commerçant en temps réel, reçu ; QR
  *   déjà utilisé, QR expiré, QR étranger ; refus par le client et « Refaire la vente ». Garde de publication : un export de
  *   production qui contient l’injection est bloqué ; un export de production sans la variable ne la contient pas.
+ * - Lot F : témoins. Le payeur (compte 11) crée par l’API une demande pour lui-même (Éducation, une pièce) ; dans
+ *   l’interface, il ajoute le compte 12 comme témoin bloquant (lui-même refusé) ; le témoin (compte 12, second contexte)
+ *   ouvre l’alerte, déclare un lien, consent, signale une anomalie avec une photo ; le payeur lit la déclaration, et le
+ *   paiement n’attend plus.
  * - Ne couvre pas : biométrie, caméra (scan), réencodage des photos, stockage sécurisé, notifications : tests sur téléphone.
  */
 import { spawnSync } from 'node:child_process';
@@ -206,6 +210,50 @@ async function setPrimaryRole(phone, role) {
   await sb.auth.signOut();
   if (error) throw new Error(`profil ${role} non posé : ${error.message}`);
 }
+/**
+ * Lot F (T6) : demande du payeur pour lui-même (compte 11, module Éducation, une pièce avec son empreinte) : le compte 12
+ * n’en est pas partie et peut être son témoin (comme la suite de contrat).
+ */
+async function ownRequest(purpose) {
+  const { sb } = await testSession(PHONE);
+  const id = crypto.randomUUID();
+  const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const draft = { id, vertical: 'EDUCATION', creatorRole: 'PAYER', amountMinor: '150000', currency: 'XAF', purpose, beneficiaryName: 'Junior (test e2e)',
+    desiredDate: due, planType: 'SINGLE', provider: { name: 'Collège Les Palmiers (test e2e)', invitedPhone: '+237699000003' },
+    tranches: [{ label: 'Scolarité', amountMinor: '150000', dueDate: due }] };
+  for (const [fn, args] of [['save_draft', { p_draft: draft }],
+    ['add_document', { p_tx: id, p_kind: 'ENROLMENT_CERTIFICATE', p_path: `${id}/ENROLMENT_CERTIFICATE/certificat.pdf`, p_name: 'certificat.pdf',
+      p_mime: 'application/pdf', p_size: 1000, p_hash: 'c'.repeat(64) }],
+    ['submit_operation', { p_tx: id }]]) {
+    const { error } = await sb.rpc(fn, args);
+    if (error) throw new Error(`demande du payeur (${fn}) : ${error.message}`);
+  }
+  const { data: trs, error: e } = await sb.from('tranches').select('id').eq('tx_id', id).order('seq').limit(1);
+  await sb.auth.signOut();
+  if (e || !trs?.[0]) throw new Error(`demande créée sans échéance lisible : ${e?.message ?? 'aucune'}`);
+  return { txId: id, trancheId: trs[0].id };
+}
+/** Lot F (T6) : témoins de la demande, lus par le payeur (payer_request_view). */
+async function payerWitnesses(trancheId) {
+  const { sb } = await testSession(PHONE);
+  const { data, error } = await sb.rpc('payer_request_view', { p_tranche: trancheId });
+  await sb.auth.signOut();
+  if (error) throw new Error(`lecture du payeur : ${error.message}`);
+  return { witnesses: data.witnesses ?? [], pending: data.witnessPending, documents: data.documents ?? [] };
+}
+/** Connexion d’un compte de test par numéro et code, dans la page courante (contexte neuf). */
+async function signInByPhone(digits) {
+  await page.goto(main.base, { waitUntil: 'networkidle' });
+  await sleep(1500);
+  if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
+  await tap('Continuer avec mon numéro');
+  await fill('Téléphone', digits);
+  await requestCodeInUi();
+  await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
+  await page.keyboard.type('123456'); await sleep(200);
+  await tap('Valider');
+  await passBiometricsIfShown('Nouvelle demande');
+}
 /** Fait expirer les QR d’une vente (développement seulement, par scripts/db.sh). */
 function expireSaleQr(trancheId) {
   if (!/^[0-9a-f-]{36}$/.test(trancheId)) throw new Error('identifiant de demande invalide');
@@ -306,6 +354,11 @@ async function see(text, timeout = 20_000, exact = true) {
     if (Date.now() > end) throw new Error(`texte attendu absent : « ${text} »`);
     await sleep(500);
   }
+}
+/** Lot F : texte placé plus bas dans l’écran (sous le pied fixe) : défiler jusqu’à lui, puis l’attendre au premier plan. */
+async function seeBelow(text, timeout = 20_000, exact = true) {
+  await visible(page.getByText(text, { exact })).scrollIntoViewIfNeeded({ timeout });
+  await see(text, 5_000, exact);
 }
 /** « Recevoir le code » ; si l’application répond « Patientez… » (fréquence de Supabase), attendre puis réessayer (deux fois). */
 async function requestCodeInUi() {
@@ -737,6 +790,78 @@ try {
   await clientContext.close();
   page = merchantPage;
   await setPrimaryRole(REQUESTER_PHONE, 'REQUESTER');
+
+  // Lot F (T6) : témoins. Payeur (compte 11) et témoin (compte 12) dans deux contextes neufs du navigateur.
+  const own = await ownRequest(`Scolarité témoin E2E ${Date.now()}`);
+  const payerContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const payerPage = await payerContext.newPage();
+  payerPage.on('pageerror', (e) => pageErrors.push(e.message));
+  page = payerPage;
+  await signInByPhone('6 39 98 00 11');
+  await page.goto(`${main.base}/request/${own.trancheId}`, { waitUntil: 'networkidle' });
+  await see('Témoin', 20_000);
+  await see('Facultatif. Une personne de confiance peut confirmer sur place ce que dit la demande, avant que vous payiez.', 5_000);
+  await tap('Ajouter un témoin');
+  await see('Un témoin confirme ce qu’il a constaté sur place. C’est une déclaration, jamais une certification.', 15_000);
+  await fill('Téléphone du témoin', '+33 6 39 98 00 11');
+  await fill('Ce qu’il doit confirmer', 'Inscription de Junior au Collège Les Palmiers');
+  await tap('Inviter le témoin');
+  await see('Le demandeur, un payeur ou l’établissement ne peut pas être témoin.', 15_000);
+  await fill('Téléphone du témoin', '+33 6 39 98 00 12');
+  await tap('Inviter le témoin');
+  await see('Invité, pas encore de réponse', 20_000);
+  await see('Le paiement attend la déclaration de votre témoin. Vous pouvez aussi ne plus l’attendre.', 5_000);
+  const payBtn = await topmost(page.getByRole('button', { name: 'Accepter et payer' }));
+  if (!payBtn || (await payBtn.getAttribute('aria-disabled')) !== 'true') throw new Error('« Accepter et payer » actif alors que le témoin bloquant n’a pas déclaré');
+  step('payeur : « Ajouter un témoin » (numéro, ce qu’il doit confirmer, attendre sa déclaration) ; soi-même refusé ; paiement en attente [W-01, W-06]');
+
+  const witnessContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  const witnessPage = await witnessContext.newPage();
+  witnessPage.on('pageerror', (e) => pageErrors.push(e.message));
+  page = witnessPage;
+  await signInByPhone('6 39 98 00 12');
+  await click(page.getByRole('link', { name: /Alertes/ }).or(page.getByText('Alertes', { exact: true })));
+  await tap('Invitation à témoigner');
+  await see('vous demande d’être témoin', 20_000);
+  await see('Inscription de Junior au Collège Les Palmiers', 5_000);
+  await see('Collège Les Palmiers (test e2e)', 5_000);
+  if (await topmost(page.getByText('Pièces de la demande', { exact: true }))) throw new Error('pièces de la demande montrées avant l’acceptation');
+  const acceptBtn = await topmost(page.getByRole('button', { name: 'Accepter et déclarer' }));
+  if (!acceptBtn || (await acceptBtn.getAttribute('aria-disabled')) !== 'true') throw new Error('« Accepter et déclarer » actif sans les cases');
+  await click(page.getByRole('checkbox', { name: 'J’ai un lien avec le demandeur ou avec l’établissement.' }));
+  await fill('Lequel ? (facultatif)', 'Voisin de la famille');
+  await click(page.getByRole('checkbox', { name: /^Je comprends que ma déclaration n’est pas une certification officielle/ }));
+  await tap('Accepter et déclarer');
+  await see('Votre déclaration', 20_000);
+  step('témoin : invitation (payeur vérifié, demande, ce qu’il faut confirmer, aucune pièce avant acceptation) ; lien déclaré ; consentement [W-02, W-03, W-07]');
+  await tap('Je signale une anomalie');
+  await fill('Ce que j’ai constaté', 'Le secrétariat n’a pas trouvé l’inscription de Junior en classe de 4e.');
+  const [witnessFile] = await Promise.all([page.waitForEvent('filechooser'), tap('Joindre une photo ou un document')]);
+  await witnessFile.setFiles(path.join(FIXTURES, 'piece_identite.png'));
+  await visible(page.locator('[aria-label^="Retirer "]')).waitFor({ timeout: 15_000 });   // pièce jointe (nom réencodé possible)
+  await tap('Envoyer ma déclaration');
+  await see('Déclaration envoyée : vous signalez une anomalie.', 30_000);
+  await see('Pièces de la demande', 10_000);
+  step('témoin : « Je signale une anomalie », texte, photo jointe ; déclaration envoyée ; pièces non sensibles visibles après acceptation [W-04, W-07]');
+
+  page = payerPage;
+  await page.goto(`${main.base}/request/${own.trancheId}`, { waitUntil: 'networkidle' });
+  await see('Déclarations de témoins', 20_000);
+  await see('Signale une anomalie', 5_000);
+  // La carte du témoin continue sous le pied fixe (« Accepter et payer ») : défilement avant chaque lecture.
+  await seeBelow('Lien déclaré : Voisin de la famille');
+  await seeBelow('« Le secrétariat n’a pas trouvé l’inscription de Junior en classe de 4e. »');
+  await seeBelow('Déclaration d’un témoin, pas une certification officielle.');
+  const payNow = await topmost(page.getByRole('button', { name: 'Accepter et payer' }));
+  if (!payNow || (await payNow.getAttribute('aria-disabled')) === 'true') throw new Error('« Accepter et payer » encore inactif après la déclaration');
+  const seen = await payerWitnesses(own.trancheId);
+  const doc = seen.witnesses[0]?.documents?.[0];
+  if (seen.pending !== 0 || !doc || !/^[0-9a-f]{64}$/.test(doc.contentHash ?? '')) throw new Error('déclaration du témoin sans pièce à empreinte, ou paiement encore en attente');
+  if (seen.documents.some((d) => d.kind === 'WITNESS_EVIDENCE')) throw new Error('pièce du témoin mêlée aux pièces de la demande');
+  step('payeur : déclaration lue (anomalie, citation, lien mis en évidence, « pas une certification »), pièce à empreinte ; paiement possible [W-03, W-04, W-05, W-06]');
+  await witnessContext.close();
+  await payerContext.close();
+  page = merchantPage;
 
   // Lot B (T3, T5) : compte créé par e-mail, sans numéro (lotb.e2e@diaspay.test, remis sans numéro au début de l’étape) :
   // connexion par adresse et mot de passe, puis l’étape du téléphone s’impose avant le profil [C-05].

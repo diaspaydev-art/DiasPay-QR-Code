@@ -1,6 +1,6 @@
 # 04 — Décisions du projet
 
-**Version du 24 novembre 2026** (lots A à D fusionnés). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
+**Version du 25 novembre 2026** (lots A à E fusionnés). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
 
 ## 1. Hiérarchie des sources
 
@@ -187,6 +187,19 @@ Détail : `docs/decisions.md` du dépôt, décisions D-1 à D-7.
 | Demande créée par un prestataire N2 ou N3, payée directement à lui | `[CAHIER cas 3]`, critère S-06 |
 | Pas de bouton « relancer le payeur » (absent des documents du client) | `[NOUS]` |
 | Onglet Transactions à six filtres : **à ramener aux trois de la maquette lors de la finition** | Liste de contrôle |
+
+### 5.5 quater Lot E (fusionné dans `main`, commit `0e09e43`, étiquette `lot-e`)
+
+| Décision | Source |
+|---|---|
+| Vente en magasin : module `RETAIL` et `create_sale`, réservés à un compte N2 au moins ; règlement direct, une seule demande, sans pièce, soumise aussitôt avec son premier QR ; absent de l’assistant « Nouvelle demande » | K8 (commerçant simple) |
+| Commerçant = tout compte N2 au moins, sans rôle distinct | Matrice des rôles validée |
+| QR de présentation `DPP1:<jeton opaque>`, sans lien ni donnée, usage unique, renouvelé ; durée de vie de développement 90 s (paramètre ouvert) | Livrables 7 et 8, `[MESSAGE cas 2 A]` |
+| Lecteur du client distinct (ouvert par « Scanner » sur l’accueil), sans saisie manuelle ; tout contenu non DiasPay reçoit un message neutre | Critères M-02, M-07 |
+| Décision du client par la lecture du payeur du lot C (nom et montant venant du serveur) ; paiement par le parcours du lot C | Critères M-03, M-04 |
+| Refus du client sans motif à saisir (`OTHER`) ; confirmation durable ; côté commerçant « Refusée par le client » et « Refaire la vente » | `[NOUS]` |
+| Onglet « Scanner » (confirmation conditionnelle, phase 2) réservé au profil prestataire | `[NOUS]` |
+| Entrée de test `EXPO_PUBLIC_E2E_SCAN` compilée seulement si la variable est posée, bloquée par la garde de publication | Outillage |
 
 ### 5.6 Identité visuelle
 

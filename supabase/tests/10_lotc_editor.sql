@@ -91,7 +91,9 @@ create function t.whitelist() returns text[] language sql immutable as $$
   select array['REQUEST_SUBMITTED','TOKEN_ISSUED','REQUEST_VIEWED','DOCUMENT_VIEWED','DOCUMENT_ADDED','INFO_REQUESTED','INFO_ANSWERED','PLAN_ACCEPTED',
                'REQUEST_ACCEPTED','PAYMENT_STARTED','PAYMENT_SUCCEEDED','PAYMENT_FAILED','REQUEST_PAID','REQUEST_REJECTED',
                'REQUEST_CANCELLED','REQUEST_EXPIRED','TOKEN_REVOKED','TOKEN_REISSUED','DISPUTE_OPENED','DISPUTE_RESOLVED','OPERATION_SUSPENDED',
-               'OPERATION_RESUMED','TX_VALIDATED','TX_CLOSED']
+               'OPERATION_RESUMED','TX_VALIDATED','TX_CLOSED',
+               -- Lot F (0054) : événements de témoin, sans contenu (le demandeur ne lit pas la déclaration, décision F).
+               'WITNESS_INVITED','WITNESS_ACCEPTED','WITNESS_DECLINED','WITNESS_DECLARED','WITNESS_REMOVED','WITNESS_WAIVED']
 $$;
 grant execute on function t.whitelist() to authenticated;
 create function t.tr(p_key text) returns uuid language sql as $$ select v from t.ids where k = p_key $$;

@@ -8,7 +8,7 @@ import { api, getCurrentUser } from '@/state/api';
 import { useTransactions } from '@/state/queries';
 import { useNotificationsQuery } from '@/state/queries';
 import { EmptyState, QueryGate } from '@/ui/states';
-import { alertKeys, groupByDay, isEnrolmentAlert } from '@/features/alerts/alerts';
+import { alertKeys, groupByDay, isEnrolmentAlert, witnessInvitationOf } from '@/features/alerts/alerts';
 import type { DisputeResolvedOutcome } from '@/features/alerts/alerts';
 import { IllustrationBellCheck, Screen } from '@/ui';
 import { Text } from '@/ui/text';
@@ -31,7 +31,10 @@ export default function Alerts() {
 
   async function open(n: AppNotification) {
     await api.markNotificationRead(n.id).catch(() => undefined);
+    const invitation = witnessInvitationOf(n);
     if (isEnrolmentAlert(n)) router.push('/verify/status');
+    // Lot F : le témoin n’est pas partie de l’opération : son alerte ouvre l’invitation, jamais l’opération.
+    else if (invitation) router.push(`/witness/${invitation}`);
     else {
       // Lot C (T3) : le payeur arrive dans l’espace de vérification de la demande (DiasPay Link dans l’application).
       const tx = txs.find((x) => x.id === n.event.txId);

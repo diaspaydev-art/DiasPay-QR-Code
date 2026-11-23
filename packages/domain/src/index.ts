@@ -24,3 +24,4 @@ export * from './tracking';
 export * from './payer';
 export * from './requester';
 export * from './sale';
+export * from './witness';

@@ -21,6 +21,8 @@ Les valeurs ci-dessous ne sont pas fournies par le client, le partenaire de paie
 | 15 | Moyens de paiement proposés, par devise débitée | `app_config.payment_methods` (JSON, 0043), lu par `payment_methods()` | aucun moyen : `PAYMENT_METHOD_UNAVAILABLE` | carte, compte à l’étranger, mobile money pour XAF, EUR et USD (`dev_only`, mock_mode) | partenaire (TrustPayWay) |
 | 16 | Seuil de l’authentification renforcée (code SMS récent), par devise | `app_config.step_up_threshold` (JSON, 0046) | mécanisme inactif : aucun changement de comportement | — (absent, même en développement) | client, conseil juridique |
 | 17 | Fenêtre de « code récent » de l’authentification renforcée | `app_config.step_up_window_seconds` (0046, 0047) | sans seuil : sans effet ; seuil défini sans fenêtre : `NOT_CONFIGURED` | `300` (mock_mode) | client, partenaire |
+| 18 | Délai de réponse d’un témoin (lot F : invitation, puis déclaration) | aucun réglage : à créer quand la valeur sera fournie | aucune expiration : l’invitation reste ouverte tant que la demande attend sa décision ; le payeur peut retirer le témoin ou ne plus l’attendre (décision F-5) | — | client |
+| 19 | Texte du consentement du témoin (`WITNESS_DECLARATION`, version `temoin-2026-11-22`, français et anglais) | `consent_texts` (0054) ; `WITNESS_CONSENT_TEXT` (`@diaspay/domain`) | texte provisoire repris de la maquette, en vigueur en développement ; une version validée se publie sous un nouveau numéro, l’ancienne ne change pas (décision F-6) | texte provisoire | conseil juridique |
 
 ## Décisions de configuration également en attente
 

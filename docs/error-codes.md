@@ -186,6 +186,16 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `NOT_RESPONDENT` | S | Seule la partie adverse (celle qui n’a pas ouvert le litige) répond (lot 5 : `respond_dispute`) |
 | `ALREADY_ANSWERED` | S | Le litige a déjà une réponse (lot 5) |
 
+## Témoins (lot F, 0054)
+
+| Code | Origine | Signification |
+|---|---|---|
+| `WITNESS_PENDING` | S | `accept_and_pay` (et `start_payment`) : un témoin bloquant n’a ni déclaré ni décliné ; le paiement attend sa déclaration (W-06). `detail` : `{ "count": n }` |
+| `WITNESS_NOT_ALLOWED` | D, S | `designate_witness` : le numéro est celui du demandeur ou de l’initiateur, d’un payeur ou du prestataire de l’opération |
+| `WITNESS_DUPLICATE` | S | `designate_witness` : cette personne est déjà témoin de la demande (invitation ouverte, acceptée ou déclaration rendue) |
+| `WITNESS_NOT_FOUND` | S, C | Invitation ou témoin introuvable : témoin retiré, invitation d’un autre utilisateur, ou payeur d’une autre opération (même réponse) |
+| `WITNESS_CLOSED` | D, S | Le témoin a déjà répondu, déclaré ou a été retiré ; la demande n’attend plus de déclaration (payée, refusée, annulée) ; une déclaration ou un témoin ne se modifie ni ne se supprime |
+
 ## Démonstration
 
 | Code | Origine | Signification |

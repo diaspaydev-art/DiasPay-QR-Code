@@ -129,3 +129,13 @@
 73. **Durée de vie du QR de présentation** fixée par le client (paramètre ouvert 2) : `presentation_token_ttl_seconds` posé sur la production ; sans lui, aucune vente (`NOT_CONFIGURED`). La valeur 90 s est celle du développement.
 74. **Sur téléphone** (non couvert par les tests automatiques) : renouvellement automatique du QR à l’expiration, l’ancien QR refusé (« remplacé ») ; lecture du QR par la caméra du client, en lumière faible avec la lampe ; permission de la caméra refusée puis accordée dans les réglages ; vibration à la lecture ; onglet Scanner absent pour un client, présent pour un prestataire.
 75. **Module `RETAIL` fermé** : `select enabled from request_modules where code = 'RETAIL'` renvoie `false` (une vente ne naît que par `create_sale`, décision E-1).
+
+## Témoins (lot F)
+
+76. **Empreinte obligatoire en production** (décision F-10, finition, commit dédié) : `require_content_hash = true` en production, après mise à jour des jeux d’essai des suites 00 à 08, du contrôle de la suite 04 et de `supabase/seed-evidence.sql`. Contrôle : `select value from app_config where key = 'require_content_hash'` renvoie `true`.
+77. **Finition : réponse d’un témoin visible en haut de l’espace de vérification**. Quand un témoin a répondu (accepté, décliné ou déclaré), le signaler en haut de l’espace de vérification du payeur : la carte complète est sous le pied fixe (« Accepter et payer »), un payeur pourrait la manquer.
+78. **Consentement du témoin validé** par le conseil juridique (paramètre ouvert 19) : la version validée est publiée dans `consent_texts` sous un nouveau numéro, et `WITNESS_CONSENT_VERSION` et `WITNESS_CONSENT_TEXT` la reprennent (le test unitaire du lot F compare le texte de l’application à la migration).
+79. **Délai de réponse du témoin** (paramètre ouvert 18) : sans valeur, aucune invitation n’expire ; le payeur garde « Retirer le témoin » et « Ne plus attendre » (décision F-5).
+80. **Pièces du témoin** : `select count(*) from documents where kind = 'WITNESS_EVIDENCE' and (content_hash is null or witness_id is null)` renvoie `0` ; seules les règles `dossiers_insert_witness`, `dossiers_read_witness_upload` et `dossiers_read_witness` (0054) ouvrent le sous-dossier `WITNESS` du stockage au témoin.
+81. **Sur téléphone** (non couvert par les tests automatiques) : invitation ouverte depuis l’alerte ; photo jointe à une déclaration (réencodage, empreinte) ; « Vérifier mon identité » depuis une invitation sous N1, puis retour à l’invitation.
+

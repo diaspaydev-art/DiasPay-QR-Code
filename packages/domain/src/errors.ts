@@ -63,6 +63,12 @@ export const ERROR_CODES = {
   // Jetons et confirmation
   NO_TOKEN: 'C — jeton pas encore émis pour cette tranche',
   EQR_MALFORMED: 'D — QR illisible ou étranger à DiasPay',
+  // Lot F : témoins (0054).
+  WITNESS_PENDING: 'S — un témoin bloquant n’a ni déclaré ni décliné : paiement en attente (detail : count ; W-06, lot F)',
+  WITNESS_NOT_ALLOWED: 'D S — le demandeur, un payeur ou le prestataire de l’opération ne peut pas être témoin (lot F)',
+  WITNESS_DUPLICATE: 'S — cette personne est déjà témoin de la demande (lot F)',
+  WITNESS_NOT_FOUND: 'S C — invitation ou témoin introuvable, ou d’un autre utilisateur (même réponse, lot F)',
+  WITNESS_CLOSED: 'D S — témoin ayant déjà répondu, déclaré ou retiré, ou demande qui n’attend plus de déclaration (lot F)',
   UNKNOWN_REFERENCE: 'D S — référence d’eQR inconnue, ou d’un dossier étranger (même réponse, lot X)',
   TOKEN_REVOKED: 'D S — eQR révoqué (lot X)',
   NOT_REVOCABLE: 'D S — tranche déjà payée : seul un administrateur révoque son jeton (lot X)',

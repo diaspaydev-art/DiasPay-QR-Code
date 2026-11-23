@@ -526,3 +526,27 @@ Aucun contrôle supprimé ni affaibli. Les nouveaux contrôles du lot E sont dan
 - Suite de contrat, lot E (T7) : QR demandé pour une vente refusée : `TX_NOT_ACTIVE` au lieu de `NOT_PAYABLE`, sur le serveur
   et dans le simulateur, aligné sur l’ordre des contrôles de `issue_presentation_token` (décision E-7).
 - Aucun fichier SQL des lots précédents n’est modifié : `03_lotx.sql` à `11_lotd.sql` passent sans changement.
+
+## Lot F : contrôles modifiés (0054)
+
+Aucun contrôle supprimé ni affaibli. Les nouveaux contrôles du lot F sont dans `13_lotf.sql` (109 vérifications : droits,
+désignation, invitation et rattachement, lecture du témoin, acceptation et consentement, pièces de la demande, stockage,
+paiement en attente, déclaration immuable, lecture du payeur, retrait et « ne plus attendre », refus, anomalie, effacement
+de démonstration).
+
+- `10_lotc.sql` (et sa variante éditeur) : la liste validée de la chronologie (`t.whitelist`, décision 8 du lot C) reçoit les six
+  événements de témoin de 0054 (`WITNESS_INVITED`, `WITNESS_ACCEPTED`, `WITNESS_DECLINED`, `WITNESS_DECLARED`,
+  `WITNESS_REMOVED`, `WITNESS_WAIVED`), comme `REQUEST_CANCELLED` au lot D. La vérification d’égalité entre la liste du
+  serveur et la liste validée reste la même. Ces événements ne portent aucun contenu (décision F-8).
+- Fonctions remplacées par 0054 (aucune migration appliquée modifiée) : `accept_and_pay` (contrôle `WITNESS_PENDING`),
+  `get_document_access` (témoin, pièces du témoin), `payer_request_view` (`witnesses`, `witnessPending` ; pièces du témoin
+  hors de la liste des pièces), `requester_requests` (pièces du témoin écartées), `_attach_phone` (invitations de témoin),
+  `_documents_immutable` (pièces du témoin toujours verrouillées), `_timeline_events`, `_timeline_actor` (acteur `WITNESS`) ;
+  règle `docs_read` recréée (pièces du témoin : payeurs et personnel seulement). Les suites `00_smoke.sql` à `12_lote.sql`
+  passent sans autre changement.
+- Suite de contrat : deux tests du lot F (témoin bloquant, acceptation, déclaration avec pièce, paiement ; lien déclaré, « ne
+  plus attendre », retrait) ; aucun attendu existant ne change.
+- `require_content_hash = true` essayé sur une base locale : les suites 00 à 08 s’arrêtent (pièces sans empreinte dans leurs
+  jeux d’essai, contrôle du défaut dans 04). Réglage laissé à `false` ; mise à jour pendant la finition (décision F-10, liste
+  de contrôle, point 76).
+

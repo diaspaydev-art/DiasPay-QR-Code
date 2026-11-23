@@ -4,19 +4,22 @@ import type { Currency } from './types';
 
 /**
  * Chronologie lisible par une partie (décision 8 du lot C) : seuls ces événements du journal sont montrés, dans cet ordre de
- * survenue ; miroir de _timeline_events (0041 ; TOKEN_ISSUED ajouté par 0048, DOCUMENT_ADDED par 0050, REQUEST_CANCELLED par 0051). Tout le reste (devis, simulations, changements techniques) est écarté.
+ * survenue ; miroir de _timeline_events (0041 ; TOKEN_ISSUED ajouté par 0048, DOCUMENT_ADDED par 0050, REQUEST_CANCELLED par 0051, événements de témoin par 0054). Tout le reste (devis, simulations, changements techniques) est écarté.
  */
 export const TIMELINE_EVENTS = [
   'REQUEST_SUBMITTED', 'TOKEN_ISSUED', 'REQUEST_VIEWED', 'DOCUMENT_VIEWED', 'DOCUMENT_ADDED', 'INFO_REQUESTED', 'INFO_ANSWERED', 'PLAN_ACCEPTED',
   'REQUEST_ACCEPTED', 'PAYMENT_STARTED', 'PAYMENT_SUCCEEDED', 'PAYMENT_FAILED', 'REQUEST_PAID', 'REQUEST_REJECTED',
   'REQUEST_CANCELLED', 'REQUEST_EXPIRED', 'TOKEN_REVOKED', 'TOKEN_REISSUED', 'DISPUTE_OPENED', 'DISPUTE_RESOLVED', 'OPERATION_SUSPENDED',
   'OPERATION_RESUMED', 'TX_VALIDATED', 'TX_CLOSED',
+  // Lot F (0054) : événements de témoin, sans contenu (seul le payeur lit la déclaration).
+  'WITNESS_INVITED', 'WITNESS_ACCEPTED', 'WITNESS_DECLINED', 'WITNESS_DECLARED', 'WITNESS_REMOVED', 'WITNESS_WAIVED',
 ] as const;
 export type TimelineEvent = (typeof TIMELINE_EVENTS)[number];
 export const isTimelineEvent = (e: string): e is TimelineEvent => (TIMELINE_EVENTS as readonly string[]).includes(e);
 
 /** Acteur d’une ligne de chronologie : toujours un rôle, jamais un identifiant ni un nom. */
-export const TIMELINE_ACTORS = ['YOU', 'PAYER', 'REQUESTER', 'PROVIDER', 'STAFF', 'SYSTEM'] as const;
+/** Lot F : WITNESS, témoin désigné par le payeur (jamais une partie de l’opération). */
+export const TIMELINE_ACTORS = ['YOU', 'PAYER', 'REQUESTER', 'PROVIDER', 'STAFF', 'SYSTEM', 'WITNESS'] as const;
 export type TimelineActor = (typeof TIMELINE_ACTORS)[number];
 
 /**
