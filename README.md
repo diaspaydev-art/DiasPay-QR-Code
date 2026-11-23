@@ -97,6 +97,22 @@ prestation sont refusés, sauf en développement (`expo start`) et dans l’expo
   (commerçant et client) et l’injection de QR des tests (`EXPO_PUBLIC_E2E_SCAN`, export interne seulement, interdite en
   production). Caméra, lampe et renouvellement du QR : sur téléphone (liste de contrôle, point 74).
 
+## Témoins (lot F)
+
+- **Payeur** : section « Témoin » de l’espace de vérification, « Ajouter un témoin » (facultatif) : numéro, ce qu’il doit
+  confirmer, « Attendre sa déclaration avant de pouvoir payer ». Chaque témoin a sa carte : statut, lien déclaré mis en
+  évidence, déclaration citée, pièces, « Déclaration d’un témoin, pas une certification officielle » ; « Ne plus attendre » et
+  « Retirer le témoin » tant qu’il n’a pas déclaré. Un témoin bloquant sans réponse rend « Accepter et payer » inactif
+  (`WITNESS_PENDING` côté serveur).
+- **Témoin** : l’alerte « Invitation à témoigner » ouvre l’invitation (payeur vérifié, demande, montant, ce qu’il faut
+  confirmer) ; identité vérifiée (N1) exigée ; aucun lien ou lien déclaré ; consentement ; « Accepter et déclarer » ou
+  « Refuser ». La déclaration (quatre choix, texte, jusqu’à 3 pièces avec empreinte) est unique et immuable. Seul le payeur la
+  lit ; le demandeur voit les événements dans sa chronologie.
+- **Serveur** : migration 0054 ; décisions F-1 à F-10 dans `docs/decisions.md` ; paramètres ouverts 18 (délai de réponse) et
+  19 (texte du consentement). La sollicitation d’un témoin par le demandeur est reportée (W-01 en partie).
+- **Tests** : SQL `13_lotf.sql` ; contrat (témoin bloquant, déclaration, lien, retrait) ; bout en bout avec deux contextes
+  (payeur et témoin). Photo jointe depuis le téléphone : liste de contrôle, point 81.
+
 ## Parcours de démarrage (lot 1)
 | Situation | Parcours |
 |---|---|

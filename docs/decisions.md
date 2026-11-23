@@ -636,3 +636,53 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 
 - **Date** : 22 novembre 2026 (lot E, T6, décision 6)
 - **Choisi** : `EXPO_PUBLIC_E2E_SCAN` installe `globalThis.__diaspayE2EScan` sur le lecteur du client, pour les tests dans un navigateur (sans caméra) ; aucun champ à l’écran. La variable est remplacée à la compilation : sans elle, la fonction est absente du code livré (vérifié par le bout en bout sur l’export de production). La garde de publication bloque un build de production qui la contient (`e2eScanReleaseViolation`), sauf build interne déclaré (`EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE=1`, export des tests). Dans le bout en bout, la référence lue est obtenue par l’API du commerçant (le QR affiché n’est pas lu par une caméra).
+
+## F-1 — W-01 « En partie » : sollicitation par le demandeur reportée
+
+- **Date** : 22 novembre 2026 (lot F, T1, décision G ; critère W-01)
+- **Choisi** : seul le payeur désigne un témoin. La sollicitation par le demandeur, « parmi les personnes approuvées par le payeur » (matrice des rôles), est **reportée** : la réponse écrite K1-K14 la dit « spécification à compléter », et aucune maquette ne prévoit la liste des personnes approuvées ni son écran de gestion. W-01 est donc **en partie** construit : désignation par le payeur en place, sollicitation par le demandeur à spécifier par le client. `designate_witness` répond `PAYER_ONLY` au demandeur.
+
+## F-2 — Désignation par le payeur : numéro, ce qu’il doit confirmer, « attendre sa déclaration »
+
+- **Date** : 22 novembre 2026 (lot F, T2 et T3 ; critères W-01, W-06 ; F10-01)
+- **Choisi** : `designate_witness(demande, numéro, ce qu’il doit confirmer, bloquant)`, par un payeur de l’opération, tant que la demande attend sa décision (soumise ou informations demandées, opération active, aucun litige). Numéro valide (`PHONE_INVALID`) ; « Ce qu’il doit confirmer » obligatoire, 3 à 2000 caractères (`REASON_REQUIRED`, comme une question du payeur). Le demandeur ou l’initiateur, un payeur et le prestataire de l’opération ne peuvent pas être témoins (`WITNESS_NOT_ALLOWED`) ; une même personne une seule fois par demande (`WITNESS_DUPLICATE`, sauf après un refus) ; **plusieurs témoins** possibles par demande. Un numéro sans compte est invité et rattaché à l’inscription de ce numéro (`_attach_phone`, comme le payeur invité), avec la notification de l’invitation. La case « Attendre sa déclaration avant de pouvoir payer » est cochée par défaut (maquette F10-01). L’invitation n’est visible que dans l’application (alerte « Invitation à témoigner », sans aucune donnée de la demande) ; aucun SMS ni lien.
+
+## F-3 — Ce que lit le témoin : sa demande, et les pièces non sensibles après acceptation
+
+- **Date** : 22 novembre 2026 (lot F, décision A ; critère W-07 ; F10-02)
+- **Choisi** : `witness_request_view` montre au seul témoin désigné le payeur qui l’invite (nom, identité vérifiée), le type de besoin, le montant, ce qu’il doit confirmer, le nom du demandeur et de l’établissement (utiles pour déclarer un lien : deux lignes ajoutées à la maquette F10-02). Jamais de numéro, de TrustToken, de message, de chronologie ni d’autre témoin. **Après acceptation seulement**, il voit les pièces **non sensibles** de la demande, jamais celles du module Santé ; chaque ouverture passe par `get_document_access` et est journalisée (`DOCUMENT_VIEWED`, rôle `WITNESS`). Le payeur voit cette consultation dans sa chronologie (acteur « le témoin »). Le témoin n’est jamais partie de l’opération (aucun rôle ajouté à `transaction_parties`).
+
+## F-4 — Lien d’intérêt : deux cases exclusives, précision facultative, mise en évidence chez le payeur
+
+- **Date** : 22 novembre 2026 (lot F, décision B ; critère W-03)
+- **Choisi** : sur l’invitation, « Je n’ai aucun lien d’intérêt avec le demandeur ni avec l’établissement » **ou** « J’ai un lien avec le demandeur ou avec l’établissement », avec une précision facultative (2000 caractères au plus). La maquette F10-02 n’avait que la première case ; le prototype P6 fait foi sur F10-02. Aucune case cochée : `VALIDATION` ; « aucun lien » avec une précision : `VALIDATION`. Chez le payeur, le lien déclaré est un encadré jaune en tête de la carte du témoin (« Lien déclaré : … ») ; l’absence de lien est écrite en clair.
+
+## F-5 — Témoin sans réponse : retirer ou ne plus attendre ; refus : en désigner un autre
+
+- **Date** : 22 novembre 2026 (lot F, décision C ; critère W-06)
+- **Choisi** : tant qu’aucune déclaration n’est arrivée (invité ou accepté), le payeur peut « Ne plus attendre » (`update_witness … STOP_WAITING`, événement `WITNESS_WAIVED`) ou « Retirer le témoin » (`REMOVE`, `WITNESS_REMOVED`) ; ensuite, `WITNESS_CLOSED`. Un témoin retiré disparaît de la carte et ne lit plus l’invitation (`WITNESS_NOT_FOUND`). Après un refus du témoin, la carte propose « Désigner un autre témoin » (variante du parcours 10). **Aucun délai de réponse** n’est fourni : paramètre ouvert 18, sans valeur ; aucune expiration automatique de l’invitation.
+
+## F-6 — Consentement du témoin : `WITNESS_DECLARATION`, version `temoin-2026-11-22`
+
+- **Date** : 22 novembre 2026 (lot F, décision D ; critères W-02, W-05)
+- **Choisi** : nouvel objet de consentement `WITNESS_DECLARATION`, version `temoin-2026-11-22`, en français et en anglais (`consent_texts`, 0054), repris des phrases de la maquette : « Je comprends que ma déclaration n’est pas une certification officielle. Elle est conservée par DiasPay et transmise au payeur qui m’a désigné. » L’application affiche ce texte exact (`WITNESS_CONSENT_TEXT`, vérifié contre la migration par un test unitaire). L’acceptation enregistre le consentement (objet, version, langue, date) dans `consents`, rattaché au témoin. Case non cochée ou version inconnue : `CONSENT_REQUIRED`. **Texte à valider par le conseil juridique** : paramètre ouvert 19 (une nouvelle version se publie, l’ancienne ne change pas).
+
+## F-7 — Identité vérifiée exigée dès l’acceptation
+
+- **Date** : 22 novembre 2026 (lot F, décision E ; critère W-02)
+- **Choisi** : accepter exige le niveau N1 au moins (`ENROLMENT_REQUIRED`, détail `required: N1`). Sous N1, l’invitation remplace les cases par « Pour être témoin, votre identité doit être vérifiée » et le bouton « Vérifier mon identité » (écran des niveaux). Refuser ne demande aucun niveau.
+
+## F-8 — Seul le payeur lit la déclaration ; le demandeur voit les événements
+
+- **Date** : 22 novembre 2026 (lot F, décision F)
+- **Choisi** : la déclaration (nature, texte, lien, pièces) n’est renvoyée que par `payer_request_view` (`witnesses`). Le demandeur voit dans sa chronologie les événements sans contenu : témoin invité, a accepté, a décliné, a déclaré, retiré, plus attendu (liste blanche de la chronologie, 0054). L’ajout des pièces du témoin (`WITNESS_DOCUMENT_ADDED`) est journalisé hors chronologie. Les pièces du témoin sont écartées de la lecture du demandeur (`requester_requests`), de la liste des pièces de la demande, et de la lecture directe (`docs_read` : payeurs et personnel seulement). Le payeur lit chaque témoin sur sa carte, avec la mention « Déclaration d’un témoin, pas une certification officielle. »
+
+## F-9 — Déclaration immuable ; toute déclaration lève l’attente
+
+- **Date** : 22 novembre 2026 (lot F, T2 ; critères W-04, W-06)
+- **Choisi** : une seule déclaration, après acceptation, tant que la demande l’attend : « Je confirme » (`CONFIRMED`), « Je confirme en partie » (`PARTIAL`), « Je signale une anomalie » (`ANOMALY`), « Je ne peux pas confirmer » (`REFUSED`) ; texte obligatoire de 3 à 2000 caractères ; 3 pièces au plus (valeur reprise de la réponse à une question, lot D), JPEG, PNG ou PDF de 10 Mo au plus, **empreinte SHA-256 obligatoire** (`HASH_REQUIRED`), sous `<opération>/WITNESS/<témoin>/`. Un déclencheur rend la déclaration et le témoin immuables, même pour le serveur (`WITNESS_CLOSED`) ; les pièces du témoin ne se modifient ni ne se suppriment jamais (`DOCUMENT_LOCKED`), sauf l’effacement de démonstration. Une déclaration, **quelle qu’en soit la nature** (y compris une anomalie), lève l’attente du paiement, comme un refus de l’invitation ; le payeur décide ensuite. `accept_and_pay` contrôle `WITNESS_PENDING` après l’état du jeton et avant le devis (`start_payment` y passe) ; dans l’application, « Accepter et payer » est inactif avec « Le paiement attend la déclaration de votre témoin ».
+
+## F-10 — Empreinte obligatoire pour toutes les pièces : pas dans ce lot
+
+- **Date** : 22 novembre 2026 (lot F, T2 et T7)
+- **Choisi** : `require_content_hash = true` a été essayé sur une base locale : les suites 00 à 08 s’arrêtent (leurs jeux d’essai joignent des pièces sans empreinte ; la suite 04 vérifie que le réglage vaut `false` par défaut), et `supabase/seed-evidence.sql` insère deux pièces sans empreinte. Les applications et la suite de contrat envoient toujours l’empreinte. Le réglage reste `false` sur le projet de développement ; il sera posé en production après la mise à jour de ces jeux d’essai, pendant la finition, dans un commit dédié (liste de contrôle, point 76). Les pièces du témoin exigent l’empreinte quel que soit le réglage.
