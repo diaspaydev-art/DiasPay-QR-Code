@@ -355,6 +355,11 @@ async function see(text, timeout = 20_000, exact = true) {
     await sleep(500);
   }
 }
+/** Lot F : texte placé plus bas dans l’écran (sous le pied fixe) : défiler jusqu’à lui, puis l’attendre au premier plan. */
+async function seeBelow(text, timeout = 20_000, exact = true) {
+  await visible(page.getByText(text, { exact })).scrollIntoViewIfNeeded({ timeout });
+  await see(text, 5_000, exact);
+}
 /** « Recevoir le code » ; si l’application répond « Patientez… » (fréquence de Supabase), attendre puis réessayer (deux fois). */
 async function requestCodeInUi() {
   for (let i = 0; ; i++) {
@@ -843,9 +848,10 @@ try {
   await page.goto(`${main.base}/request/${own.trancheId}`, { waitUntil: 'networkidle' });
   await see('Déclarations de témoins', 20_000);
   await see('Signale une anomalie', 5_000);
-  await see('« Le secrétariat n’a pas trouvé l’inscription de Junior en classe de 4e. »', 5_000);
-  await see('Lien déclaré : Voisin de la famille', 5_000);
-  await see('Déclaration d’un témoin, pas une certification officielle.', 5_000);
+  // La carte du témoin continue sous le pied fixe (« Accepter et payer ») : défilement avant chaque lecture.
+  await seeBelow('Lien déclaré : Voisin de la famille');
+  await seeBelow('« Le secrétariat n’a pas trouvé l’inscription de Junior en classe de 4e. »');
+  await seeBelow('Déclaration d’un témoin, pas une certification officielle.');
   const payNow = await topmost(page.getByRole('button', { name: 'Accepter et payer' }));
   if (!payNow || (await payNow.getAttribute('aria-disabled')) === 'true') throw new Error('« Accepter et payer » encore inactif après la déclaration');
   const seen = await payerWitnesses(own.trancheId);
