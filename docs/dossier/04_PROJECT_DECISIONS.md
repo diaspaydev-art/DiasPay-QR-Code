@@ -1,6 +1,6 @@
 # 04 — Décisions du projet
 
-**Version du 25 novembre 2026** (lots A à E fusionnés). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
+**Version du 26 novembre 2026** (lots A à F fusionnés : périmètre du pilote construit). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
 
 ## 1. Hiérarchie des sources
 
@@ -200,6 +200,19 @@ Détail : `docs/decisions.md` du dépôt, décisions D-1 à D-7.
 | Refus du client sans motif à saisir (`OTHER`) ; confirmation durable ; côté commerçant « Refusée par le client » et « Refaire la vente » | `[NOUS]` |
 | Onglet « Scanner » (confirmation conditionnelle, phase 2) réservé au profil prestataire | `[NOUS]` |
 | Entrée de test `EXPO_PUBLIC_E2E_SCAN` compilée seulement si la variable est posée, bloquée par la garde de publication | Outillage |
+
+### 5.5 quinquies Lot F (fusionné dans `main`, commit `3b1cf8b`, étiquette `lot-f`)
+
+| Décision | Source |
+|---|---|
+| Témoin désigné par le payeur seul, par son numéro (rattaché à son inscription s’il n’a pas de compte) ; ni demandeur, ni payeur, ni prestataire ; plusieurs témoins possibles | K2, matrice des rôles |
+| Sollicitation par le demandeur **reportée** (W-01 « En partie ») : spécification à compléter par le client | Réponse écrite du Dr (point 2) |
+| Identité vérifiée exigée dès l’acceptation ; consentement `WITNESS_DECLARATION` (version `temoin-2026-11-22`, à valider par le conseil juridique) | Critère W-02 |
+| « Aucun lien » ou « lien déclaré » (précision facultative), mis en évidence chez le payeur | Critère W-03, prototype P6 |
+| Déclaration en quatre natures, texte obligatoire, 3 pièces au plus avec empreinte ; déclaration et pièces immuables | Critère W-04 |
+| Jamais « certifié » : « déclaration d’un témoin, pas une certification officielle » | Critère W-05 |
+| Paiement bloqué (`WITNESS_PENDING`) seulement si le payeur l’a choisi ; levé par toute déclaration, un refus du témoin, un retrait ou « ne plus attendre » | K2, critère W-06 |
+| Le témoin voit l’invitation, puis les pièces non sensibles (jamais Santé), chaque ouverture journalisée ; seul le payeur lit la déclaration | Critère W-07 |
 
 ### 5.6 Identité visuelle
 
