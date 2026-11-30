@@ -9,3 +9,7 @@ dist
 apps/mobile/dist/
 !.env.example
 *.zip
+
+# Projets natifs générés (expo run:android, expo run:ios) : jamais suivis
+apps/mobile/android/
+apps/mobile/ios/
