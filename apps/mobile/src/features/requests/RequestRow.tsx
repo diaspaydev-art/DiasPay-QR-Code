@@ -19,7 +19,7 @@ export const verticalIcon = (v: string): keyof typeof ICONS => (v === 'EDUCATION
  * Lot D (T3) — Ligne d’une demande envoyée (P4, F3-01) : objet, payeur (nom affiché ou « invité »), libellé du Dr de
  * l’échéance mise en avant, « En retard » à côté, montant de cette échéance. Ouvre la fiche de suivi.
  */
-export function RequestRow({ r }: { r: RequesterRequest }): ReactNode {
+export function RequestRow({ r, focused }: { r: RequesterRequest; focused?: boolean }): ReactNode {
   const { t, locale, money } = useI18n();
   const now = new Date();
   const tr = featured(r, now);
@@ -29,7 +29,7 @@ export function RequestRow({ r }: { r: RequesterRequest }): ReactNode {
   const title = r.tranches.length > 1 && tr ? `${r.purpose}, ${t('instalmentOf', { n: tr.seq, total: r.tranches.length }).toLowerCase()}` : r.purpose;
   const amount = money({ amountMinor: tr?.amountMinor ?? r.totalAmountMinor, currency: r.currency });
   return (
-    <Card style={st.row} onPress={() => router.push(r.vertical === SALE_MODULE_CODE && r.tranches[0] ? `/sale/${r.tranches[0].id}` : `/sent/${r.txId}`)}
+    <Card style={[st.row, focused ? st.focus : null]} onPress={() => router.push(r.vertical === SALE_MODULE_CODE && r.tranches[0] ? `/sale/${r.tranches[0].id}` : `/sent/${r.txId}`)}
       accessibilityLabel={[verticalLabel(r.vertical, locale), title, payer, label, tracking?.overdue ? t('overdue') : '', amount].filter(Boolean).join(', ')}>
       <View style={st.icon}><Icon name={verticalIcon(r.vertical)} size={22} color={palette.green} /></View>
       <View style={{ flex: 1, gap: 3 }}>
@@ -47,6 +47,8 @@ export function RequestRow({ r }: { r: RequesterRequest }): ReactNode {
 
 const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // Dossier qui vient d’être envoyé (retour après l’envoi) : fond vert pâle.
+  focus: { backgroundColor: palette.greenTint, marginHorizontal: -spacing.sm, paddingHorizontal: spacing.sm },
   icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: '#EEF1EC', alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.small, color: palette.muted },

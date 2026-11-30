@@ -13,6 +13,7 @@ const ITEMS: Array<{ href: string; key: Key; adminOnly?: boolean }> = [
   { href: '/preuves', key: 'nav.preuves' },
   { href: '/enrolements', key: 'nav.enrolements' },
   { href: '/litiges', key: 'nav.litiges', adminOnly: true },
+  { href: '/signalements', key: 'nav.signalements' },
   { href: '/journal', key: 'nav.journal' },
 ];
 

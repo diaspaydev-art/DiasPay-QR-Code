@@ -31,7 +31,7 @@ test('litige après un paiement direct, en faveur du payeur : issues valides seu
   await line.click();
   const panel = page.locator('aside.panel');
   await expect(panel.getByRole('heading', { name: 'Prestation non réalisée' })).toBeFocused();
-  await expect(panel).toContainText('Tranche 1 · 300 000 FCFA');
+  await expect(panel).toContainText('Échéance 1 · 300 000 FCFA');
   await expect(panel).toContainText('L’élève n’a pas reçu les cours prévus.');
   await expect(panel).toContainText('Les cours ont commencé le 4 novembre');
   await expect(panel).toContainText('Prestataire informé');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DASHBOARD_GROUPS } from '@diaspay/domain';
@@ -9,19 +9,26 @@ import type { Key } from '@/i18n/messages';
 import { useMyRequestsQuery } from '@/state/queries';
 import { EmptyState, QueryGate } from '@/ui/states';
 import { Text } from '@/ui/text';
-import { groupCounts, sortForDashboard } from './model';
+import { focusGroup, groupCounts, sortForDashboard } from './model';
 import { RequestRow } from './RequestRow';
 
 /**
  * Lot D (T3) — P4 « Mes demandes » : trois groupes avec leur nombre (À traiter, En cours, Terminées), puis les demandes du
  * groupe choisi, avec les libellés du Dr et « En retard ». Mis à jour par le temps réel (S-01, S-02).
+ * Finition (T2) : `focus` (retour après l’envoi d’un dossier) ouvre le groupe du dossier et le met en évidence.
  */
-export function RequesterDashboard(): ReactNode {
+export function RequesterDashboard({ focus }: { focus?: string } = {}): ReactNode {
   const { t } = useI18n();
   const q = useMyRequestsQuery();
   const list = q.data ?? [];
   const counts = groupCounts(list);
   const [group, setGroup] = useState<DashboardGroup>('TO_DO');
+  // Le dossier envoyé peut arriver après le premier affichage : son groupe est choisi une fois, dès qu’il est connu.
+  const target = focusGroup(list, focus);
+  const applied = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (target && applied.current !== focus) { applied.current = focus; setGroup(target); }
+  }, [target, focus]);
   const shown = sortForDashboard(list.filter((r) => r.group === group));
   return (
     <View style={{ gap: spacing.md }}>
@@ -39,7 +46,7 @@ export function RequesterDashboard(): ReactNode {
       </View>
       <QueryGate query={q} rows={3}>
         {q.data !== undefined && shown.length === 0 ? <EmptyState title={t(`groupEmpty_${group}` as Key)} text={t('groupEmptyText')} /> : null}
-        <View>{shown.map((r) => <RequestRow key={r.txId} r={r} />)}</View>
+        <View>{shown.map((r) => <RequestRow key={r.txId} r={r} focused={r.txId === focus} />)}</View>
       </QueryGate>
     </View>
   );

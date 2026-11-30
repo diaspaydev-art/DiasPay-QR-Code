@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, RefreshControl } from 'react-native';
 import { Text, TextInput } from './text';
 import type { StyleProp, TextInputProps, ViewStyle } from 'react-native';
@@ -73,15 +73,17 @@ export function Icon({ name, size = 24, color = palette.ink, accessibilityLabel 
   );
 }
 
-export function Screen({ children, scroll = true, footer, style, refreshing, onRefresh }: {
+export function Screen({ children, scroll = true, footer, style, refreshing, onRefresh, scrollRef }: {
   children: ReactNode; scroll?: boolean; footer?: ReactNode; style?: StyleProp<ViewStyle>;
   /** Actualisation manuelle (tirer vers le bas). */
   refreshing?: boolean; onRefresh?: () => void;
+  /** Défilement commandé par l’écran (finition, T3 : bandeau du témoin qui mène à sa carte). */
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
       {scroll
-        ? <ScrollView contentContainerStyle={[s.scroll, style]} keyboardShouldPersistTaps="handled"
+        ? <ScrollView ref={scrollRef} contentContainerStyle={[s.scroll, style]} keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.green} colors={[palette.green]} /> : undefined}>{children}</ScrollView>
         : <View style={[s.scroll, { flex: 1 }, style]}>{children}</View>}
       {footer ? <View style={s.footer}>{footer}</View> : null}

@@ -12,6 +12,18 @@ export function canAddWitness(v: RequestView): boolean {
 /** Témoins montrés au payeur : un témoin retiré disparaît de la carte (il reste dans l’historique). */
 export const shownWitnesses = (v: RequestView): PayerWitness[] => v.witnesses.filter((w) => !w.removed);
 
+/**
+ * Finition (T3, liste de contrôle point 77) : témoins dont la réponse est signalée en haut de l’espace de vérification,
+ * à la déclaration (toute nature) et au refus de l’invitation seulement (décision Q3) ; jamais à la simple acceptation.
+ */
+export const witnessNotices = (v: RequestView): PayerWitness[] => shownWitnesses(v).filter((w) => w.status === 'DECLINED' || !!w.declaredAt);
+
+/** Ton du bandeau : alerte dès qu’une réponse signale une anomalie, ne peut pas confirmer, ou déclare un lien ; vert si tout confirme. */
+export function noticeTone(list: readonly PayerWitness[]): 'ok' | 'wait' | 'alert' {
+  if (list.some((w) => w.hasLink || w.status === 'ANOMALY' || w.status === 'REFUSED')) return 'alert';
+  return list.length > 0 && list.every((w) => w.status === 'CONFIRMED') ? 'ok' : 'wait';
+}
+
 /** Libellé de la pastille : invitation, réponse ou nature de la déclaration (jamais « certifié », W-05). */
 export const witnessStatusKey = (s: WitnessStatus): string => `witnessStatus_${s}`;
 /** Ton de la pastille : confirme (vert), en partie ou en attente (jaune), anomalie ou ne peut pas confirmer (alerte). */

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
@@ -51,10 +51,17 @@ export function party(who: Party): Promise<SupabaseApi> {
   return apis.get(who)!;
 }
 
-// PDF minimal (1 page) et PNG 1×1 : contenus réels envoyés au bucket.
+// PDF minimal (1 page) : contenu réel envoyé au bucket.
 const PDF = 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqIDIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iaiAzIDAgb2JqPDwvVHlwZS9QYWdlL01lZGlhQm94WzAgMCAzIDNdPj5lbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAwIFI+Pg==';
-export function pdf(kind: string, name = `${kind.toLowerCase()}.pdf`) {
-  return { kind: kind as never, name, mimeType: 'application/pdf', sizeBytes: Math.floor(PDF.length * 3 / 4), uri: `data:application/pdf;base64,${PDF}` };
+const PDF_BYTES = Buffer.from(PDF, 'base64');
+/**
+ * Finition : chaque pièce a un contenu unique (une ligne de commentaire PDF aléatoire ajoutée), donc sa propre empreinte :
+ * les exécutions successives ne remplissent pas la file des signalements de « pièces réutilisées ». same: true garde le
+ * fichier commun, pour les seuls tests de réutilisation.
+ */
+export function pdf(kind: string, name = `${kind.toLowerCase()}.pdf`, opts: { same?: boolean } = {}) {
+  const bytes = opts.same ? PDF_BYTES : Buffer.concat([PDF_BYTES, Buffer.from(`\n%${randomBytes(8).toString('hex')}\n`)]);
+  return { kind: kind as never, name, mimeType: 'application/pdf', sizeBytes: bytes.length, uri: `data:application/pdf;base64,${bytes.toString('base64')}` };
 }
 
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -97,6 +104,8 @@ export interface DossierSpec {
   payerPhone?: string;
   provider?: { id?: string; name: string; invitedPhone?: string };
   tranches?: Array<{ label: string; amountMinor: number; dueInDays: number }>;
+  /** Pièces au contenu commun (tests de réutilisation seulement) ; sinon chaque pièce est unique. */
+  sameFile?: boolean;
 }
 
 /** Dossier en attente de revue du bureau (PENDING_REVIEW) : module en ALWAYS le temps du test. */
@@ -129,13 +138,15 @@ async function submitDossier(spec: DossierSpec): Promise<Transaction> {
     ...emptyDraft(id, new Date()), vertical, amountMinor: spec.amountMinor, currency: 'XAF', purpose: spec.purpose,
     ...(vertical === 'HEALTH' ? { beneficiaryReference: 'AWA-E2E' } : { beneficiaryName: 'Awa (e2e)' }),
     desiredDate: tranches[0]!.dueDate, counterpartyPhone: spec.payerPhone ?? (spec.by === 'PAYER' ? undefined : PHONES.PAYER.phone),
+    // Finition (T5) : demande créée par le payeur pour lui-même (comme l’application, lot A) : un autre initiateur que le demandeur.
+    ...(spec.by === 'PAYER' ? { creatorRole: 'PAYER' as const } : {}),
     provider: spec.provider ?? { name: 'Collège Les Manguiers' },
     planType: tranches.length > 1 ? 'PARTIAL' : 'SINGLE', tranches, step: 'recap',
   } as NeedDraft;
   await api.saveDraft(draft);
-  if (vertical === 'EDUCATION') await api.attachDocument(id, pdf('ENROLMENT_CERTIFICATE', 'attestation_inscription.pdf'));
-  if (vertical === 'HEALTH') { await api.attachDocument(id, pdf('QUOTE', 'devis.pdf')); }   // K13 (0022) : le devis seul
-  if (vertical === 'RENT') await api.attachDocument(id, pdf('LEASE', 'bail.pdf'));
+  if (vertical === 'EDUCATION') await api.attachDocument(id, pdf('ENROLMENT_CERTIFICATE', 'attestation_inscription.pdf', { same: spec.sameFile }));
+  if (vertical === 'HEALTH') { await api.attachDocument(id, pdf('QUOTE', 'devis.pdf', { same: spec.sameFile })); }   // K13 (0022) : le devis seul
+  if (vertical === 'RENT') await api.attachDocument(id, pdf('LEASE', 'bail.pdf', { same: spec.sameFile }));
   return api.submitNeed(id);
 }
 
@@ -218,3 +229,18 @@ export function seedEnrolment(legalName: string, owner?: string): string {
   if (!id) throw new Error('seed-enrolment : identifiant du dossier introuvable');
   return id;
 }
+
+/**
+ * Finition (T5) : activité suspecte d’un compte (supabase/seed-signal.sql par scripts/db.sh seed-signal) : « trop de
+ * références inconnues ». Renvoie l’identifiant du signalement et la référence du compte affichée par l’écran.
+ */
+export function seedSignal(owner: string): { signal: string; account: string } {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const out = execFileSync(join(root, 'scripts', 'db.sh'), ['seed-signal', owner], { cwd: root, stdio: 'pipe' }).toString();
+  const m = /(ACC-\d+)\s*\|\s*([0-9a-f]{8})/.exec(out);
+  if (!m) throw new Error('seed-signal : signalement introuvable dans la sortie');
+  return { signal: m[1]!, account: m[2]! };
+}
+
+/** Référence d’une opération telle que le bureau l’affiche (_tx_ref : 8 premiers caractères de l’identifiant, en majuscules). */
+export const txRef = (id: string): string => id.replace(/-/g, '').slice(0, 8).toUpperCase();

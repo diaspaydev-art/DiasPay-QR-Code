@@ -113,6 +113,23 @@ prestation sont refusés, sauf en développement (`expo start`) et dans l’expo
 - **Tests** : SQL `13_lotf.sql` ; contrat (témoin bloquant, déclaration, lien, retrait) ; bout en bout avec deux contextes
   (payeur et témoin). Photo jointe depuis le téléphone : liste de contrôle, point 81.
 
+## Finition avant le pilote
+
+Aucune fonctionnalité nouvelle : points relevés aux revues des lots A à F, cohérence des écrans, préparation des tests sur
+téléphone. Décisions FIN-1 à FIN-9 dans `docs/decisions.md`.
+
+- **Onglet Transactions** : trois filtres (Toutes, À payer, Envoyées) et lignes de la maquette F3-02 ; après l’envoi d’un
+  dossier, retour sur « Envoyées », dossier mis en évidence dans son groupe.
+- **Témoin** : sa déclaration ou son refus est signalé en haut de l’espace de vérification du payeur, sans défiler.
+- **Empreinte obligatoire** pour toute pièce (migration 0055, `require_content_hash = true`).
+- **Bureau, « Signalements »** (migrations 0056 et 0057, maquette W-06) : activité suspecte d’un compte et pièce réutilisée par un
+  autre initiateur ; suspendre, classer sans suite, lever la suspension, toujours avec un motif, journalisés ; jamais par
+  un validateur partie. Données de test : `scripts/db.sh seed-signal <adresse>`.
+- **Cohérence** : « échéance » et « demande » (plus jamais « tranche » à l’écran), « contestation » dans l’application,
+  espaces insécables du français ajoutées par `t()`, textes qui disent quoi faire, mouvement réduit respecté.
+- **Tests** : SQL `14_finition.sql` ; `apps/mobile/test/finition.test.ts` ; Playwright `signalements.spec.ts` ; tests sur
+  téléphone, lots A à F et finition : [`docs/tests-telephone.md`](docs/tests-telephone.md).
+
 ## Parcours de démarrage (lot 1)
 | Situation | Parcours |
 |---|---|

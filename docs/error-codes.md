@@ -196,6 +196,13 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `WITNESS_NOT_FOUND` | S, C | Invitation ou témoin introuvable : témoin retiré, invitation d’un autre utilisateur, ou payeur d’une autre opération (même réponse) |
 | `WITNESS_CLOSED` | D, S | Le témoin a déjà répondu, déclaré ou a été retiré ; la demande n’attend plus de déclaration (payée, refusée, annulée) ; une déclaration ou un témoin ne se modifie ni ne se supprime |
 
+## Signalements (finition, 0056)
+
+Aucun code nouveau. `signal_queue` et `signal_history` exigent un validateur (`VALIDATOR_ONLY`). `decide_signal` renvoie des codes existants : signalement ou action inconnus (`VALIDATION`), motif trop court
+(`REASON_REQUIRED`), signalement introuvable (`NOT_FOUND`), validateur partie à l’opération ou titulaire du compte
+(`VALIDATOR_IS_PARTY`), signalement déjà traité (`ALREADY_DECIDED`), opération qui n’est plus active ou suspension
+impossible (`TX_NOT_ACTIVE`, `TRANSITION_UNKNOWN`), contestation en cours (`DISPUTE_OPEN`).
+
 ## Démonstration
 
 | Code | Origine | Signification |

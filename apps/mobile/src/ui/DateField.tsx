@@ -7,6 +7,7 @@ import { palette } from '@diaspay/ui-tokens';
 import { dateFieldStyles as st } from './DateField.styles';
 import type { DateFieldProps } from './DateField.types';
 import { useI18n } from '../i18n';
+import { sheetAnimation, useReducedMotion } from './motion';
 
 export type { DateFieldProps };
 
@@ -15,6 +16,7 @@ const toIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 
 /** Sélecteur de date natif : boîte de dialogue sur Android, roue dans une feuille sur iOS. */
 export function DateField({ label, value, onChange, minimumDate, error, placeholder, clearable }: DateFieldProps) {
+  const reducedMotion = useReducedMotion();   // finition : aucune feuille qui glisse si le mouvement est réduit
   const { t, locale, date } = useI18n();
   const [open, setOpen] = useState(false);
   const [temp, setTemp] = useState<Date>(() => toDate(value ?? minimumDate ?? toIso(new Date())));
@@ -49,7 +51,7 @@ export function DateField({ label, value, onChange, minimumDate, error, placehol
         ? <DateTimePicker mode="date" value={temp} minimumDate={min} onChange={onPicked} />
         : null}
       {Platform.OS === 'ios' ? (
-        <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <Modal visible={open} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={() => setOpen(false)}>
           <View style={st.backdrop}>
             <View style={st.sheet}>
               <DateTimePicker mode="date" display="inline" value={temp} minimumDate={min} onChange={onPicked} locale={locale === 'fr' ? 'fr-FR' : 'en-GB'} accentColor={palette.green} />

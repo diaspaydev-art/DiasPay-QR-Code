@@ -41,6 +41,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -48,17 +49,28 @@ import { chromium } from 'playwright-core';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = path.join(ROOT, 'apps/mobile');
 const FIXTURES = path.join(ROOT, 'scripts/fixtures');
+/**
+ * Finition : copie du PDF de test au contenu unique (une ligne de commentaire PDF aléatoire ajoutée), même nom de fichier :
+ * chaque envoi a sa propre empreinte et la file des signalements ne se remplit pas de « pièces réutilisées » d’une exécution
+ * à l’autre. (La photo n’est pas concernée : l’application la réencode, et les pièces des témoins ne sont pas comparées.)
+ */
+function uniquePdf(name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'diaspay-e2e-piece-'));
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, Buffer.concat([fs.readFileSync(path.join(FIXTURES, name)), Buffer.from(`\n%${randomBytes(8).toString('hex')}\n`)]));
+  return file;
+}
 const OUT = path.join(os.tmpdir(), 'diaspay-e2e-supabase');
 const DIST = path.join(OUT, 'dist');
 const DIST_EMPTY = path.join(OUT, 'dist-unconfigured');
 const DIST_EMPTY_INTERNAL = path.join(OUT, 'dist-unconfigured-internal');
 const DIST_SCAN_PROD = path.join(OUT, 'dist-e2e-scan-production');
-const URL = process.env.SUPABASE_TEST_URL;
+const SUPABASE_URL = process.env.SUPABASE_TEST_URL;   // pas « URL » : masquerait l’objet URL standard
 const KEY = process.env.SUPABASE_TEST_ANON_KEY;
 const PHONE = '+33639980011';
 /** Lot B : mot de passe des comptes de test e-mail (seed-staff), fourni par celui qui lance le test ; jamais lu dans un fichier. */
 const STAFF_PASSWORD = process.env.E2E_STAFF_PASSWORD ?? '';
-if (!URL || !KEY) { console.error('SUPABASE_TEST_URL et SUPABASE_TEST_ANON_KEY sont requis (pnpm test:e2e:supabase).'); process.exit(2); }
+if (!SUPABASE_URL || !KEY) { console.error('SUPABASE_TEST_URL et SUPABASE_TEST_ANON_KEY sont requis (pnpm test:e2e:supabase).'); process.exit(2); }
 if (!STAFF_PASSWORD) { console.error('E2E_STAFF_PASSWORD absent de l’environnement. Depuis la racine : ( set -a; . ./.env.local; set +a; pnpm test:e2e:supabase )'); process.exit(2); }
 
 const { createClient } = createRequire(path.join(ROOT, 'packages/api-client/package.json'))('@supabase/supabase-js');
@@ -80,7 +92,7 @@ async function withRateLimitRetry(label, fn) {
 }
 
 async function testSession(phone = PHONE) {
-  const sb = createClient(URL, KEY, { auth: { persistSession: false } });
+  const sb = createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } });
   await withRateLimitRetry('connexion du compte de test', () => sb.auth.signInWithOtp({ phone }));
   const { data, error: e2 } = await sb.auth.verifyOtp({ phone, token: '123456', type: 'sms' });
   if (e2 || !data.session) throw new Error(`code du compte de test : ${e2?.message}`);
@@ -123,7 +135,9 @@ async function requestFromOther(purpose, providerName, from = REQUESTER_PHONE, t
     beneficiaryReference: 'RM-34', desiredDate: due, planType: instalments > 1 ? 'INSTALLMENTS' : 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
     tranches };
   for (const [fn, args] of [['save_draft', { p_draft: draft }],
-    ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000 }],
+    // Finition (T4) : empreinte obligatoire (0055) ; aléatoire, pour ne jamais signaler une pièce réutilisée entre deux exécutions.
+    ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000,
+      p_hash: randomBytes(32).toString('hex') }],
     ['submit_operation', { p_tx: id }]]) {
     const { error } = await sb.rpc(fn, args);
     if (error) throw new Error(`demande du demandeur (${fn}) : ${error.message}`);
@@ -223,7 +237,7 @@ async function ownRequest(purpose) {
     tranches: [{ label: 'Scolarité', amountMinor: '150000', dueDate: due }] };
   for (const [fn, args] of [['save_draft', { p_draft: draft }],
     ['add_document', { p_tx: id, p_kind: 'ENROLMENT_CERTIFICATE', p_path: `${id}/ENROLMENT_CERTIFICATE/certificat.pdf`, p_name: 'certificat.pdf',
-      p_mime: 'application/pdf', p_size: 1000, p_hash: 'c'.repeat(64) }],
+      p_mime: 'application/pdf', p_size: 1000, p_hash: randomBytes(32).toString('hex') }],
     ['submit_operation', { p_tx: id }]]) {
     const { error } = await sb.rpc(fn, args);
     if (error) throw new Error(`demande du payeur (${fn}) : ${error.message}`);
@@ -280,7 +294,7 @@ if (!process.argv.includes('--no-build')) {
   // Lot A (T8b) : le navigateur ne peut pas vérifier le propriétaire (biométrie ou code) ; l’export de test le déclare.
   // Export interne déclaré (ALLOW_DEMO_IN_RELEASE) : sinon la garde de publication bloque ce réglage (deviceAuthReleaseViolation).
   // Lot E (T6) : injection d’un QR lu (EXPO_PUBLIC_E2E_SCAN), permise dans cet export interne déclaré seulement.
-  exportWeb(DIST, { ...base, EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
+  exportWeb(DIST, { ...base, EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
   console.log('Export web sans configuration…');
   // EXPO_NO_DOTENV : aucun fichier .env lu ; variables vidées.
   const unconfigured = { ...base, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_API: '', EXPO_PUBLIC_SUPABASE_URL: '', EXPO_PUBLIC_SUPABASE_ANON_KEY: '' };
@@ -289,7 +303,7 @@ if (!process.argv.includes('--no-build')) {
   exportWeb(DIST_EMPTY_INTERNAL, { ...unconfigured, EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1' });
   // Lot E (T6) : export de production (sans build interne déclaré) qui contient l’injection : la garde doit le bloquer.
   console.log('Export de production avec l’injection de QR des tests…');
-  exportWeb(DIST_SCAN_PROD, { ...base, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
+  exportWeb(DIST_SCAN_PROD, { ...base, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
 }
 /** Lot E (T6) : un export contient-il la fonction d’injection des tests ? (recherche dans les fichiers JavaScript produits) */
 function bundleHasInjection(dir) {
@@ -322,7 +336,9 @@ const step = (name) => { steps.push(name); console.log('  ✓', name); };
 
 const visible = (loc) => loc.filter({ visible: true }).first();
 const byText = (text, exact = true) => visible(page.getByText(text, { exact }));
-const byLabel = (label) => visible(page.locator(`[aria-label="${label}"]`));
+/** Finition (Q6) : l’application met une espace insécable avant « : ; ? ! » ; le sélecteur accepte les deux écritures. */
+const nbsp = (label) => label.replace(/ ([:;?!»])/g, '\u00A0$1').replace(/« /g, '«\u00A0');
+const byLabel = (label) => visible(page.locator(`[aria-label="${label}"], [aria-label="${nbsp(label)}"]`));
 async function topmost(locator) {
   const n = await locator.count();
   for (let i = n - 1; i >= 0; i--) {
@@ -383,7 +399,7 @@ async function passBiometricsIfShown(next, timeout = 20_000) {
   }
 }
 async function fill(label, value) {
-  const el = visible(page.locator(`input[aria-label="${label}"], textarea[aria-label="${label}"]`));
+  const el = visible(page.locator([label, nbsp(label)].map((l) => `input[aria-label="${l}"], textarea[aria-label="${l}"]`).join(', ')));
   await el.waitFor({ timeout: 20_000 });
   await el.fill(''); await el.pressSequentially(value); await sleep(200);
 }
@@ -441,9 +457,9 @@ try {
   await tap('Clinique Sainte-Élise', false);
   await tap('Continuer');
   await tap('Continuer');   // plan : paiement unique (défaut)
-  await click(page.locator('[aria-label="Ajouter : Devis ou facture proforma"]'));
+  await click(page.locator('[aria-label^="Ajouter"][aria-label$=": Devis ou facture proforma"]'));   // espace insécable avant « : » (finition)
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Choisir un document')]);
-  await chooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await chooser.setFiles(uniquePdf('devis_hopital.pdf'));
   await see('devis_hopital.pdf', 30_000, false);
   await sleep(2500);
   await tap('Continuer');
@@ -455,17 +471,23 @@ try {
   if (hashes.length !== 1 || !/^[0-9a-f]{64}$/.test(hashes[0] ?? '')) throw new Error(`empreinte de la pièce absente : ${JSON.stringify(hashes)}`);
   step('pièce enregistrée avec son empreinte SHA-256 (serveur)');
 
-  // Liste : place dans l’opération.
-  await see('À payer par vous', 20_000, false);
-  step('liste (« À payer par vous »)');
-
-  // Lot D (T3) : « Envoyées » = tableau de bord du demandeur (P4) : trois groupes avec leur nombre ; la demande dans « En cours ».
-  await tap('Envoyées');
-  await click(page.getByRole('radio', { name: /^1 En cours$/ }));
+  // Finition (T2) : retour après l’envoi vers « Envoyées » (tableau de bord du demandeur, P4), le groupe du dossier ouvert
+  // (« En cours ») et le dossier mis en évidence ; trois filtres seulement (F3-02).
   await see(purpose, 20_000, false);
   await see('Soumise', 10_000, false);
-  step('tableau de bord du demandeur : groupes et libellé du Dr [S-01]');
+  // Groupe ouvert : l’état « sélectionné » (accessibilityState) est annoncé par VoiceOver et TalkBack, mais react-native-web
+  // 0.21 ne le traduit pas en attribut ARIA dans l’export web : le test le constate par le contenu. Le tableau s’ouvre sur
+  // « À traiter » par défaut ; le dossier soumis (« Soumise ») n’est visible sans appui que si « En cours » a été ouvert.
+  if (!new URL(page.url()).searchParams.get('filter')?.startsWith('SENT')) throw new Error(`retour après l’envoi : ${page.url()}, attendu filter=SENT`);
+  if (!(await topmost(page.getByRole('radio', { name: /^1\s*En cours$/ })))) throw new Error('retour après l’envoi : groupe « 1 En cours » absent');
+  for (const gone of ['À valider', 'Clôturées']) if (await topmost(page.getByRole('radio', { name: gone, exact: true }))) throw new Error(`filtre « ${gone} » encore présent`);
+  step('retour après l’envoi : « Envoyées », groupe « En cours », dossier mis en évidence ; libellé du Dr [S-01]');
+
+  // Liste « Toutes » (F3-02) : titre avec le type, place dans l’opération, pastille de suivi, montant à droite.
   await tap('Toutes');
+  await see('À payer par vous', 20_000, false);
+  await see(`Santé, ${purpose}`, 10_000, false);
+  step('liste « Toutes » : « Santé, objet », « À payer par vous »');
 
   // Lot C (T3) : depuis l’alerte, espace de vérification (DiasPay Link dans l’application), pièce consultée [P-01, P-02].
   await tap('Alertes');
@@ -505,18 +527,18 @@ try {
   await see('Demandé par', 20_000);
   step('reçu (« Demandé par »)');
 
-  // Litige après paiement : ouverture, libellé « Contestée », suivi.
+  // Contestation après paiement : ouverture, libellé « Contestée », suivi.
   await click(page.locator('[aria-label="Retour"]'));
   await tap('Voir l’opération');
-  await tap('Ouvrir un litige');
+  await tap('Ouvrir une contestation');
   await fill('Décrivez le problème', 'Les soins prévus n’ont pas eu lieu (test de bout en bout).');
-  await tap('Ouvrir le litige');
+  await tap('Ouvrir la contestation');
   await see('Contestée', 20_000, false);
-  await tap('Voir le litige');
-  await see('Litige ouvert', 20_000);
+  await tap('Voir la contestation');
+  await see('Contestation ouverte', 20_000);
   await see('Prestation non réalisée', 5_000);
   if (await topmost(page.getByText('Payeur (payeur)'))) throw new Error('« Ouvert par » affiche « Payeur (payeur) »');
-  step('litige : ouverture, « Contestée », suivi');
+  step('contestation : ouverture, « Contestée », suivi');
   // Retour jusqu’aux onglets (la pile contient le détail, le paiement remplacé par le détail, le litige).
   for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
 
@@ -590,7 +612,7 @@ try {
   await click(page.getByRole('button', { name: /^Répondre à / }));
   await fill('Votre réponse', 'Voici la quittance d’octobre, signée par le bailleur.');
   const [answerChooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Joindre une pièce (facultatif)')]);
-  await answerChooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await answerChooser.setFiles(uniquePdf('devis_hopital.pdf'));
   await see('Ajoutée', 30_000);
   await tap('Envoyer la réponse');
   await see('Soumise', 20_000, false);   // le payeur (API) n’a pas ouvert la demande : « Soumise »
@@ -666,7 +688,7 @@ try {
   await fill('Montant (FCFA)', '35000');
   await fill('Téléphone du payeur', '+33 6 39 98 00 11');
   const [provChooser] = await Promise.all([page.waitForEvent('filechooser'), click(page.getByRole('button', { name: /^Joindre :/ }))]);
-  await provChooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await provChooser.setFiles(uniquePdf('devis_hopital.pdf'));
   await see('Ajoutée', 30_000);
   await tap('Envoyer au payeur');
   await see('Demande envoyée', 20_000, false);
@@ -846,6 +868,20 @@ try {
 
   page = payerPage;
   await page.goto(`${main.base}/request/${own.trancheId}`, { waitUntil: 'networkidle' });
+  // Finition (T3, point 77) : la réponse du témoin est signalée en haut de l’écran, sans défilement ; un appui mène à la carte.
+  const notice = page.getByRole('button', { name: /^Réponse de votre témoin\./ });
+  await notice.waitFor({ state: 'visible', timeout: 20_000 });
+  const noticeLabel = ((await notice.getAttribute('aria-label')) ?? '').replace(/\s+/g, ' ');   // espaces insécables du français
+  if (!(await topmost(notice))) throw new Error('bandeau du témoin absent du haut de l’écran (il faudrait défiler)');
+  if (!noticeLabel.includes('Signale une anomalie') || !noticeLabel.includes('Lien déclaré : Voisin de la famille')) {
+    throw new Error(`bandeau du témoin incomplet : ${JSON.stringify(noticeLabel)}`);
+  }
+  await click(notice);
+  await sleep(1000);
+  if (!(await topmost(page.getByText('« Le secrétariat n’a pas trouvé l’inscription de Junior en classe de 4e. »', { exact: true })))) {
+    throw new Error('l’appui sur le bandeau ne mène pas à la carte du témoin');
+  }
+  step('payeur : bandeau en haut de l’espace de vérification (anomalie, lien déclaré), sans défilement ; appui : carte du témoin [point 77]');
   await see('Déclarations de témoins', 20_000);
   await see('Signale une anomalie', 5_000);
   // La carte du témoin continue sous le pied fixe (« Accepter et payer ») : défilement avant chaque lecture.

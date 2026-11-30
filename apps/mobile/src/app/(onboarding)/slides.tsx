@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n';
 import { markOnboardingSeen } from '@/state/auth';
 import { Button, IllustrationLock, IllustrationProof, IllustrationPurpose, StepDots } from '@/ui';
+import { useReducedMotion } from '@/ui/motion';
 
 const SLIDES: Array<{ title: Key; text: Key; Art: ComponentType }> = [
   { title: 'slide1Title', text: 'slide1Text', Art: IllustrationPurpose },
@@ -24,6 +25,7 @@ export default function Slides() {
   const [index, setIndex] = useState(0);
   // Hauteur mesurée de la liste : une page de liste horizontale ne s’étire pas d’elle-même (contenu centré verticalement).
   const [pageHeight, setPageHeight] = useState(0);
+  const reducedMotion = useReducedMotion();   // finition : page suivante sans défilement animé si le mouvement est réduit
   const last = index === SLIDES.length - 1;
 
   async function finish() {
@@ -32,7 +34,7 @@ export default function Slides() {
   }
   function next() {
     if (last) { void finish(); return; }
-    list.current?.scrollToOffset({ offset: (index + 1) * width, animated: true });
+    list.current?.scrollToOffset({ offset: (index + 1) * width, animated: !reducedMotion });
     setIndex(index + 1);
   }
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {

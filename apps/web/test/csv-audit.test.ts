@@ -49,13 +49,13 @@ describe('lignes du journal lisibles (maquette BO5)', () => {
     expect(eventLabel({ ...base, toStatus: 'SUBMITTED' })).toBe('Dossier soumis');
     expect(eventLabel({ ...base, toStatus: 'VALIDATED' })).toBe('Dossier validé');
     expect(eventLabel({ ...base, event: 'SYSTEM_SIMULATED', fromStatus: 'VALIDATED', toStatus: 'TOKEN_ISSUED' })).toBe('Jeton émis');
-    expect(eventLabel({ ...base, event: 'TRANCHE_ACTIVATED', toStatus: null, payload: { tranche_to: 'AWAITING_PAYMENT' } })).toBe('Tranche activée');
+    expect(eventLabel({ ...base, event: 'TRANCHE_ACTIVATED', toStatus: null, payload: { tranche_to: 'AWAITING_PAYMENT' } })).toBe('Échéance activée');
     expect(eventLabel({ ...base, event: 'SYSTEM_SIMULATED', toStatus: null, payload: { tranche_to: 'PAID_LOCKED' } })).toBe('Paiement reçu (fonds bloqués)');
   });
   it('événements communs', () => {
     expect(eventLabel({ ...base, event: 'PROVIDER_SCAN', toStatus: null })).toBe('Confirmation par scan');
     expect(eventLabel({ ...base, event: 'VALIDATION_DECISION', toStatus: null, payload: { approved: true } })).toBe('Approbation d’un validateur (montant vérifié)');
-    expect(eventLabel({ ...base, event: 'DOCUMENT_VIEWED', toStatus: null, payload: { file_name: 'devis.pdf' } })).toBe('Pièce consultée : devis.pdf');
+    expect(eventLabel({ ...base, event: 'DOCUMENT_VIEWED', toStatus: null, payload: { file_name: 'devis.pdf' } })).toBe('Pièce consultée\u00A0: devis.pdf');
     expect(eventLabel({ ...base, event: 'INCONNU', toStatus: null })).toBe('Événement INCONNU');
   });
   it('acteurs', () => {
@@ -65,7 +65,7 @@ describe('lignes du journal lisibles (maquette BO5)', () => {
   });
   it('tranches', () => {
     expect(trancheLabel(base)).toBe('—');
-    expect(trancheLabel({ ...base, trancheSeq: 1 })).toBe('Tranche 1');
+    expect(trancheLabel({ ...base, trancheSeq: 1 })).toBe('Échéance 1');
     expect(trancheLabel({ ...base, event: 'SYSTEM_SIMULATED', toStatus: 'TOKEN_ISSUED' })).toBe('Toutes');
   });
 });

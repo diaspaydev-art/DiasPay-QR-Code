@@ -61,9 +61,9 @@ begin
     insert into tranches(tx_id, seq, label, amount_minor, due_date, release_mode, contest_hours) values
       (v_tx, 1, 'Signature de l’acte notarié', 4000000, null, 'EVIDENCE_REVIEW', 0),
       (v_tx, 2, 'Remise du titre foncier', 8500000, null, 'EVIDENCE_REVIEW', 0);
-    insert into documents(tx_id, kind, storage_path, mime_type, size_bytes, uploaded_by, file_name) values
-      (v_tx, 'SUPPORTING_DOCUMENT', v_tx || '/SUPPORTING_DOCUMENT/promesse_de_vente.pdf', 'application/pdf', 182000, v_req, 'promesse_de_vente.pdf'),
-      (v_tx, 'EVIDENCE', v_tx || '/EVIDENCE/acte_notarie.pdf', 'application/pdf', 524000, coalesce(v_prov, v_req), 'acte_notarie.pdf');
+    insert into documents(tx_id, kind, storage_path, mime_type, size_bytes, uploaded_by, file_name, content_hash) values
+      (v_tx, 'SUPPORTING_DOCUMENT', v_tx || '/SUPPORTING_DOCUMENT/promesse_de_vente.pdf', 'application/pdf', 182000, v_req, 'promesse_de_vente.pdf', encode(extensions.digest(random()::text, 'sha256'), 'hex')),
+      (v_tx, 'EVIDENCE', v_tx || '/EVIDENCE/acte_notarie.pdf', 'application/pdf', 524000, coalesce(v_prov, v_req), 'acte_notarie.pdf', encode(extensions.digest(random()::text, 'sha256'), 'hex'));
   end if;
 
   select id into v_tr from tranches where tx_id = v_tx order by seq limit 1;

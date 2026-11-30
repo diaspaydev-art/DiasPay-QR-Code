@@ -8,7 +8,7 @@
 4. `EXPO_PUBLIC_HELP_URL` et `EXPO_PUBLIC_TERMS_URL` pointent vers les pages publiées du centre d’aide et des conditions.
 5. `pnpm -r test`, `pnpm --filter @diaspay/mobile typecheck` et `pnpm --filter @diaspay/mobile exec expo export --platform web` passent.
 6. Le numéro de version (`expo.version` dans `app.json`) a été incrémenté ; l’écran Profil › À propos l’affiche.
-7. Une photo envoyée depuis un téléphone réel (localisation activée) ne contient pas de coordonnées GPS (`exiftool -gps:all <fichier>` : aucune ligne).
+7. Une photo envoyée depuis un téléphone réel (localisation activée) ne contient pas de coordonnées GPS (`exiftool -gps:all <fichier>` : aucune ligne) ; ligne 2.3 de `docs/tests-telephone.md`.
 
 ## Serveur Supabase (lot 4)
 
@@ -120,7 +120,7 @@
 
 68. **Pièces de réponse** : aucune politique d’insertion directe dans `documents` (`docs_insert_info` absente) ; côté stockage, seules `dossiers_insert_info_answer` et `dossiers_read_info_answer` (0052 ; initiateur, question en cours, sous-dossier `INFO_ANSWER`) autorisent l’envoi d’un fichier de réponse (décision D-2) : `select policyname from pg_policies where tablename in ('documents','objects') and policyname like '%info%'`.
 69. **Annulation** : `transition_tx(…, 'CANCELLED')` refuse pendant un paiement (`PAYMENT_IN_PROGRESS`, 0051) ; aucune annulation d’une seule échéance d’un plan (décision D-3).
-70. **Onglet Transactions** : ramené aux trois filtres de la maquette (Toutes, À payer, Envoyées) avant le pilote ; le retour après l’envoi d’un dossier mène à « Envoyées » (décision D-6).
+70. ~~**Onglet Transactions** : ramené aux trois filtres de la maquette~~ : fait pendant la finition (décision FIN-1). Trois filtres (Toutes, À payer, Envoyées) ; le retour après l’envoi d’un dossier mène à « Envoyées », dossier mis en évidence. Écart accepté pour le pilote : une ligne par opération, avec son échéance en cours.
 71. **Accueil du prestataire** : décomptes réels seulement (en attente de décision, payées ce mois), aucune statistique ; « Nouvelle demande de paiement » réservée aux niveaux N2 et N3 côté serveur (`ENROLMENT_REQUIRED`).
 
 ## Vente en magasin (lot E)
@@ -132,10 +132,16 @@
 
 ## Témoins (lot F)
 
-76. **Empreinte obligatoire en production** (décision F-10, finition, commit dédié) : `require_content_hash = true` en production, après mise à jour des jeux d’essai des suites 00 à 08, du contrôle de la suite 04 et de `supabase/seed-evidence.sql`. Contrôle : `select value from app_config where key = 'require_content_hash'` renvoie `true`.
-77. **Finition : réponse d’un témoin visible en haut de l’espace de vérification**. Quand un témoin a répondu (accepté, décliné ou déclaré), le signaler en haut de l’espace de vérification du payeur : la carte complète est sous le pied fixe (« Accepter et payer »), un payeur pourrait la manquer.
+76. **Empreinte obligatoire en production** : fait par la migration `0055` (décision FIN-3). Contrôle : `select value from app_config where key = 'require_content_hash'` renvoie `true` ; `scripts/prod-readiness.sql` signale toute autre valeur.
+77. ~~**Réponse d’un témoin visible en haut de l’espace de vérification**~~ : fait pendant la finition (décision FIN-2). Bandeau visible sans défiler, à la déclaration et au refus ; vérification sur téléphone, ligne 10.5 de `docs/tests-telephone.md`.
 78. **Consentement du témoin validé** par le conseil juridique (paramètre ouvert 19) : la version validée est publiée dans `consent_texts` sous un nouveau numéro, et `WITNESS_CONSENT_VERSION` et `WITNESS_CONSENT_TEXT` la reprennent (le test unitaire du lot F compare le texte de l’application à la migration).
 79. **Délai de réponse du témoin** (paramètre ouvert 18) : sans valeur, aucune invitation n’expire ; le payeur garde « Retirer le témoin » et « Ne plus attendre » (décision F-5).
 80. **Pièces du témoin** : `select count(*) from documents where kind = 'WITNESS_EVIDENCE' and (content_hash is null or witness_id is null)` renvoie `0` ; seules les règles `dossiers_insert_witness`, `dossiers_read_witness_upload` et `dossiers_read_witness` (0054) ouvrent le sous-dossier `WITNESS` du stockage au témoin.
 81. **Sur téléphone** (non couvert par les tests automatiques) : invitation ouverte depuis l’alerte ; photo jointe à une déclaration (réencodage, empreinte) ; « Vérifier mon identité » depuis une invitation sous N1, puis retour à l’invitation.
+
+## Finition avant le pilote
+
+82. **Tests sur téléphone faits** : chaque ligne de `docs/tests-telephone.md` cochée sur un iPhone et sur un Android, écarts reportés avec leur numéro de ligne. Remettre ensuite `sim_payment_scenario` à `SUCCESS` et retirer tout `step_up_threshold` posé à la main (lignes 5.7 et 5.8).
+83. **Signalements** (décision FIN-4) : `scripts/db.sh seed-signal` jamais exécuté en production (il refuse hors `mock_mode`) ; aucun droit direct sur `signal_decisions` : `select has_table_privilege('authenticated', 'public.signal_decisions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')` renvoie `false` (0057, lecture par les fonctions) ; `select has_function_privilege('anon', 'decide_signal(text, text, text)', 'execute')` renvoie `false`. La file est revue par l’équipe avant l’ouverture du pilote : chaque ligne venue des tests est classée sans suite, avec un motif.
+84. **Vocabulaire** (décision FIN-5) : « tranche » n’apparaît sur aucun écran, en français comme en anglais (« instalment », « request ») ; l’export CSV du journal a la colonne « Échéance » (et non plus « Tranche »).
 

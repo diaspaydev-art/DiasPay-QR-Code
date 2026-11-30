@@ -166,6 +166,11 @@ Comptes de test (`supabase/seed-staff.sql`, mot de passe `E2E_STAFF_PASSWORD`) :
 
 Les dossiers sont créés comme par l’application mobile, avec les numéros réservés aux tests (+33 6 39 98 00 11 à 13, code 123456), puis supprimés par `demo_reset`.
 
+Chaque pièce envoyée par les tests a un contenu unique (quelques octets aléatoires ajoutés), pour ne pas remplir l’écran
+« Signalements » de pièces réutilisées ; seul le test de réutilisation de `signalements.spec.ts` joint volontairement le même
+fichier à deux dossiers (`sameFile`). Ce test, et celui du compte suspect (`scripts/db.sh seed-signal`, appelé par le test),
+classent ou lèvent ce qu’ils créent.
+
 Pendant quelques secondes, le test du second facteur passe `require_staff_mfa` à `'true'` sur le projet de développement. Il remet toujours la valeur à `'false'`, même en cas d’échec. Ne pas lancer la suite pendant une démonstration sur ce projet.
 
 ## Écarts avec la maquette
@@ -175,3 +180,16 @@ Pendant quelques secondes, le test du second facteur passe `require_staff_mfa` �
 - **Filtres** : verticale, statut, recherche et tri par ancienneté sur l’écran des dossiers ; filtre « Ouverts / Résolus » sur l’écran des litiges. La maquette ne les montre pas : ils sont demandés par le cahier.
 - **Libellés des contrôles** selon le résultat : « Pièces complètes » ou « Pièces obligatoires manquantes », « Doublon possible à vérifier » ou « Aucun doublon ».
 - **Acteurs du journal** : le rôle suit chaque nom, par exemple « Validateur A (validateur) ». La maquette n’affiche pas le rôle du personnel.
+
+## Signalements (finition, décision FIN-4)
+
+Écran `/signalements`, ouvert à tout validateur et administrateur (maquette W-06). Deux sources :
+
+- **compte** : activité suspecte (trop de résolutions de référence échouées, `security_events`) ; action : « Classer sans suite » ;
+- **pièce réutilisée** : même empreinte qu’une pièce plus ancienne d’une autre opération, venue d’un autre initiateur ;
+  actions : « Suspendre l’opération », « Classer sans suite », puis « Lever la suspension ».
+
+Chaque décision exige un motif et reste au journal (`signal_decisions`, en ajout seul, lisible par les fonctions seulement :
+`signal_history` pour l’historique ; journal de l’opération pour une pièce). Un validateur partie à l’opération, ou titulaire du compte signalé, voit la ligne sans action
+(`VALIDATOR_IS_PARTY` côté serveur).
+

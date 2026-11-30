@@ -4,6 +4,7 @@ import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { Button, Divider, Icon, Row } from '@/ui';
 import { Text } from '@/ui/text';
+import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 /**
  * F5-08 — Volet de confirmation : montant et bénéficiaire rappelés, puis la vérification de l’appareil (biométrie, sinon
@@ -12,10 +13,11 @@ import { Text } from '@/ui/text';
 export function ConfirmSheet({ visible, amount, paidTo, forWhom, busy, onConfirm, onCancel }: {
   visible: boolean; amount: string; paidTo: string; forWhom: string; busy: boolean; onConfirm: () => void; onCancel: () => void;
 }): ReactNode {
+  const reducedMotion = useReducedMotion();   // finition : aucune feuille qui glisse si le mouvement est réduit
   const { t } = useI18n();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
-      <Pressable style={st.backdrop} onPress={busy ? undefined : onCancel} accessibilityLabel={t('cancel')} />
+    <Modal visible={visible} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={onCancel}>
+      <Pressable accessibilityRole="button" style={st.backdrop} onPress={busy ? undefined : onCancel} accessibilityLabel={t('cancel')} />
       <View style={st.sheet} accessibilityViewIsModal>
         <View style={st.icon}><Icon name="user" size={44} color={palette.green} /></View>
         <Text style={st.title} accessibilityRole="header">{t('confirmPayTitle')}</Text>

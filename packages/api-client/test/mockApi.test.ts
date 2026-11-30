@@ -148,18 +148,13 @@ describe('MockApi', () => {
     expect((await api.getTransaction('tx-health')).status).toBe('CLOSED');
     expect((await api.journal('tx-health')).map((e) => e.event)).toContain('TX_CLOSED');
   });
+  // Finition (T2) : les filtres « En cours », « À valider » et « Clôturées » sont retirés (F3-02 : Toutes, À payer, Envoyées).
   it('filtres et index de tranche', async () => {
     const { api } = make();
     const all = await api.listTransactions();
-    expect(filterTransactions(all, 'ACTIVE').map((t) => t.id)).toEqual(['tx-school', 'tx-health', 'tx-rent', 'tx-land']);
-    expect(filterTransactions(all, 'REVIEW').map((t) => t.id)).toEqual([]);
-    expect(filterTransactions(all, 'CLOSED').map((t) => t.id)).toEqual([]);
+    expect(filterTransactions(all, 'ALL').map((t) => t.id)).toEqual(all.map((t) => t.id));
     expect(currentTrancheIndex(all.find((t) => t.id === 'tx-rent')!)).toBe(4);
     expect(currentTrancheIndex(all.find((t) => t.id === 'tx-land')!)).toBe(2); // fonds bloqués : demande non finale
-    // Une demande d’informations met le dossier « en vérification ».
-    api.setUser({ id: 'u-marie', role: 'PAYER', phone: '+33600000101' });
-    await api.requestInfo((await api.getTransaction('tx-health')).tranches[0]!.id, 'Merci de préciser la date de l’opération');
-    expect(filterTransactions(await api.listTransactions(), 'REVIEW').map((t) => t.id)).toEqual(['tx-health']);
   });
   it('notifie les abonnés à chaque changement', async () => {
     const { api } = makeConditional();

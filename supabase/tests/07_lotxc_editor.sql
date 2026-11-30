@@ -100,7 +100,7 @@ select t.check((select beneficiary_reference from transactions where id = 'fdc10
 
 -- ---------- Soumission d’un brouillon falsifié (données antérieures à 0024, posées hors RLS) ----------
 select t.login('fdc00000-0000-4000-8000-000000000001');
-select add_document('fdc10000-0000-4000-8000-000000000001', 'QUOTE', 'fdc10000-0000-4000-8000-000000000001/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000001', 'QUOTE', 'fdc10000-0000-4000-8000-000000000001/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 -- Nom falsifié sur un module REFERENCE_ONLY (K13) : refusé.
 select t.admin();
 update transactions set beneficiary_name = 'Rose Mbarga' where id = 'fdc10000-0000-4000-8000-000000000001';
@@ -118,7 +118,7 @@ select t.check((select settlement_mode from transactions where id = 'fdc10000-00
 -- Initiateur falsifié : refusé pour le complice (INITIATOR_MISMATCH) comme pour le créateur (INITIATOR_ONLY).
 select t.login('fdc00000-0000-4000-8000-000000000001');
 select t.ok($$select save_draft(t.health_draft('fdc10000-0000-4000-8000-000000000002'))$$, 'T3 : second brouillon créé');
-select add_document('fdc10000-0000-4000-8000-000000000002', 'QUOTE', 'fdc10000-0000-4000-8000-000000000002/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000002', 'QUOTE', 'fdc10000-0000-4000-8000-000000000002/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.admin();
 update transactions set initiator_id = 'fdc00000-0000-4000-8000-000000000002' where id = 'fdc10000-0000-4000-8000-000000000002';
 select t.login('fdc00000-0000-4000-8000-000000000002');
@@ -163,7 +163,7 @@ select t.check((select phone from profiles where id = 'fdc00000-0000-4000-8000-0
 select t.login('fdc00000-0000-4000-8000-000000000006');
 select t.ok($$select save_draft(t.health_draft('fdc10000-0000-4000-8000-000000000003') || '{"creatorRole":"REQUESTER","counterpartyPhone":"+33625560777"}')$$,
   'T5 : demande créée, payeur invité par téléphone (numéro sans compte)');
-select add_document('fdc10000-0000-4000-8000-000000000003', 'QUOTE', 'fdc10000-0000-4000-8000-000000000003/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000003', 'QUOTE', 'fdc10000-0000-4000-8000-000000000003/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fdc10000-0000-4000-8000-000000000003');
 select t.check((select user_id from transaction_parties where tx_id = 'fdc10000-0000-4000-8000-000000000003' and role = 'PAYER') is null,
   'T5 : payeur connu par son seul numéro (user_id vide)');
@@ -197,7 +197,7 @@ select t.check((select user_id from transaction_parties where tx_id = 'fdc10000-
 select t.login('fdc00000-0000-4000-8000-000000000006');
 select t.ok($$select save_draft(t.health_draft('fdc10000-0000-4000-8000-000000000004') || '{"creatorRole":"REQUESTER","counterpartyPhone":"+33625560888"}')$$,
   'T5 : seconde demande créée');
-select add_document('fdc10000-0000-4000-8000-000000000004', 'QUOTE', 'fdc10000-0000-4000-8000-000000000004/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000004', 'QUOTE', 'fdc10000-0000-4000-8000-000000000004/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fdc10000-0000-4000-8000-000000000004');
 insert into t.res(k, v) select 'ref4', issue_presentation_token(id) from tranches where tx_id = 'fdc10000-0000-4000-8000-000000000004';
 select t.admin();
@@ -237,7 +237,7 @@ grant execute on function t.pay_and_confirm(uuid) to authenticated;
 -- Dossier 1 : payé, confirmé, délai écoulé… puis opération suspendue par un litige avant paiement sur la demande 2.
 select t.login('fdc00000-0000-4000-8000-000000000001');
 select t.ok($$select save_draft(t.agro_draft('fdc10000-0000-4000-8000-000000000005'))$$, 'T6 : dossier conditionnel créé');
-select add_document('fdc10000-0000-4000-8000-000000000005', 'SUPPORTING_DOCUMENT', 'fdc10000-0000-4000-8000-000000000005/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000005', 'SUPPORTING_DOCUMENT', 'fdc10000-0000-4000-8000-000000000005/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fdc10000-0000-4000-8000-000000000005');
 select t.check((select count(*) from tranches where tx_id = 'fdc10000-0000-4000-8000-000000000005' and status = 'SUBMITTED') = 2,
   'T6 : les deux demandes dues sont soumises');
@@ -253,7 +253,7 @@ select t.check((select status from transactions where id = 'fdc10000-0000-4000-8
 -- Dossier 2 (témoin) : même état, opération restée active.
 select t.login('fdc00000-0000-4000-8000-000000000001');
 select t.ok($$select save_draft(t.agro_draft('fdc10000-0000-4000-8000-000000000006'))$$, 'T6 : dossier témoin créé');
-select add_document('fdc10000-0000-4000-8000-000000000006', 'SUPPORTING_DOCUMENT', 'fdc10000-0000-4000-8000-000000000006/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000006', 'SUPPORTING_DOCUMENT', 'fdc10000-0000-4000-8000-000000000006/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fdc10000-0000-4000-8000-000000000006');
 select t.pay_and_confirm('fdc10000-0000-4000-8000-000000000006');
 select t.admin();
@@ -269,7 +269,7 @@ select t.check((select funds_state from tranches where tx_id = 'fdc10000-0000-40
 -- Demande échue : plus payable avant même le passage horaire d’expire_due_requests.
 select t.login('fdc00000-0000-4000-8000-000000000001');
 select t.ok($$select save_draft(t.health_draft('fdc10000-0000-4000-8000-000000000007'))$$, 'T6 : demande santé créée');
-select add_document('fdc10000-0000-4000-8000-000000000007', 'QUOTE', 'fdc10000-0000-4000-8000-000000000007/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000007', 'QUOTE', 'fdc10000-0000-4000-8000-000000000007/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fdc10000-0000-4000-8000-000000000007');
 insert into t.ids select 'tr7', id from tranches where tx_id = 'fdc10000-0000-4000-8000-000000000007';
 insert into t.res select 'q7', get_quote((select v from t.ids where k = 'tr7'));
@@ -294,7 +294,7 @@ select t.admin();
 -- ---------- Émission à la soumission, en DIRECT ----------
 select t.login('fdc00000-0000-4000-8000-000000000001');
 select t.ok($$select save_draft(t.health_draft('fdc10000-0000-4000-8000-000000000008'))$$, 'T7 : demande santé (DIRECT) créée');
-select add_document('fdc10000-0000-4000-8000-000000000008', 'QUOTE', 'fdc10000-0000-4000-8000-000000000008/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000008', 'QUOTE', 'fdc10000-0000-4000-8000-000000000008/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fdc10000-0000-4000-8000-000000000008');
 select t.admin();
 insert into t.ids select 'tr8', id from tranches where tx_id = 'fdc10000-0000-4000-8000-000000000008';
@@ -310,7 +310,7 @@ insert into t.res select 'ref8', to_jsonb(reference) from tranche_tokens where t
 update request_modules set request_expiry_days = 5 where code = 'HEALTH';
 select t.login('fdc00000-0000-4000-8000-000000000001');
 select save_draft(t.health_draft('fdc10000-0000-4000-8000-000000000009'));
-select add_document('fdc10000-0000-4000-8000-000000000009', 'QUOTE', 'fdc10000-0000-4000-8000-000000000009/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-000000000009', 'QUOTE', 'fdc10000-0000-4000-8000-000000000009/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fdc10000-0000-4000-8000-000000000009');
 select t.admin();
 select t.check((select k.expires_at = tr.expires_at and tr.expires_at is not null from tranche_tokens k join tranches tr on tr.id = k.tranche_id
@@ -437,7 +437,7 @@ select t.admin();
 update request_modules set request_expiry_days = 30 where code = 'AGRO';
 select t.login('fdc00000-0000-4000-8000-000000000001');
 select t.ok($$select save_draft(t.agro_draft('fdc10000-0000-4000-8000-00000000000a'))$$, 'T7b : dossier conditionnel créé');
-select add_document('fdc10000-0000-4000-8000-00000000000a', 'SUPPORTING_DOCUMENT', 'fdc10000-0000-4000-8000-00000000000a/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000);
+select add_document('fdc10000-0000-4000-8000-00000000000a', 'SUPPORTING_DOCUMENT', 'fdc10000-0000-4000-8000-00000000000a/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fdc10000-0000-4000-8000-00000000000a');
 select t.admin();
 insert into t.ids select 'tra', id from tranches where tx_id = 'fdc10000-0000-4000-8000-00000000000a' and seq = 1;

@@ -6,6 +6,9 @@ import { ERROR_CODES } from '@diaspay/domain';
 import { tokenVariables, tokensCss } from '@/lib/tokens';
 import { errorMessage, t } from '@/i18n';
 import { fr, frErrors } from '@/i18n/fr';
+import type { Key } from '@/i18n/fr';
+
+const frSource = fr;
 
 const src = join(__dirname, '..', 'src');
 const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
@@ -54,5 +57,22 @@ describe('dictionnaire', () => {
       for (const m of code.matchAll(/>\s*([A-Za-zÀ-ÿ’][^<>{}()=;[\]]{3,})\s*</g)) hits.push(`${f.replace(src, '')}: ${m[1]}`);
     }
     expect(hits).toEqual([]);
+  });
+});
+
+// Finition (T6, décision Q6) : espaces insécables du français dans le bureau aussi, appliquées par t() aux textes du
+// dictionnaire, jamais aux données (paramètres).
+describe('typographie française du bureau', () => {
+  const keys = Object.keys(frSource) as Key[];
+  it('aucune espace ordinaire avant « : ; ? ! » ni à l’intérieur des guillemets', () => {
+    const bad = keys.filter((k) => / [:;?!»]/.test(t(k)) || /« /.test(t(k)));
+    expect(bad).toEqual([]);
+  });
+  it('aucune ponctuation haute collée au mot dans la source', () => {
+    const glued = keys.filter((k) => /[^\s\d]([;?!»])|«[^\s]|[^\s\d/:]:(\s|$)/.test(frSource[k]));
+    expect(glued).toEqual([]);
+  });
+  it('les paramètres ne sont jamais modifiés', () => {
+    expect(t('sig.decisionLine', { action: 'A', name: 'B', date: 'C', reason: 'Pourquoi ? Voilà : « non »' })).toContain('Pourquoi ? Voilà : « non »');
   });
 });

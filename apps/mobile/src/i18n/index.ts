@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { formatMoney } from '@diaspay/domain';
+import { formatMoney, withFrenchSpacing } from '@diaspay/domain';
 import type { Money, TrancheStatus, TxStatus } from '@diaspay/domain';
 
 import { en, fr } from './messages';
@@ -10,7 +10,8 @@ export type { Key, Locale };
 import { parseLocalDate } from '../lib/format';
 export { parseLocalDate };
 
-const dicts: Record<Locale, Record<Key, string>> = { fr, en };
+// Finition (Q6) : espaces insécables du français appliquées au dictionnaire, avant l’insertion des paramètres (jamais à la saisie).
+const dicts: Record<Locale, Record<Key, string>> = { fr: withFrenchSpacing(fr), en };
 
 let locale: Locale = 'fr';
 const listeners = new Set<() => void>();

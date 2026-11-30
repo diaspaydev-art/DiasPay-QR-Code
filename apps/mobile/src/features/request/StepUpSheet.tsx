@@ -7,6 +7,7 @@ import { requestOtp, verifyOtp } from '@/state/auth';
 import { CodeInput } from '@/ui/CodeInput';
 import { Banner, Button, Icon } from '@/ui';
 import { Text } from '@/ui/text';
+import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 /**
  * Lot C (T7) — Authentification renforcée selon le risque (exigence 5.2) : le serveur a répondu STEP_UP_REQUIRED (montant
@@ -16,6 +17,7 @@ import { Text } from '@/ui/text';
 export function StepUpSheet({ visible, phone, onVerified, onCancel }: {
   visible: boolean; phone: string; onVerified: () => void; onCancel: () => void;
 }): ReactNode {
+  const reducedMotion = useReducedMotion();   // finition : aucune feuille qui glisse si le mouvement est réduit
   const { t, errorText } = useI18n();
   const [digits, setDigits] = useState<string[]>(Array(6).fill(''));
   const [sent, setSent] = useState(false);
@@ -37,8 +39,8 @@ export function StepUpSheet({ visible, phone, onVerified, onCancel }: {
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
-      <Pressable style={st.backdrop} onPress={busy ? undefined : onCancel} accessibilityLabel={t('cancel')} />
+    <Modal visible={visible} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={onCancel}>
+      <Pressable accessibilityRole="button" style={st.backdrop} onPress={busy ? undefined : onCancel} accessibilityLabel={t('cancel')} />
       <View style={st.sheet} accessibilityViewIsModal>
         <View style={st.icon}><Icon name="shield" size={40} color={palette.green} /></View>
         <Text style={st.title} accessibilityRole="header">{t('stepUpTitle')}</Text>

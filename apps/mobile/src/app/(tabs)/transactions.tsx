@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/text';
 import { router, useLocalSearchParams } from 'expo-router';
-import { currentTrancheIndex, filterTransactions, placeIn } from '@diaspay/api-client';
-import type { TxFilter } from '@diaspay/api-client';
+import { filterTransactions } from '@diaspay/api-client';
+import type { Transaction, TxFilter } from '@diaspay/api-client';
 import type { NeedDraft } from '@diaspay/domain';
-import { fontSize, palette, radius, semantic, spacing, touchTarget } from '@diaspay/ui-tokens';
-import { txStatusKey, useI18n, verticalLabel } from '@/i18n';
+import { fontSize, palette, radius, spacing, touchTarget } from '@diaspay/ui-tokens';
+import { useI18n, verticalLabel } from '@/i18n';
 import { api } from '@/state/api';
 import { useTransactionsQuery } from '@/state/queries';
 import { useSession } from '@/state/auth';
@@ -15,23 +15,23 @@ import { useDraftsQuery } from '@/state/queries';
 import { openDraft, removeLocalDraft } from '@/state/needWizard';
 import { showToast } from '@/ui/Toast';
 import { stepIndex, STEP_COUNT } from '@/features/need/wizard';
-import { trackingKey, trackingOf } from '@/features/tx/tracking';
+import { trackingKey, trackingKind } from '@/features/tx/tracking';
+import { isTxTabFilter, txRow } from '@/features/tx/row';
 import type { Key } from '@/i18n/messages';
-import { Card, Icon, Screen, StatusLabel, Title, txStatusKind } from '@/ui';
+import { Card, Icon, Screen, StatusLabel, Title } from '@/ui';
 import { Dialog } from '@/ui/Dialog';
 import { openRoute } from '@/features/request/model';
 import { RequesterDashboard } from '@/features/requests/Dashboard';
-
-const FILTERS: readonly TxFilter[] = ['ALL', 'TO_PAY', 'SENT', 'ACTIVE', 'REVIEW', 'CLOSED'];
+import { verticalIcon } from '@/features/requests/RequestRow';
 
 export default function Transactions() {
   const { t, locale, money, date, errorText } = useI18n();
   const params = useLocalSearchParams<{ filter?: string; focus?: string }>();
   const [filter, setFilter] = useState<TxFilter>('ALL');
   const [toDelete, setToDelete] = useState<NeedDraft | null>(null);
-  // Retour après l’envoi d’un dossier : filtre « À valider », dossier mis en évidence.
+  // Retour après l’envoi d’un dossier (décision D-6, finition) : « Envoyées », dossier mis en évidence dans son groupe.
   useEffect(() => {
-    if (params.filter && (FILTERS as readonly string[]).includes(params.filter)) setFilter(params.filter as TxFilter);
+    if (isTxTabFilter(params.filter)) setFilter(params.filter);
   }, [params.filter]);
   const q = useTransactionsQuery();
   const dq = useDraftsQuery();
@@ -39,7 +39,8 @@ export default function Transactions() {
   const uid = useSession().session?.userId;
   const txs = filterTransactions(q.data ?? [], filter, uid);
   const drafts = dq.data ?? [];
-  const filters = [['ALL', t('all')], ['TO_PAY', t('filterToPay')], ['SENT', t('filterSent')], ['ACTIVE', t('active')], ['REVIEW', t('toReview')], ['CLOSED', t('closed')]] as const;
+  // F3-02 : trois filtres (Toutes, À payer, Envoyées).
+  const filters = [['ALL', t('all')], ['TO_PAY', t('filterToPay')], ['SENT', t('filterSent')]] as const;
 
   function resume(d: NeedDraft) {
     const step = openDraft(d);
@@ -62,7 +63,7 @@ export default function Transactions() {
         })}
       </View>
       {/* Lot D (T3) : « Envoyées » = tableau de bord du demandeur (P4) : trois groupes, libellés du Dr, « En retard ». */}
-      {filter === 'SENT' ? <RequesterDashboard /> : (
+      {filter === 'SENT' ? <RequesterDashboard focus={params.focus} /> : (
       <QueryGate query={q} rows={4}>
       <View>
         {filter === 'ALL' ? drafts.map((d) => {
@@ -88,34 +89,8 @@ export default function Transactions() {
             </View>
           );
         }) : null}
-        {txs.map((tx) => {
-          // Preuve à examiner (déblocage conditionnel, règle EVIDENCE_REVIEW) : tranche payée, fonds bloqués, preuve déposée.
-          const evidence = tx.tranches.some((r) => r.status === 'PAID' && r.fundsState === 'HELD' && r.releaseMode === 'EVIDENCE_REVIEW' && r.evidenceCount > 0 && !r.confirmedAt);
-          const statusText = evidence ? t('evidenceToValidate') : t(txStatusKey(tx.status));
-          const focused = params.focus === tx.id;
-          const n = tx.tranches.length;
-          const milestones = tx.tranches.some((r) => r.releaseMode === 'EVIDENCE_REVIEW');
-          const progress = n > 1 ? ` · ${t(milestones ? 'milestoneOf' : 'trancheOfLower', { n: currentTrancheIndex(tx), total: n })}` : '';
-          const place = placeIn(tx, uid);
-          const placeText = place.payer ? t('placeToPay') : place.initiator ? t('placeSent') : place.provider ? t('placeProvider') : '';
-          // Lot A (T6) : libellé de suivi de la demande en cours, et « en retard ».
-          const current = tx.tranches[Math.max(0, Math.min(currentTrancheIndex(tx), n) - 1)];
-          const tracking = current ? trackingOf(tx, current, new Date()) : null;
-          const trackingText = tracking ? [t(trackingKey(tracking) as Key), tracking.overdue ? t('overdue') : ''].filter(Boolean).join(' · ') : '';
-          const line = [placeText, trackingText].filter(Boolean).join(' · ');
-          return (
-            <Card key={tx.id} style={[st.row, focused ? st.focus : null]} onPress={() => router.push(openRoute(tx, uid))}
-              accessibilityLabel={`${verticalLabel(tx.vertical, locale)}, ${tx.providerName}, ${money(tx.amount)}, ${line ? `${line}, ` : ''}${statusText}`}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={st.rowTitle}>{verticalLabel(tx.vertical, locale)} · {tx.providerName}</Text>
-                <Text style={st.sub}>{money(tx.amount)}{progress}</Text>
-                {line ? <Text style={[st.sub, tracking?.overdue ? st.overdue : null]}>{line}</Text> : null}
-              </View>
-              <StatusLabel kind={evidence ? 'pending' : txStatusKind(tx.status)} label={statusText} />
-            </Card>
-          );
-        })}
-        {txs.length === 0 && (filter !== 'ALL' || drafts.length === 0) ? <Text style={[st.sub, { paddingVertical: spacing.md }]}>{t('noTx')}</Text> : null}
+        {txs.map((tx) => <TxRow key={tx.id} tx={tx} uid={uid} />)}
+        {txs.length === 0 && (filter !== 'ALL' || drafts.length === 0) ? <Text style={[st.sub, { paddingVertical: spacing.md }]}>{t(filter === 'TO_PAY' ? 'noTxToPay' : 'noTx')}</Text> : null}
       </View>
       </QueryGate>
       )}
@@ -128,8 +103,42 @@ export default function Transactions() {
   );
 }
 
+/**
+ * Ligne d’une opération (F3-02) : icône du type, « Scolarité, échéance 1 sur 3 » (ou « Loyer, objet »), place de l’utilisateur
+ * (« À payer par vous », « Envoyée à … »), pastille de suivi du Dr et « En retard » à part, montant de l’échéance à droite.
+ */
+function TxRow({ tx, uid }: { tx: Transaction; uid: string | undefined }) {
+  const { t, locale, money } = useI18n();
+  const r = txRow(tx, uid, new Date());
+  const type = verticalLabel(tx.vertical, locale);
+  const detail = r.count > 1 ? t('instalmentOf', { n: r.seq, total: r.count }).toLowerCase() : tx.purpose.trim();
+  const title = detail ? `${type}, ${detail}` : type;
+  const place = r.place.kind === 'TO_PAY' ? t('placeToPay') : r.place.kind === 'SENT_TO' ? t('placeSentTo', { name: r.place.name })
+    : r.place.kind === 'SENT' ? t('placeSent') : r.place.kind === 'PROVIDER' ? t('placeProvider') : '';
+  const label = r.evidence ? t('evidenceToValidate') : r.tracking ? t(trackingKey(r.tracking) as Key) : '';
+  const amount = money({ amountMinor: r.amountMinor, currency: tx.amount.currency });
+  return (
+    <Card style={st.row} onPress={() => router.push(openRoute(tx, uid))}
+      accessibilityLabel={[title, place, label, r.tracking?.overdue ? t('overdue') : '', amount].filter(Boolean).join(', ')}>
+      <View style={st.icon}><Icon name={verticalIcon(tx.vertical)} size={22} color={palette.green} /></View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={st.rowTitle} numberOfLines={2}>{title}</Text>
+        {place ? <Text style={st.sub} numberOfLines={1}>{place}</Text> : null}
+        <View style={st.pills}>
+          {label ? <StatusLabel kind={r.evidence ? 'pending' : trackingKind({ ...r.tracking!, overdue: false })} label={label} /> : null}
+          {r.tracking?.overdue ? <StatusLabel kind="error" label={t('overdue')} /> : null}
+        </View>
+      </View>
+      <Text style={st.amount}>{amount}</Text>
+    </Card>
+  );
+}
+
 const st = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: '#EEF1EC', alignItems: 'center', justifyContent: 'center' },
+  pills: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap', marginTop: 2 },
+  amount: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   // 36 px visibles + 4 px de hitSlop de chaque côté = 44 px de zone tactile.
   chip: { minHeight: 36, paddingHorizontal: 11, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card, justifyContent: 'center' },
@@ -137,8 +146,6 @@ const st = StyleSheet.create({
   chipText: { fontSize: fontSize.small, fontWeight: '600', color: palette.ink },
   draftRow: { flexDirection: 'row', alignItems: 'stretch' },
   trash: { width: touchTarget, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: palette.line },
-  focus: { backgroundColor: palette.greenTint, marginHorizontal: -spacing.sm, paddingHorizontal: spacing.sm },
-  rowTitle: { fontSize: fontSize.body, fontWeight: '600', color: palette.ink },
+  rowTitle: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.small, color: palette.muted },
-  overdue: { color: semantic.error, fontWeight: '600' },
 });

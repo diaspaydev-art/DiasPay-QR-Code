@@ -6,6 +6,7 @@
 #   scripts/db.sh seed-staff      # comptes du personnel de test (e-mail, mot de passe E2E_STAFF_PASSWORD) : développement seulement
 #   scripts/db.sh seed-evidence [tx] # dossier terrain avec une preuve de jalon en attente (écran Preuves) : développement seulement
 #   scripts/db.sh seed-enrolment "Nom" [adresse] # lot B : demande N2 en revue interne (bureau de contrôle) : développement seulement
+#   scripts/db.sh seed-signal <adresse> # finition : activité suspecte d’un compte (écran Signalements) : développement seulement
 #   scripts/db.sh reset-account <adresse> # remet un compte de test du lot B à son état initial (suites de test) : développement seulement
 #   scripts/db.sh push            # applique les nouvelles migrations (supabase db push)
 #   scripts/db.sh seed            # comptes et prestataires de démonstration (refusé si mock_mode <> 'true')
@@ -102,6 +103,9 @@ PY
   seed-enrolment)
     : "${2:?raison sociale attendue}"
     run_sql supabase/seed-enrolment.sql -v legal_name="$2" -v owner="${3:-lotb.bureau@diaspay.test}" ;;
+  seed-signal)
+    : "${2:?adresse du compte à signaler attendue}"
+    run_sql supabase/seed-signal.sql -v owner="$2" ;;
   reset-account)
     : "${2:?adresse du compte de test attendue (lotb.contrat, lotb.e2e ou lotb.n1)}"
     run_sql supabase/reset-test-account.sql -v email="$2" ;;
@@ -113,5 +117,5 @@ PY
     { echo "// Fichier généré par \`pnpm db:types\` (supabase gen types) : ne pas modifier à la main."; supabase gen types typescript --db-url "$DB_URL" --schema public; } > "$out.tmp" && mv "$out.tmp" "$out"
     echo "Types écrits dans $out" ;;
   psql) shift; exec "$PSQL" "$POOLER" "$@" ;;
-  *) sed -n '2,15p' "$0"; exit 2 ;;
+  *) sed -n '2,16p' "$0"; exit 2 ;;
 esac

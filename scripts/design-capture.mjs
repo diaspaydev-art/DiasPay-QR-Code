@@ -57,7 +57,9 @@ const done = [];
 
 /** Élément visible portant exactement ce texte (ou ce libellé d’accessibilité). */
 const byText = (text, exact = true) => page.getByText(text, { exact }).filter({ visible: true }).first();
-const byLabel = (label) => page.locator(`[aria-label="${label}"]`).filter({ visible: true }).first();
+/** Finition (Q6) : espace insécable avant « : ; ? ! » dans les textes de l’application ; les deux écritures sont acceptées. */
+const nbsp = (label) => label.replace(/ ([:;?!»])/g, '\u00A0$1').replace(/« /g, '«\u00A0');
+const byLabel = (label) => page.locator(`[aria-label="${label}"], [aria-label="${nbsp(label)}"]`).filter({ visible: true }).first();
 /** Élément réellement au premier plan parmi ceux qui correspondent (les écrans précédents restent montés dessous). */
 async function clickTopmost(locator, wait = 800) {
   const n = await locator.count();
@@ -130,17 +132,17 @@ try {
   // B1, C1, C2 — accueil, liste, détail
   await shot('15_Main');
   await tap('Transactions', { wait: 700 }); await shot('16_List');
-  await openRow('Scolarité, École Les Palmiers'); await shot('17_Detail');
+  await openRow('Scolarité, '); await shot('17_Detail');
   // H2, H3 — jeton et paiement de la tranche 2
   await tap('Afficher le QR', { wait: 900 }); await shot('18_Token');
   await tap('Retour', { label: true, wait: 600 });
   await tap('Payer', { wait: 800 }); await shot('19_Paiement');
   await tap('Retour', { label: true, wait: 600 });
   // H9 — ouvrir un litige sur la tranche 1 (confirmée), puis H10 en cours
-  await tap('Ouvrir un litige', { wait: 800 });
+  await tap('Ouvrir une contestation', { wait: 800 });
   await fill('Décrivez le problème', 'Les cours prévus n’ont pas eu lieu.'); await shot('22_Dispute');
-  await tap('Ouvrir le litige', { wait: 900 });
-  await tap('Voir le litige', { wait: 900 }); await shot('29_LitigeSuivi');
+  await tap('Ouvrir la contestation', { wait: 900 });
+  await tap('Voir la contestation', { wait: 900 }); await shot('29_LitigeSuivi');
   // H10 résolu (décision simulée : remboursement)
   await tap('Simuler : rembourser le payeur', { wait: 500 });
   await fill('Note de décision', 'Le prestataire n’a pas pu justifier la prestation dans le délai. Le montant est remboursé au payeur.');
@@ -149,12 +151,12 @@ try {
   await tap('Retour', { label: true, wait: 600 });
 
   // H7 — reçu d’une tranche débloquée (loyer, tranche 3)
-  await openRow('Loyer, Studio Bastos');
+  await openRow('Loyer, ');
   await byText('Voir le reçu').click(); await sleep(1000); await shot('23_Receipt');
   await tap('Retour', { label: true, wait: 600 });
   await tap('Retour', { label: true, wait: 600 });
   // H8 — dépôt de preuve : hors périmètre (vague 2) ; écran le plus proche : jalon « Preuve soumise » du terrain
-  await openRow('Terrain, Étude notariale Mbarga'); await shot('21_Evidence');
+  await openRow('Terrain, '); await shot('21_Evidence');
   await tap('Retour', { label: true, wait: 600 });
 
   // G1 à G6 — création d’un besoin
