@@ -749,3 +749,13 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Position GPS des photos** : vérifiée sur le web seulement par les tests automatiques ; vérification sur téléphone dans `docs/tests-telephone.md`, ligne 2.3 (liste de contrôle, point 7).
 - **Avertissements de compilation** : exports Metro (web, iOS, Android) sans avertissement ; ceux du build natif seront relevés avec le build de développement des tests sur téléphone.
 
+## SEC-1 — Ni TRUNCATE, ni TRIGGER, ni REFERENCES pour les rôles de l’application ; aucune purge des journaux
+
+- **Date** : 30 novembre 2026 (branche `securite-droits`, après `pilote-rc1` ; constat de la finition, accord de Jean-Baptiste)
+- **Constat** : un projet Supabase accorde par défaut tous les droits sur toute nouvelle table du schéma public à `anon` et `authenticated`. Les migrations retiraient l’écriture (INSERT, UPDATE, DELETE) mais laissaient TRUNCATE, TRIGGER et REFERENCES. TRUNCATE ignore la RLS et les déclencheurs ligne à ligne : un utilisateur connecté pouvait vider `audit_log`, `ledger_entries` ou `transactions`.
+- **Choisi** : migration `0058`.
+  - Ces trois droits sont retirés à `anon` et `authenticated` sur toutes les tables et vues du schéma public, et des privilèges par défaut du rôle qui applique les migrations (les futures tables ne les reçoivent plus).
+  - Un déclencheur `BEFORE TRUNCATE` refuse toute purge de `audit_log` (`AUDIT_IMMUTABLE`) et de `ledger_entries` (`LEDGER_IMMUTABLE`), quel que soit le rôle, y compris le propriétaire et une purge en cascade. `demo_reset` n’est pas concerné : il efface ligne à ligne (DELETE), comme avant.
+  - Aucun écran, aucune fonction ni aucun script n’utilisait ces droits. Aucun code d’erreur nouveau.
+- **Contrôles** : `supabase/tests/15_securite.sql` ; `scripts/prod-readiness.sql` signale toute réapparition de ces droits et l’absence des déclencheurs.
+- **Limite** : les privilèges par défaut ne changent que pour le rôle qui applique les migrations (`postgres`). Une table créée par un autre rôle (tableau de bord de Supabase, par exemple) les recevrait encore : `prod-readiness.sql` la signalerait.

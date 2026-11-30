@@ -127,7 +127,7 @@ Origine : **D** règle du domaine (`@diaspay/domain`, appliquée aussi par le si
 | `REQUEST_EXPIRED` | D, S | Demande échue (`expires_at` passée, durée par module : point ouvert 3) : `get_quote` et `accept_and_pay` la refusent même avant le passage horaire d’`expire_due_requests` ; après ce passage (statut `EXPIRED`), le code reste `NOT_PAYABLE`. Même nom que l’événement de journal — lot X-C, T6 |
 | `QUOTE_FROZEN` | S | Un devis ne se modifie ni ne se supprime : il est conservé avec le paiement |
 | `REFUND_NOT_PENDING` | D, S | Remboursement déjà exécuté ou refusé (`mark_refund_executed` avec une autre référence) |
-| `LEDGER_IMMUTABLE` | S | Journal financier et événements reçus en ajout seul : une correction est une contrepassation |
+| `LEDGER_IMMUTABLE` | S | Journal financier et événements reçus en ajout seul : une correction est une contrepassation ; purge (TRUNCATE) de `ledger_entries` refusée (0058) |
 
 Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVALID_SIGNATURE`, `DUPLICATE`) et leurs précisions (`UNKNOWN_ATTEMPT`, `AMOUNT_MISMATCH`, `CONTRADICTS_FINAL_STATE`, `STALE_EVENT`, `ALREADY_APPLIED`, `TRANCHE_NOT_AWAITING`…) ne sont pas des erreurs : la fonction répond toujours, pour que l’événement reçu reste enregistré. Voir `docs/specs/ledger.md`.
 
@@ -168,7 +168,7 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 | `NOT_CLAIMED` | S | Décision sans prise en charge préalable du dossier |
 | `ALREADY_CLAIMED` | S | Dossier pris en charge par un autre relecteur |
 | `KYC_PENDING` | S | Prise en charge d’un dossier N1 ou N2 avant le résultat de l’adaptateur KYC (seul REVIEW passe au bureau) |
-| `AUDIT_IMMUTABLE` | S | Journal d’enrôlement (`enrolment_events`) en ajout seul |
+| `AUDIT_IMMUTABLE` | S | Journal d’enrôlement (`enrolment_events`) en ajout seul ; purge (TRUNCATE) de `audit_log` refusée (0058) |
 | `LIMITS_NOT_CONFIGURED` | D, S | Aucune ligne de plafonds pour le niveau du payeur et la devise : paiement refusé par prudence (réglage `limits_when_missing`, point ouvert 1) |
 | `LIMIT_EXCEEDED` | D, S | Plafond du niveau dépassé (detail : `window` OPERATION, DAY ou MONTH, `limit`, `used`) |
 | `PAYMENT_METHOD_UNAVAILABLE` | D, S | Lot C (0043) : moyen de paiement non déclaré pour la devise débitée (`app_config.payment_methods`, point ouvert 15) ; `SIMULATED` en développement seulement |

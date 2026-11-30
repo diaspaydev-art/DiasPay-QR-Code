@@ -624,3 +624,19 @@ décisions immuables, journal, historique, effacement de démonstration). Aucune
     envoi (FIN-3).
 - `scripts/design-capture.mjs` (captures, simulateur) : mêmes changements de libellés et de sélecteurs ; aucun contrôle.
 
+## Sécurité des droits : contrôles ajoutés (0058)
+
+Aucun contrôle existant modifié, supprimé ni affaibli. Nouveaux contrôles dans `15_securite.sql` (12 vérifications, et sa
+variante éditeur) :
+
+- aucune table ni vue du schéma public ne donne TRUNCATE, TRIGGER ou REFERENCES à `anon` ou `authenticated` (la liste des
+  droits restants est affichée en cas d’échec) ; les autres droits restent (lecture de `tranches` sous RLS) ;
+- une table créée pendant le test ne reçoit pas ces droits (privilèges par défaut) ;
+- TRUNCATE refusé à `anon` et `authenticated` (droit) sur `audit_log`, `ledger_entries` et une autre table ;
+- TRUNCATE refusé au propriétaire par le déclencheur sur `audit_log` (`AUDIT_IMMUTABLE`), `ledger_entries`
+  (`LEDGER_IMMUTABLE`) et en cascade depuis `ledger_journals` ; deux déclencheurs présents ; fonction du déclencheur non
+  exécutable par les rôles de l’application.
+
+`demo_reset` reste vérifié par `01_lot4.sql` et `14_finition.sql`, inchangés et verts après 0058. `scripts/prod-readiness.sql` :
+deux contrôles en lecture seule ajoutés (droits dangereux, déclencheurs absents), essayés sur une base locale avec un droit et
+un déclencheur retirés exprès.

@@ -130,6 +130,12 @@ téléphone. Décisions FIN-1 à FIN-9 dans `docs/decisions.md`.
 - **Tests** : SQL `14_finition.sql` ; `apps/mobile/test/finition.test.ts` ; Playwright `signalements.spec.ts` ; tests sur
   téléphone, lots A à F et finition : [`docs/tests-telephone.md`](docs/tests-telephone.md).
 
+## Sécurité des droits (après pilote-rc1)
+
+Migration 0058 (décision SEC-1) : ni TRUNCATE, ni TRIGGER, ni REFERENCES pour `anon` et `authenticated`, sur les tables
+existantes et futures ; aucune purge de `audit_log` ni de `ledger_entries`, quel que soit le rôle. Tests : `15_securite.sql` ;
+`scripts/prod-readiness.sql` signale toute réapparition.
+
 ## Parcours de démarrage (lot 1)
 | Situation | Parcours |
 |---|---|

@@ -145,3 +145,6 @@
 83. **Signalements** (décision FIN-4) : `scripts/db.sh seed-signal` jamais exécuté en production (il refuse hors `mock_mode`) ; aucun droit direct sur `signal_decisions` : `select has_table_privilege('authenticated', 'public.signal_decisions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')` renvoie `false` (0057, lecture par les fonctions) ; `select has_function_privilege('anon', 'decide_signal(text, text, text)', 'execute')` renvoie `false`. La file est revue par l’équipe avant l’ouverture du pilote : chaque ligne venue des tests est classée sans suite, avec un motif.
 84. **Vocabulaire** (décision FIN-5) : « tranche » n’apparaît sur aucun écran, en français comme en anglais (« instalment », « request ») ; l’export CSV du journal a la colonne « Échéance » (et non plus « Tranche »).
 
+## Sécurité des droits (après pilote-rc1)
+
+85. **Ni TRUNCATE, ni TRIGGER, ni REFERENCES** pour `anon` et `authenticated` (décision SEC-1, 0058) : `scripts/prod-readiness.sql` ne renvoie aucune ligne « droit dangereux sur une table » ni « purge possible » ; `supabase/tests/15_securite.sql` passe sur l’environnement de recette. Après toute table créée hors migration (tableau de bord), relancer `prod-readiness.sql`.
