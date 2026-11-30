@@ -129,6 +129,8 @@ async function submitDossier(spec: DossierSpec): Promise<Transaction> {
     ...emptyDraft(id, new Date()), vertical, amountMinor: spec.amountMinor, currency: 'XAF', purpose: spec.purpose,
     ...(vertical === 'HEALTH' ? { beneficiaryReference: 'AWA-E2E' } : { beneficiaryName: 'Awa (e2e)' }),
     desiredDate: tranches[0]!.dueDate, counterpartyPhone: spec.payerPhone ?? (spec.by === 'PAYER' ? undefined : PHONES.PAYER.phone),
+    // Finition (T5) : demande créée par le payeur pour lui-même (comme l’application, lot A) : un autre initiateur que le demandeur.
+    ...(spec.by === 'PAYER' ? { creatorRole: 'PAYER' as const } : {}),
     provider: spec.provider ?? { name: 'Collège Les Manguiers' },
     planType: tranches.length > 1 ? 'PARTIAL' : 'SINGLE', tranches, step: 'recap',
   } as NeedDraft;
@@ -218,3 +220,18 @@ export function seedEnrolment(legalName: string, owner?: string): string {
   if (!id) throw new Error('seed-enrolment : identifiant du dossier introuvable');
   return id;
 }
+
+/**
+ * Finition (T5) : activité suspecte d’un compte (supabase/seed-signal.sql par scripts/db.sh seed-signal) : « trop de
+ * références inconnues ». Renvoie l’identifiant du signalement et la référence du compte affichée par l’écran.
+ */
+export function seedSignal(owner: string): { signal: string; account: string } {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const out = execFileSync(join(root, 'scripts', 'db.sh'), ['seed-signal', owner], { cwd: root, stdio: 'pipe' }).toString();
+  const m = /(ACC-\d+)\s*\|\s*([0-9a-f]{8})/.exec(out);
+  if (!m) throw new Error('seed-signal : signalement introuvable dans la sortie');
+  return { signal: m[1]!, account: m[2]! };
+}
+
+/** Référence d’une opération telle que le bureau l’affiche (_tx_ref : 8 premiers caractères de l’identifiant, en majuscules). */
+export const txRef = (id: string): string => id.replace(/-/g, '').slice(0, 8).toUpperCase();

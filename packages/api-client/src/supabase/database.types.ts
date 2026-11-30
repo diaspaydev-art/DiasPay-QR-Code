@@ -1098,6 +1098,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"signal_decisions": {
+                  Row: {
+                    "action": string,"created_at": string,"decided_by": string,"id": number,"reason": string,"signal": string,"tx_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"created_at"?: string,"decided_by": string,"id"?: never,"reason": string,"signal": string,"tx_id"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"created_at"?: string,"decided_by"?: string,"id"?: never,"reason"?: string,"signal"?: string,"tx_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "signal_decisions_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "signal_decisions_tx_id_fkey"
+      columns: ["tx_id"]
+isOneToOne: false
+      referencedRelation: "bo_dossiers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "signal_decisions_tx_id_fkey"
+      columns: ["tx_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"signing_keys": {
                   Row: {
                     "active": boolean,"created_at": string,"kid": string,"public_key": string
@@ -2199,6 +2231,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_reused_documents":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"document_id": string,"kind": string,"other_count": number,"other_tx": string,"tx_id": string
+            }[]
+                           },
 "_revoke_active_token":
 { Args: { "p_actor": string,"p_reason": string,"p_tranche": string }; Returns: string
                            },
@@ -2303,6 +2340,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_signal_decisions_json":
+{ Args: { "p_signal": string }; Returns: Json
+                           },
+"_signal_state":
+{ Args: { "p_signal": string,"p_tx": string }; Returns: string
+                           },
 "_sim_send":
 { Args: { "p_attempt": string,"p_type": string }; Returns: Json
                            },
@@ -2739,6 +2782,9 @@ isOneToOne: false
       } },
 "decide_enrolment":
 { Args: { "p_approve": boolean,"p_case": string,"p_reason"?: string }; Returns: Json
+                           },
+"decide_signal":
+{ Args: { "p_action": string,"p_reason": string,"p_signal": string }; Returns: Json
                            },
 "decide_tranche":
 { Args: { "p_approved": boolean,"p_reason"?: string,"p_tranche": string }; Returns: {
@@ -3330,6 +3376,9 @@ isOneToOne: false
 { Args: { "p_query": string,"p_vertical": string }; Returns: {
               "city": string,"id": string,"name": string,"verified": boolean,"verticals": (string)[]
             }[]
+                           },
+"signal_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "simulate_payment_attempt":
 { Args: { "p_attempt": string }; Returns: Json

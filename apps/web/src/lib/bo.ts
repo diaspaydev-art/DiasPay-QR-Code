@@ -301,3 +301,40 @@ export async function openEnrolmentDocument(documentId: string): Promise<{ url: 
   const mimeType = info.mimeType ?? res.headers.get('content-type') ?? 'application/octet-stream';
   return { url: URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: mimeType })), mimeType };
 }
+
+// ——— Signalements (finition, T5 ; 0056) ———
+
+export type SignalAction = 'SUSPEND' | 'DISMISS' | 'LIFT';
+export interface SignalDecision { action: 'SUSPENDED' | 'DISMISSED' | 'LIFTED'; reason: string; byName: string | null; byMe: boolean; at: string }
+/**
+ * Signalement à traiter : activité suspecte d’un compte (ACCOUNT) ou pièce réutilisée par un autre demandeur (DOCUMENT).
+ * `actions` : ce que la base permet au validateur connecté (aucune règle n’est recalculée ici).
+ */
+export interface SignalRow {
+  id: string; source: 'ACCOUNT' | 'DOCUMENT'; kind: string; state: 'OPEN' | 'SUSPENDED'; since: string; isParty: boolean;
+  actions: SignalAction[]; decisions: SignalDecision[];
+  accountRef: string | null; count: number; window: string | null;
+  txId: string | null; reference: string | null; txStatus: string | null; documentKind: string | null;
+  otherReference: string | null; otherCount: number; vertical: string | null; purpose: string | null;
+}
+
+const toSignal = (r: Record<string, unknown>): SignalRow => ({
+  id: s(r.id), source: r.source === 'DOCUMENT' ? 'DOCUMENT' : 'ACCOUNT', kind: s(r.kind), state: r.state === 'SUSPENDED' ? 'SUSPENDED' : 'OPEN',
+  since: s(r.since), isParty: r.isParty === true, actions: Array.isArray(r.actions) ? (r.actions as SignalAction[]) : [],
+  decisions: Array.isArray(r.decisions) ? (r.decisions as Array<Record<string, unknown>>).map((d) => ({
+    action: d.action as SignalDecision['action'], reason: s(d.reason), byName: sn(d.byName), byMe: d.byMe === true, at: s(d.at),
+  })) : [],
+  accountRef: sn(r.accountRef), count: n(r.count), window: sn(r.window),
+  txId: sn(r.txId), reference: sn(r.reference), txStatus: sn(r.txStatus), documentKind: sn(r.documentKind),
+  otherReference: sn(r.otherReference), otherCount: n(r.otherCount), vertical: sn(r.vertical), purpose: sn(r.purpose),
+});
+
+/** File des signalements (signal_queue) : ouverts, ou opération suspendue à lever ; les plus récents d’abord. */
+export async function listSignals(): Promise<SignalRow[]> {
+  return (await call<Array<Record<string, unknown>>>(sb().rpc('signal_queue'), 'listSignals')).map(toSignal);
+}
+
+/** Suspendre l’opération, classer sans suite ou lever la suspension, avec un motif (decide_signal, journalisée). */
+export async function decideSignal(id: string, action: SignalAction, reason: string): Promise<void> {
+  await call(sb().rpc('decide_signal', { p_signal: id, p_action: action, p_reason: reason }), 'decideSignal');
+}
