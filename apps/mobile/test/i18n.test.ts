@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ERROR_CODES } from '@diaspay/domain';
 import { en, fr } from '../src/i18n/messages';
@@ -38,5 +40,18 @@ describe('parité i18n', () => {
   it('chaque code de la table des erreurs (docs/error-codes.md) a un message en français et en anglais', () => {
     const missing = Object.keys(ERROR_CODES).filter((c) => !(`err_${c}` in fr) || !(`err_${c}` in en));
     expect(missing).toEqual([]);
+  });
+});
+
+// Finition (T6) : aucun texte de traduction inutilisé. Une clé est utilisée si le code la cite entre guillemets, ou si elle
+// commence par un préfixe composé dynamiquement (`track_${…}`, `err_${…}`…).
+describe('textes de traduction utilisés', () => {
+  const read = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? read(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [readFileSync(join(dir, e.name), 'utf8')] : []);
+  const src = read(join(__dirname, '..', 'src')).filter((c) => !c.startsWith('// Dictionnaires de l’application')).join('\n');
+  const prefixes = [...new Set([...src.matchAll(/`([a-zA-Z]+_)\$\{/g)].map((m) => m[1]!))];
+  it('chaque clé est citée par le code', () => {
+    const unused = Object.keys(fr).filter((k) => !['\'', '"', '`'].some((q) => src.includes(`${q}${k}${q}`)) && !prefixes.some((p) => k.startsWith(p)));
+    expect(unused).toEqual([]);
   });
 });
