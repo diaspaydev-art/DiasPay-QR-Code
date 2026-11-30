@@ -6,19 +6,22 @@ import { chips, fontSize, neutralTint, palette, radius, semantic, spacing } from
 import { useI18n } from '@/i18n';
 import { Banner, Button } from './index';
 import { Text } from './text';
+import { useReducedMotion } from './motion';
 
-/** Squelette de chargement : blocs gris pulsés, à la place du contenu attendu. */
+/** Squelette de chargement : blocs gris pulsés, à la place du contenu attendu ; fixes si le mouvement est réduit (finition). */
 export function Skeleton({ rows = 3, height = 72 }: { rows?: number; height?: number }) {
   const { t } = useI18n();
+  const reduced = useReducedMotion();
   const pulse = useRef(new Animated.Value(0.5)).current;
   useEffect(() => {
+    if (reduced) { pulse.setValue(0.75); return; }
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true }),
       Animated.timing(pulse, { toValue: 0.5, duration: 650, useNativeDriver: true }),
     ]));
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, reduced]);
   return (
     <View accessibilityLabel={t('loadingData')} accessibilityRole="progressbar" style={{ gap: spacing.md }}>
       {Array.from({ length: rows }, (_, i) => (

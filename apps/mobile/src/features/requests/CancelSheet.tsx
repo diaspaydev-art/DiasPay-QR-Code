@@ -7,6 +7,7 @@ import { api } from '@/state/api';
 import { Banner, Button } from '@/ui';
 import { showToast } from '@/ui/Toast';
 import { Text } from '@/ui/text';
+import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 /**
  * F6-04 (lot D, T5) — Annuler la demande (avant tout paiement), ou les échéances restantes d’un plan (décision 2, depuis
@@ -16,6 +17,7 @@ import { Text } from '@/ui/text';
 export function CancelSheet({ visible, txId, payerName, mode, onClose, onDone }: {
   visible: boolean; txId: string; payerName: string; mode: 'request' | 'remaining'; onClose: () => void; onDone?: () => void;
 }): ReactNode {
+  const reducedMotion = useReducedMotion();   // finition : aucune feuille qui glisse si le mouvement est réduit
   const { t, errorText } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,8 +35,8 @@ export function CancelSheet({ visible, txId, payerName, mode, onClose, onDone }:
     }
   }
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={st.backdrop} onPress={busy ? undefined : onClose} accessibilityLabel={t('keepRequest')} />
+    <Modal visible={visible} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={onClose}>
+      <Pressable accessibilityRole="button" style={st.backdrop} onPress={busy ? undefined : onClose} accessibilityLabel={t('keepRequest')} />
       <View style={st.sheet} accessibilityViewIsModal>
         <Text style={st.title} accessibilityRole="header">{t(mode === 'request' ? 'cancelTitle' : 'cancelRemainingTitle')}</Text>
         <Text style={st.text}>{t(mode === 'request' ? 'cancelText' : 'cancelRemainingText', { name: payerName })}</Text>

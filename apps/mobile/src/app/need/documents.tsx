@@ -16,6 +16,7 @@ import type { PickSource, PickedFile } from '@/features/need/pickFile';
 import { useNeedText } from '@/features/need/text';
 import { WizardFrame } from '@/features/need/WizardFrame';
 import { Banner, Button, Icon } from '@/ui';
+import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 const SOURCES: PickSource[] = ['camera', 'library', 'document'];
 
@@ -24,6 +25,7 @@ const SOURCES: PickSource[] = ['camera', 'library', 'document'];
  * envoi simulé avec progression, reprise après échec, retrait d’un fichier précis.
  */
 export default function NeedDocuments() {
+  const reducedMotion = useReducedMotion();   // finition : aucune feuille qui glisse si le mouvement est réduit
   const { t, locale, money, errorText } = useI18n();
   const { docLabel, fileSize } = useNeedText();
   const wiz = useWizard();
@@ -127,7 +129,7 @@ export default function NeedDocuments() {
       <Text style={st.formats}>{t('fileFormats')}</Text>
       {error ? <Banner tone="error" text={error} /> : null}
 
-      <Modal visible={sheetFor !== null} transparent animationType="slide" onRequestClose={() => setSheetFor(null)}>
+      <Modal visible={sheetFor !== null} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={() => setSheetFor(null)}>
         <View style={st.backdrop}>
           <SafeAreaView edges={['bottom']} style={st.sheet}>
             <Text style={st.sheetTitle} accessibilityRole="header">{sheetFor ? t('addFrom', { doc: docLabel(sheetFor) }) : ''}</Text>

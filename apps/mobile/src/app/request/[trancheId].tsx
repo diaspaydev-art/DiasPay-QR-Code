@@ -15,6 +15,7 @@ import { decisionsOf, initialsOf, receiptAvailableForView, shortReference, track
 import { Timeline } from '@/features/request/Timeline';
 import { WitnessSection } from '@/features/witness/WitnessSection';
 import { WitnessNotice } from '@/features/witness/WitnessNotice';
+import { useReducedMotion } from '@/ui/motion';
 
 import { QueryGate } from '@/ui/states';
 import { Avatar, Banner, Button, Divider, H2, Icon, Row, Screen, StatusLabel, TopBar } from '@/ui';
@@ -34,6 +35,7 @@ export default function RequestSpace() {
   const v = q.data;
   const marked = useRef(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const reducedMotion = useReducedMotion();
   const witnessY = useRef(0);
   useEffect(() => {
     if (!v || marked.current || v.firstViewedAt || (v.status !== 'SUBMITTED' && v.status !== 'INFO_REQUESTED')) return;
@@ -53,7 +55,7 @@ export default function RequestSpace() {
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()} footer={<Decisions v={v} />} scrollRef={scroll}>
       <TopBar title={t('reqTitle')} />
-      <WitnessNotice v={v} onOpen={() => scroll.current?.scrollTo({ y: Math.max(0, witnessY.current - 8), animated: true })} />
+      <WitnessNotice v={v} onOpen={() => scroll.current?.scrollTo({ y: Math.max(0, witnessY.current - 8), animated: !reducedMotion })} />
       <Divider />
       <Header v={v} />
       <Amount v={v} />

@@ -12,11 +12,13 @@ import { dispatch, needContext, useWizard } from '@/state/needWizard';
 import { useNeedText } from '@/features/need/text';
 import { WizardFrame } from '@/features/need/WizardFrame';
 import { Button, Card, Field, Icon, Radio, StatusLabel } from '@/ui';
+import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** G3 — Prestataire : recherche (anti-rebond 300 ms), choix d’un prestataire vérifié ou invitation par téléphone. */
 export default function NeedProvider() {
+  const reducedMotion = useReducedMotion();   // finition : aucune feuille qui glisse si le mouvement est réduit
   const { t, locale } = useI18n();
   const { planLabels, issueText } = useNeedText();
   const wiz = useWizard();
@@ -80,7 +82,7 @@ export default function NeedProvider() {
         </Pressable>
       </View>
 
-      <Modal visible={invite} transparent animationType="slide" onRequestClose={() => setInvite(false)}>
+      <Modal visible={invite} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={() => setInvite(false)}>
         <KeyboardAvoidingView style={st.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <SafeAreaView edges={['bottom']} style={st.sheet}>
             <Text style={st.sheetTitle} accessibilityRole="header">{t('inviteTitle')}</Text>

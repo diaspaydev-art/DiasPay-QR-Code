@@ -13,11 +13,13 @@ import { COUNTRIES, countryKey, initials } from '@/lib/format';
 import type { CountryCode } from '@/lib/format';
 import { Avatar, Banner, Button, Card, Field, Icon, Radio, Screen, Segmented, TopBar } from '@/ui';
 import { showToast } from '@/ui/Toast';
+import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 /**
  * Formulaire du profil : inscription (étape 1 sur 2, puis biométrie) ou modification depuis l’onglet Profil.
  */
 export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
+  const reducedMotion = useReducedMotion();   // finition : aucune feuille qui glisse si le mouvement est réduit
   const { t, errorText } = useI18n();
   const { session } = useSession();
   const [fullName, setFullName] = useState(session?.profile?.fullName ?? session?.suggestedName ?? '');
@@ -78,7 +80,7 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
         {error ? <Banner tone="error" text={error} /> : null}
       </Screen>
 
-      <Modal visible={picker} animationType="slide" transparent onRequestClose={() => setPicker(false)}>
+      <Modal visible={picker} animationType={sheetAnimation(reducedMotion)} transparent onRequestClose={() => setPicker(false)}>
         <View style={st.backdrop}>
           <SafeAreaView edges={['bottom']} style={st.sheet}>
             <Text style={st.sheetTitle} accessibilityRole="header">{t('countryOfResidence')}</Text>

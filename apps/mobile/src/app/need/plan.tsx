@@ -13,6 +13,7 @@ import { WizardFrame } from '@/features/need/WizardFrame';
 import { Button, Divider, Field, Icon, Segmented } from '@/ui';
 import { DateField } from '@/ui/DateField';
 import { Text } from '@/ui/text';
+import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 /** Plan proposé à l’ouverture selon le type de besoin (modifiable). */
 const DEFAULT_PLAN: Partial<Record<Vertical | (string & {}), PlanType>> = { RENT: 'RECURRING', EDUCATION: 'INSTALLMENTS', HEALTH: 'SINGLE' };
@@ -43,6 +44,7 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
  * Tranches en lignes compactes (maquette) ; toucher une tranche ouvre sa fiche de modification.
  */
 export default function NeedPlan() {
+  const reducedMotion = useReducedMotion();   // finition : aucune feuille qui glisse si le mouvement est réduit
   const { t, locale, money, date } = useI18n();
   const { planLabels, issueText, planName } = useNeedText();
   const wiz = useWizard();
@@ -133,7 +135,7 @@ export default function NeedPlan() {
       {planLevel.map((i) => <Text key={i.code} style={st.error}>{issueText(i)}</Text>)}
       <Text style={st.note}>{t('plan_note')}</Text>
 
-      <Modal visible={current !== undefined} transparent animationType="slide" onRequestClose={() => setEditing(null)}>
+      <Modal visible={current !== undefined} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={() => setEditing(null)}>
         <KeyboardAvoidingView style={st.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <SafeAreaView edges={['bottom']} style={st.sheet}>
             {current && editing !== null ? (

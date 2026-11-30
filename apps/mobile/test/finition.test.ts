@@ -94,3 +94,11 @@ describe('finition (T3) : réponse du témoin signalée en haut de l’espace de
     expect(noticeTone([w('a', { status: 'DECLINED' })])).toBe('wait');
   });
 });
+
+describe('finition (T6) : mouvement réduit', () => {
+  it('aucune feuille ne glisse si le mouvement est réduit', async () => {
+    const { sheetAnimation } = await import('../src/ui/sheetAnimation');
+    expect(sheetAnimation(true)).toBe('none');
+    expect(sheetAnimation(false)).toBe('slide');
+  });
+});
