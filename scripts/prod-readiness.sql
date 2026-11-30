@@ -69,6 +69,20 @@ select 'fonction exécutable par anon', p.oid::regprocedure::text,
        'aucune fonction du schéma public exécutable par anon (lot X-C, T8)'
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')
+union all
+select 'droit dangereux sur une table', r.rolname || ' : ' || c.oid::regclass::text || ' (' || concat_ws(', ',
+         case when has_table_privilege(r.rolname, c.oid, 'TRUNCATE') then 'TRUNCATE' end,
+         case when has_table_privilege(r.rolname, c.oid, 'TRIGGER') then 'TRIGGER' end,
+         case when has_table_privilege(r.rolname, c.oid, 'REFERENCES') then 'REFERENCES' end) || ')',
+       'ni TRUNCATE, ni TRIGGER, ni REFERENCES pour anon et authenticated (0058, décision SEC-1) : revoke … from anon, authenticated'
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace cross join pg_roles r
+ where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f') and r.rolname in ('anon', 'authenticated')
+   and has_table_privilege(r.rolname, c.oid, 'TRUNCATE,TRIGGER,REFERENCES')
+union all
+select 'purge possible', t.tbl, 'déclencheur BEFORE TRUNCATE absent (0058, décision SEC-1)'
+  from (values ('audit_log'), ('ledger_entries')) t(tbl)
+ where not exists (select 1 from pg_trigger g where g.tgrelid = ('public.' || t.tbl)::regclass and not g.tgisinternal
+                     and (g.tgtype & 32) <> 0)
 order by 1, 2;
 
 rollback;
