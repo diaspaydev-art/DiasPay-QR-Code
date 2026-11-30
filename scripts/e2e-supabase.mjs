@@ -475,10 +475,11 @@ try {
   // (« En cours ») et le dossier mis en évidence ; trois filtres seulement (F3-02).
   await see(purpose, 20_000, false);
   await see('Soumise', 10_000, false);
-  const openGroup = page.locator('[role="radio"][aria-selected="true"], [role="radio"][aria-checked="true"]');
-  if (!/^1\s*En cours$/.test(((await openGroup.first().getAttribute('aria-label')) ?? '').trim())) {
-    throw new Error(`retour après l’envoi : groupe ouvert ${JSON.stringify(await openGroup.first().getAttribute('aria-label'))}, attendu « 1 En cours »`);
-  }
+  // Groupe ouvert : l’état « sélectionné » (accessibilityState) est annoncé par VoiceOver et TalkBack, mais react-native-web
+  // 0.21 ne le traduit pas en attribut ARIA dans l’export web : le test le constate par le contenu. Le tableau s’ouvre sur
+  // « À traiter » par défaut ; le dossier soumis (« Soumise ») n’est visible sans appui que si « En cours » a été ouvert.
+  if (!new URL(page.url()).searchParams.get('filter')?.startsWith('SENT')) throw new Error(`retour après l’envoi : ${page.url()}, attendu filter=SENT`);
+  if (!(await topmost(page.getByRole('radio', { name: /^1\s*En cours$/ })))) throw new Error('retour après l’envoi : groupe « 1 En cours » absent');
   for (const gone of ['À valider', 'Clôturées']) if (await topmost(page.getByRole('radio', { name: gone, exact: true }))) throw new Error(`filtre « ${gone} » encore présent`);
   step('retour après l’envoi : « Envoyées », groupe « En cours », dossier mis en évidence ; libellé du Dr [S-01]');
 
