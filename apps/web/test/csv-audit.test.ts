@@ -49,7 +49,7 @@ describe('lignes du journal lisibles (maquette BO5)', () => {
     expect(eventLabel({ ...base, toStatus: 'SUBMITTED' })).toBe('Dossier soumis');
     expect(eventLabel({ ...base, toStatus: 'VALIDATED' })).toBe('Dossier validé');
     expect(eventLabel({ ...base, event: 'SYSTEM_SIMULATED', fromStatus: 'VALIDATED', toStatus: 'TOKEN_ISSUED' })).toBe('Jeton émis');
-    expect(eventLabel({ ...base, event: 'TRANCHE_ACTIVATED', toStatus: null, payload: { tranche_to: 'AWAITING_PAYMENT' } })).toBe('Tranche activée');
+    expect(eventLabel({ ...base, event: 'TRANCHE_ACTIVATED', toStatus: null, payload: { tranche_to: 'AWAITING_PAYMENT' } })).toBe('Échéance activée');
     expect(eventLabel({ ...base, event: 'SYSTEM_SIMULATED', toStatus: null, payload: { tranche_to: 'PAID_LOCKED' } })).toBe('Paiement reçu (fonds bloqués)');
   });
   it('événements communs', () => {
@@ -65,7 +65,7 @@ describe('lignes du journal lisibles (maquette BO5)', () => {
   });
   it('tranches', () => {
     expect(trancheLabel(base)).toBe('—');
-    expect(trancheLabel({ ...base, trancheSeq: 1 })).toBe('Tranche 1');
+    expect(trancheLabel({ ...base, trancheSeq: 1 })).toBe('Échéance 1');
     expect(trancheLabel({ ...base, event: 'SYSTEM_SIMULATED', toStatus: 'TOKEN_ISSUED' })).toBe('Toutes');
   });
 });

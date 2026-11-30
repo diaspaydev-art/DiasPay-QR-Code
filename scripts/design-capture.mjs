@@ -137,10 +137,10 @@ try {
   await tap('Payer', { wait: 800 }); await shot('19_Paiement');
   await tap('Retour', { label: true, wait: 600 });
   // H9 — ouvrir un litige sur la tranche 1 (confirmée), puis H10 en cours
-  await tap('Ouvrir un litige', { wait: 800 });
+  await tap('Ouvrir une contestation', { wait: 800 });
   await fill('Décrivez le problème', 'Les cours prévus n’ont pas eu lieu.'); await shot('22_Dispute');
-  await tap('Ouvrir le litige', { wait: 900 });
-  await tap('Voir le litige', { wait: 900 }); await shot('29_LitigeSuivi');
+  await tap('Ouvrir la contestation', { wait: 900 });
+  await tap('Voir la contestation', { wait: 900 }); await shot('29_LitigeSuivi');
   // H10 résolu (décision simulée : remboursement)
   await tap('Simuler : rembourser le payeur', { wait: 500 });
   await fill('Note de décision', 'Le prestataire n’a pas pu justifier la prestation dans le délai. Le montant est remboursé au payeur.');

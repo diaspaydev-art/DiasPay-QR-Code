@@ -513,18 +513,18 @@ try {
   await see('Demandé par', 20_000);
   step('reçu (« Demandé par »)');
 
-  // Litige après paiement : ouverture, libellé « Contestée », suivi.
+  // Contestation après paiement : ouverture, libellé « Contestée », suivi.
   await click(page.locator('[aria-label="Retour"]'));
   await tap('Voir l’opération');
-  await tap('Ouvrir un litige');
+  await tap('Ouvrir une contestation');
   await fill('Décrivez le problème', 'Les soins prévus n’ont pas eu lieu (test de bout en bout).');
-  await tap('Ouvrir le litige');
+  await tap('Ouvrir la contestation');
   await see('Contestée', 20_000, false);
-  await tap('Voir le litige');
-  await see('Litige ouvert', 20_000);
+  await tap('Voir la contestation');
+  await see('Contestation ouverte', 20_000);
   await see('Prestation non réalisée', 5_000);
   if (await topmost(page.getByText('Payeur (payeur)'))) throw new Error('« Ouvert par » affiche « Payeur (payeur) »');
-  step('litige : ouverture, « Contestée », suivi');
+  step('contestation : ouverture, « Contestée », suivi');
   // Retour jusqu’aux onglets (la pile contient le détail, le paiement remplacé par le détail, le litige).
   for (let i = 0; i < 5 && !(await topmost(page.getByText('Alertes', { exact: true }))); i++) await click(page.locator('[aria-label="Retour"]'));
 

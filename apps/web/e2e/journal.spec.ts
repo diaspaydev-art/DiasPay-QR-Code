@@ -46,7 +46,7 @@ test('journal : recherche au clavier, chaîne vérifiée, empreinte copiée en e
   const sent = page.locator('tr[data-event="REQUEST_SUBMITTED"]');
   await expect(sent).toContainText('Demande de paiement envoyée au payeur');
   await expect(sent).toContainText('Système');
-  await expect(sent).toContainText('Tranche 1');
+  await expect(sent).toContainText('Échéance 1');
   await expect(page.locator('tr[data-event="REQUEST_PAID"]')).toContainText('Demande payée');
   // Empreinte abrégée « 3f9a…c71b », copie complète au clic.
   const sb = await staffClient(STAFF.B.email);
@@ -70,7 +70,7 @@ test('export CSV : colonnes complètes, empreintes entières, UTF-8 avec BOM, ex
   const csv = readFileSync((await download.path())!, 'utf8');
   expect(csv.charCodeAt(0)).toBe(0xfeff);
   const lines = csv.slice(1).trim().split('\r\n');
-  expect(lines[0]).toBe('Horodatage (UTC);Acteur;Rôle;Événement;Code;Statut avant;Statut après;Tranche;Données;Empreinte précédente;Empreinte');
+  expect(lines[0]).toBe('Horodatage (UTC);Acteur;Rôle;Événement;Code;Statut avant;Statut après;Échéance;Données;Empreinte précédente;Empreinte');
   expect(lines.length).toBeGreaterThan(8);
   for (const l of lines.slice(1)) expect(l).toMatch(/;[0-9a-f]{64}$/);
   expect(csv).toContain('Dossier soumis');
