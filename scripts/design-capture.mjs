@@ -130,7 +130,7 @@ try {
   // B1, C1, C2 — accueil, liste, détail
   await shot('15_Main');
   await tap('Transactions', { wait: 700 }); await shot('16_List');
-  await openRow('Scolarité, École Les Palmiers'); await shot('17_Detail');
+  await openRow('Scolarité, '); await shot('17_Detail');
   // H2, H3 — jeton et paiement de la tranche 2
   await tap('Afficher le QR', { wait: 900 }); await shot('18_Token');
   await tap('Retour', { label: true, wait: 600 });
@@ -149,12 +149,12 @@ try {
   await tap('Retour', { label: true, wait: 600 });
 
   // H7 — reçu d’une tranche débloquée (loyer, tranche 3)
-  await openRow('Loyer, Studio Bastos');
+  await openRow('Loyer, ');
   await byText('Voir le reçu').click(); await sleep(1000); await shot('23_Receipt');
   await tap('Retour', { label: true, wait: 600 });
   await tap('Retour', { label: true, wait: 600 });
   // H8 — dépôt de preuve : hors périmètre (vague 2) ; écran le plus proche : jalon « Preuve soumise » du terrain
-  await openRow('Terrain, Étude notariale Mbarga'); await shot('21_Evidence');
+  await openRow('Terrain, '); await shot('21_Evidence');
   await tap('Retour', { label: true, wait: 600 });
 
   // G1 à G6 — création d’un besoin
