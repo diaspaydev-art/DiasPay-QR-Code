@@ -90,7 +90,7 @@ export default function Transactions() {
           );
         }) : null}
         {txs.map((tx) => <TxRow key={tx.id} tx={tx} uid={uid} />)}
-        {txs.length === 0 && (filter !== 'ALL' || drafts.length === 0) ? <Text style={[st.sub, { paddingVertical: spacing.md }]}>{t('noTx')}</Text> : null}
+        {txs.length === 0 && (filter !== 'ALL' || drafts.length === 0) ? <Text style={[st.sub, { paddingVertical: spacing.md }]}>{t(filter === 'TO_PAY' ? 'noTxToPay' : 'noTx')}</Text> : null}
       </View>
       </QueryGate>
       )}

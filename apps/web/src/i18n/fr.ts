@@ -613,7 +613,7 @@ export type Key = keyof typeof fr;
  */
 export const frErrors: Record<ErrorCode, string> = {
   NOT_AUTHENTICATED: 'Votre session a expiré. Reconnectez-vous.',
-  NOT_FOUND: 'Élément introuvable.',
+  NOT_FOUND: 'Élément introuvable : il a peut-être déjà été traité. Actualisez la page.',
   TX_NOT_FOUND: 'Dossier introuvable.',
   TRANCHE_NOT_FOUND: 'Échéance introuvable.',
   NOT_A_PARTY: 'Vous n’êtes pas partie à ce dossier.',
