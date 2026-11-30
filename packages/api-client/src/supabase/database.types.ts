@@ -1116,18 +1116,6 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
-    },{
-      foreignKeyName: "signal_decisions_tx_id_fkey"
-      columns: ["tx_id"]
-isOneToOne: false
-      referencedRelation: "bo_dossiers"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "signal_decisions_tx_id_fkey"
-      columns: ["tx_id"]
-isOneToOne: false
-      referencedRelation: "transactions"
-      referencedColumns: ["id"]
     }
                   ]
                 },"signing_keys": {
@@ -3376,6 +3364,9 @@ isOneToOne: false
 { Args: { "p_query": string,"p_vertical": string }; Returns: {
               "city": string,"id": string,"name": string,"verified": boolean,"verticals": (string)[]
             }[]
+                           },
+"signal_history":
+{ Args: { "p_signal": string }; Returns: Json
                            },
 "signal_queue":
 { Args: Record<PropertyKey, never>; Returns: Json

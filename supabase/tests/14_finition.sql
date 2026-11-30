@@ -129,8 +129,22 @@ insert into t.txt select 'accX', 'ACC-' || id from security_events where user_id
 insert into t.txt select 'accV', 'ACC-' || id from security_events where user_id = 'fff40000-0000-4000-8000-000000000004' order by id desc limit 1;
 
 -- ---------- Droits ----------
-select t.check(t.denied($$select 1 from signal_decisions$$) or not exists (select 1 from signal_decisions), 'table des décisions : rien pour anon (avant connexion)');
+-- Droits déclarés (0057) : aucun pour anon ni authenticated, même ceux qu’un projet Supabase accorde par défaut à toute
+-- nouvelle table (TRUNCATE contournerait l’ajout seul) ; idem pour witnesses (0054), l’autre table créée depuis le lot D.
+select t.check(not has_table_privilege('anon', 'public.signal_decisions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+           and not has_table_privilege('authenticated', 'public.signal_decisions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+           and not has_sequence_privilege('anon', 'public.signal_decisions_id_seq', 'USAGE,SELECT,UPDATE')
+           and not has_sequence_privilege('authenticated', 'public.signal_decisions_id_seq', 'USAGE,SELECT,UPDATE'),
+  'signal_decisions : aucun droit pour anon ni authenticated (accès par les fonctions seulement, 0057)');
+select t.check(not has_table_privilege('anon', 'public.witnesses', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+           and not has_table_privilege('authenticated', 'public.witnesses', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'),
+  'witnesses : aucun droit pour anon ni authenticated (0054, rappelé par 0057)');
+select t.check(not exists (select 1 from pg_constraint where conrelid = 'public.signal_decisions'::regclass and contype = 'f'
+                             and confrelid = 'public.transactions'::regclass),
+  'signal_decisions : aucune clé étrangère vers transactions (l’identifiant reste, comme le journal d’audit, 0057)');
 select t.anon();
+select t.check(t.denied($$select 1 from signal_decisions$$), 'table des décisions : rien pour anon (avant connexion)');
+select t.check(t.denied($$select signal_history('ACC-1')$$), 'anon : signal_history non exécutable');
 select t.check(t.denied($$select signal_queue()$$), 'anon : signal_queue non exécutable');
 select t.check(t.denied($$select decide_signal('ACC-1', 'DISMISS', 'motif')$$), 'anon : decide_signal non exécutable');
 select t.admin();
@@ -139,7 +153,8 @@ select t.hint($$select signal_queue()$$, 'VALIDATOR_ONLY', 'utilisateur ordinair
 select t.hint($$select decide_signal(t.acc('accX'), 'DISMISS', 'Faux positif')$$, 'VALIDATOR_ONLY', 'utilisateur ordinaire : décision refusée');
 select t.check(t.denied($$insert into signal_decisions(signal, action, reason, decided_by) values ('ACC-1', 'DISMISSED', 'motif', auth.uid())$$),
   'aucune écriture directe dans signal_decisions');
-select t.check(not exists (select 1 from signal_decisions), 'utilisateur ordinaire : aucune décision lisible');
+select t.check(t.denied($$select 1 from signal_decisions$$), 'utilisateur ordinaire : aucune décision lisible');
+select t.hint($$select signal_history(t.acc('accX'))$$, 'VALIDATOR_ONLY', 'utilisateur ordinaire : historique refusé');
 select t.admin();
 
 -- ---------- File du validateur ----------
@@ -180,10 +195,12 @@ select t.check((t.j($$select decide_signal(t.acc('accX'), 'DISMISS', '  Erreurs 
   'compte classé sans suite');
 select t.hint($$select decide_signal(t.acc('accX'), 'DISMISS', 'Encore')$$, 'ALREADY_DECIDED', 'déjà classé : refusé');
 select t.check(t.row(t.acc('accX')) is null, 'compte classé : retiré de la file');
+select t.admin();   -- lecture de la table : propriétaire de la base (0057 : aucun droit direct pour le personnel)
 select t.check((select count(*) = 1 and bool_and(action = 'DISMISSED' and tx_id is null and decided_by = 'fff40000-0000-4000-8000-000000000004'
                        and reason = 'Erreurs de saisie d’un utilisateur âgé, vérifié par téléphone')
                   from signal_decisions where signal = t.acc('accX')),
   'décision journalisée (motif nettoyé, auteur, sans opération)');
+select t.login('fff40000-0000-4000-8000-000000000004');
 
 -- ---------- Opération : suspendre, puis lever la suspension ----------
 select t.hint($$select decide_signal(t.sig('op2'), 'LIFT', 'Levée prématurée')$$, 'TRANSITION_UNKNOWN', 'lever avant toute suspension : refusé');
@@ -235,7 +252,7 @@ select t.check((select count(*)::text from notifications where tx_id = t.id('op7
 select t.login('fff40000-0000-4000-8000-000000000002');
 select t.check(not exists (select 1 from jsonb_array_elements(request_timeline(t.id('op7'))) e where e->>'event' in ('SIGNAL_DISMISSED')),
   'la demandeuse ne voit pas le signalement dans sa chronologie');
-select t.check(not exists (select 1 from signal_decisions), 'une partie ne lit aucune décision du bureau');
+select t.check(t.denied($$select 1 from signal_decisions$$), 'une partie ne lit aucune décision du bureau');
 select t.admin();
 
 -- ---------- Erreurs et journal en ajout seul ----------
@@ -248,6 +265,22 @@ select t.hint($$select decide_signal(t.sig('op6'), 'ANNULER', 'Inconnu')$$, 'VAL
 select t.admin();
 select t.check(t.fails($$update signal_decisions set reason = 'autre' where signal = t.acc('accX')$$), 'décision non modifiable');
 select t.check(t.fails($$delete from signal_decisions where signal = t.acc('accX')$$), 'décision non supprimable');
+
+-- ---------- Historique et effacement de démonstration (0057) ----------
+select t.login('fff40000-0000-4000-8000-000000000004');
+select t.check(t.denied($$select 1 from signal_decisions$$), 'validateur : aucune lecture directe de la table (fonctions seulement)');
+select t.check((select string_agg(d->>'action', ',') from jsonb_array_elements(signal_history(t.sig('op2'))->'decisions') d) = 'SUSPENDED,LIFTED'
+           and signal_history(t.sig('op2'))->>'state' = 'CLOSED' and signal_history(t.sig('op2'))->>'txId' = t.id('op2')::text,
+  'signal_history : décisions, état et opération d’un signalement levé');
+select t.admin();
+insert into app_config(key, value) values ('mock_mode', 'true') on conflict (key) do update set value = 'true';
+-- B a créé op2 (suspendue puis levée par le bureau) : demo_reset efface ses dossiers, les décisions restent.
+select t.login('fff40000-0000-4000-8000-000000000003');
+select t.check(demo_reset() >= 1, 'demo_reset fonctionne après une décision de signalement');
+select t.admin();
+select t.check(not exists (select 1 from transactions where id = t.id('op2')), 'demo_reset : opération de test effacée');
+select t.check((select string_agg(action, ',' order by id) from signal_decisions where tx_id = t.id('op2')) = 'SUSPENDED,LIFTED',
+  'décisions gardées, avec l’identifiant de l’opération effacée (ajout seul)');
 
 -- ---------- Résumé ----------
 do $$

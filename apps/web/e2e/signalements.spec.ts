@@ -29,15 +29,17 @@ test('compte signalé (trop de références inconnues) : « Classer sans suite �
   await panel.getByRole('button', { name: 'Classer sans suite' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Classer sans suite' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Signalement classé sans suite' })).toBeVisible();
-  // Retiré de la file ; la décision reste lisible par le personnel (signal_decisions, en ajout seul).
+  // Retiré de la file ; la décision reste lisible par le personnel, par signal_history (signal_decisions, en ajout seul, n’est
+  // lisible que par les fonctions, 0057).
   const sb = await staffClient(STAFF.A.email);
   const queue = ((await sb.rpc('signal_queue')).data ?? []) as Array<{ id: string; accountRef?: string }>;
   expect(queue.map((r) => r.id)).not.toContain(s.signal);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Signalements', level: 1 })).toBeVisible();
   await expect(row(page, `Compte ${s.account}…`)).toHaveCount(queue.filter((r) => r.accountRef === s.account).length);
-  const { data } = await sb.from('signal_decisions').select('action, reason, tx_id').eq('signal', s.signal);
-  expect(data).toEqual([{ action: 'DISMISSED', reason, tx_id: null }]);
+  expect((await sb.from('signal_decisions').select('id')).error?.code).toBe('42501');   // aucune lecture directe
+  const { data } = await sb.rpc('signal_history', { p_signal: s.signal });
+  expect(data).toMatchObject({ state: 'CLOSED', txId: null, decisions: [{ action: 'DISMISSED', reason, byMe: true }] });
 });
 
 test('son propre compte signalé : visible, aucune action ; un autre validateur le traite (Q4 d)', async ({ browser }) => {
@@ -63,6 +65,9 @@ test('pièce réutilisée par un autre demandeur : suspendre l’opération (pai
   await activeDossier({ amountMinor: 120_000, purpose: `Collège A ${RUN}`, sameFile: true });
   const reused = await activeDossier({ by: 'PAYER', amountMinor: 130_000, purpose: `Collège B ${RUN}`, sameFile: true });
   const ref = txRef(reused.id);
+  const sb = await staffClient(STAFF.A.email);
+  const signal = (((await sb.rpc('signal_queue')).data ?? []) as Array<{ id: string; txId?: string }>).find((r) => r.txId === reused.id)?.id;
+  expect(signal).toMatch(/^DOC-/);
   await signIn(page, STAFF.A.email, '/signalements');
   const line = row(page, ref);
   await expect(line).toContainText('Pièce réutilisée');
@@ -82,7 +87,6 @@ test('pièce réutilisée par un autre demandeur : suspendre l’opération (pai
   await expect(row(page, ref)).toContainText('Opération suspendue');
 
   // Suspendue : aucun devis, donc aucun paiement (B-04) ; la suspension est au journal de l’opération.
-  const sb = await staffClient(STAFF.A.email);
   expect((await sb.from('transactions').select('status').eq('id', reused.id).single()).data?.status).toBe('SUSPENDED');
   const audit = await sb.rpc('bo_audit', { p_tx: reused.id });
   expect(JSON.stringify(audit.data)).toContain('OPERATION_SUSPENDED');
@@ -97,6 +101,7 @@ test('pièce réutilisée par un autre demandeur : suspendre l’opération (pai
   await expect(page.getByRole('status').filter({ hasText: `${ref} : suspension levée` })).toBeVisible();
   await expect(row(page, ref)).toHaveCount(0);
   expect((await sb.from('transactions').select('status').eq('id', reused.id).single()).data?.status).toBe('ACTIVE');
-  const { data } = await sb.from('signal_decisions').select('action').eq('tx_id', reused.id).order('id');
-  expect(data?.map((d) => d.action)).toEqual(['SUSPENDED', 'LIFTED']);
+  const { data } = await sb.rpc('signal_history', { p_signal: signal });
+  expect(data).toMatchObject({ state: 'CLOSED', txId: reused.id });
+  expect((data as { decisions: Array<{ action: string }> }).decisions.map((d) => d.action)).toEqual(['SUSPENDED', 'LIFTED']);
 });
