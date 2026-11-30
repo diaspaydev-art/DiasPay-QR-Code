@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ERROR_CODES } from '@diaspay/domain';
+import { ERROR_CODES, withFrenchSpacing } from '@diaspay/domain';
 import { en, fr } from '../src/i18n/messages';
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -53,5 +53,23 @@ describe('textes de traduction utilisés', () => {
   it('chaque clé est citée par le code', () => {
     const unused = Object.keys(fr).filter((k) => !['\'', '"', '`'].some((q) => src.includes(`${q}${k}${q}`)) && !prefixes.some((p) => k.startsWith(p)));
     expect(unused).toEqual([]);
+  });
+});
+
+// Finition (T6, décision Q6) : espaces insécables du français, appliquées par t() au dictionnaire, jamais à la saisie.
+describe('typographie française', () => {
+  const typed = withFrenchSpacing(fr);
+  it('aucune espace ordinaire avant « : ; ? ! » ni à l’intérieur des guillemets', () => {
+    const bad = Object.entries(typed).filter(([, v]) => / [:;?!»]/.test(v) || /« /.test(v)).map(([k]) => k);
+    expect(bad).toEqual([]);
+  });
+  it('aucune ponctuation haute collée au mot dans la source', () => {
+    const glued = Object.entries(fr).filter(([, v]) => /[^\s\d]([;?!»])|«[^\s]|[^\s\d/:]:(\s|$)/.test(v)).map(([k]) => k);
+    expect(glued).toEqual([]);
+  });
+  it('la saisie insérée en paramètre n’est jamais modifiée', () => {
+    const question = 'Pourquoi ? Le devis : 3 pages « signées »';
+    expect(typed.payerAsks!.replace('{question}', question)).toContain(question);
+    expect(typed.payerAsks).not.toBe(fr.payerAsks);   // le texte de traduction, lui, est corrigé
   });
 });

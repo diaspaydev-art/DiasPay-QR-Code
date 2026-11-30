@@ -325,7 +325,9 @@ const step = (name) => { steps.push(name); console.log('  ✓', name); };
 
 const visible = (loc) => loc.filter({ visible: true }).first();
 const byText = (text, exact = true) => visible(page.getByText(text, { exact }));
-const byLabel = (label) => visible(page.locator(`[aria-label="${label}"]`));
+/** Finition (Q6) : l’application met une espace insécable avant « : ; ? ! » ; le sélecteur accepte les deux écritures. */
+const nbsp = (label) => label.replace(/ ([:;?!»])/g, '\u00A0$1').replace(/« /g, '«\u00A0');
+const byLabel = (label) => visible(page.locator(`[aria-label="${label}"], [aria-label="${nbsp(label)}"]`));
 async function topmost(locator) {
   const n = await locator.count();
   for (let i = n - 1; i >= 0; i--) {
@@ -386,7 +388,7 @@ async function passBiometricsIfShown(next, timeout = 20_000) {
   }
 }
 async function fill(label, value) {
-  const el = visible(page.locator(`input[aria-label="${label}"], textarea[aria-label="${label}"]`));
+  const el = visible(page.locator([label, nbsp(label)].map((l) => `input[aria-label="${l}"], textarea[aria-label="${l}"]`).join(', ')));
   await el.waitFor({ timeout: 20_000 });
   await el.fill(''); await el.pressSequentially(value); await sleep(200);
 }
@@ -444,7 +446,7 @@ try {
   await tap('Clinique Sainte-Élise', false);
   await tap('Continuer');
   await tap('Continuer');   // plan : paiement unique (défaut)
-  await click(page.locator('[aria-label="Ajouter : Devis ou facture proforma"]'));
+  await click(page.locator('[aria-label^="Ajouter"][aria-label$=": Devis ou facture proforma"]'));   // espace insécable avant « : » (finition)
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Choisir un document')]);
   await chooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
   await see('devis_hopital.pdf', 30_000, false);

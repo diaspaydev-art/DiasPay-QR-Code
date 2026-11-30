@@ -1,9 +1,14 @@
-import { isErrorCode } from '@diaspay/domain';
-import { fr, frErrors } from './fr';
+import { isErrorCode, withFrenchSpacing } from '@diaspay/domain';
+import { fr as frSource, frErrors as frErrorsSource } from './fr';
 import type { Key } from './fr';
 
 export type { Key };
 export type Params = Record<string, string | number>;
+
+// Finition (Q6) : espaces insécables du français appliquées aux textes du dictionnaire, avant l’insertion des paramètres
+// (jamais aux données affichées : noms, motifs, références).
+const fr = withFrenchSpacing(frSource);
+const frErrors = withFrenchSpacing(frErrorsSource);
 
 /** Langue unique pour l’instant (fr) ; une autre langue ajoutera un dictionnaire de même forme. */
 export const locale = 'fr-FR';

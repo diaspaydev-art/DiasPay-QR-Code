@@ -57,7 +57,9 @@ const done = [];
 
 /** Élément visible portant exactement ce texte (ou ce libellé d’accessibilité). */
 const byText = (text, exact = true) => page.getByText(text, { exact }).filter({ visible: true }).first();
-const byLabel = (label) => page.locator(`[aria-label="${label}"]`).filter({ visible: true }).first();
+/** Finition (Q6) : espace insécable avant « : ; ? ! » dans les textes de l’application ; les deux écritures sont acceptées. */
+const nbsp = (label) => label.replace(/ ([:;?!»])/g, '\u00A0$1').replace(/« /g, '«\u00A0');
+const byLabel = (label) => page.locator(`[aria-label="${label}"], [aria-label="${nbsp(label)}"]`).filter({ visible: true }).first();
 /** Élément réellement au premier plan parmi ceux qui correspondent (les écrans précédents restent montés dessous). */
 async function clickTopmost(locator, wait = 800) {
   const n = await locator.count();

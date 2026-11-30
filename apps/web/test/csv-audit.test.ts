@@ -55,7 +55,7 @@ describe('lignes du journal lisibles (maquette BO5)', () => {
   it('événements communs', () => {
     expect(eventLabel({ ...base, event: 'PROVIDER_SCAN', toStatus: null })).toBe('Confirmation par scan');
     expect(eventLabel({ ...base, event: 'VALIDATION_DECISION', toStatus: null, payload: { approved: true } })).toBe('Approbation d’un validateur (montant vérifié)');
-    expect(eventLabel({ ...base, event: 'DOCUMENT_VIEWED', toStatus: null, payload: { file_name: 'devis.pdf' } })).toBe('Pièce consultée : devis.pdf');
+    expect(eventLabel({ ...base, event: 'DOCUMENT_VIEWED', toStatus: null, payload: { file_name: 'devis.pdf' } })).toBe('Pièce consultée\u00A0: devis.pdf');
     expect(eventLabel({ ...base, event: 'INCONNU', toStatus: null })).toBe('Événement INCONNU');
   });
   it('acteurs', () => {
