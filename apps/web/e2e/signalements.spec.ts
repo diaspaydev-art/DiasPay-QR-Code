@@ -59,8 +59,9 @@ test('son propre compte signalé : visible, aucune action ; un autre validateur 
 
 test('pièce réutilisée par un autre demandeur : suspendre l’opération (paiement bloqué), puis lever la suspension, journal', async ({ page }) => {
   // Le demandeur et le payeur (pour lui-même) joignent la même attestation : même empreinte, deux initiateurs.
-  await activeDossier({ amountMinor: 120_000, purpose: `Collège A ${RUN}` });
-  const reused = await activeDossier({ by: 'PAYER', amountMinor: 130_000, purpose: `Collège B ${RUN}` });
+  // Seul test qui garde volontairement le même fichier (sameFile) : partout ailleurs, chaque pièce est unique.
+  await activeDossier({ amountMinor: 120_000, purpose: `Collège A ${RUN}`, sameFile: true });
+  const reused = await activeDossier({ by: 'PAYER', amountMinor: 130_000, purpose: `Collège B ${RUN}`, sameFile: true });
   const ref = txRef(reused.id);
   await signIn(page, STAFF.A.email, '/signalements');
   const line = row(page, ref);

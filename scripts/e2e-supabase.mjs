@@ -49,6 +49,17 @@ import { chromium } from 'playwright-core';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = path.join(ROOT, 'apps/mobile');
 const FIXTURES = path.join(ROOT, 'scripts/fixtures');
+/**
+ * Finition : copie du PDF de test au contenu unique (une ligne de commentaire PDF aléatoire ajoutée), même nom de fichier :
+ * chaque envoi a sa propre empreinte et la file des signalements ne se remplit pas de « pièces réutilisées » d’une exécution
+ * à l’autre. (La photo n’est pas concernée : l’application la réencode, et les pièces des témoins ne sont pas comparées.)
+ */
+function uniquePdf(name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'diaspay-e2e-piece-'));
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, Buffer.concat([fs.readFileSync(path.join(FIXTURES, name)), Buffer.from(`\n%${randomBytes(8).toString('hex')}\n`)]));
+  return file;
+}
 const OUT = path.join(os.tmpdir(), 'diaspay-e2e-supabase');
 const DIST = path.join(OUT, 'dist');
 const DIST_EMPTY = path.join(OUT, 'dist-unconfigured');
@@ -226,7 +237,7 @@ async function ownRequest(purpose) {
     tranches: [{ label: 'Scolarité', amountMinor: '150000', dueDate: due }] };
   for (const [fn, args] of [['save_draft', { p_draft: draft }],
     ['add_document', { p_tx: id, p_kind: 'ENROLMENT_CERTIFICATE', p_path: `${id}/ENROLMENT_CERTIFICATE/certificat.pdf`, p_name: 'certificat.pdf',
-      p_mime: 'application/pdf', p_size: 1000, p_hash: 'c'.repeat(64) }],
+      p_mime: 'application/pdf', p_size: 1000, p_hash: randomBytes(32).toString('hex') }],
     ['submit_operation', { p_tx: id }]]) {
     const { error } = await sb.rpc(fn, args);
     if (error) throw new Error(`demande du payeur (${fn}) : ${error.message}`);
@@ -448,7 +459,7 @@ try {
   await tap('Continuer');   // plan : paiement unique (défaut)
   await click(page.locator('[aria-label^="Ajouter"][aria-label$=": Devis ou facture proforma"]'));   // espace insécable avant « : » (finition)
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Choisir un document')]);
-  await chooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await chooser.setFiles(uniquePdf('devis_hopital.pdf'));
   await see('devis_hopital.pdf', 30_000, false);
   await sleep(2500);
   await tap('Continuer');
@@ -600,7 +611,7 @@ try {
   await click(page.getByRole('button', { name: /^Répondre à / }));
   await fill('Votre réponse', 'Voici la quittance d’octobre, signée par le bailleur.');
   const [answerChooser] = await Promise.all([page.waitForEvent('filechooser'), tap('Joindre une pièce (facultatif)')]);
-  await answerChooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await answerChooser.setFiles(uniquePdf('devis_hopital.pdf'));
   await see('Ajoutée', 30_000);
   await tap('Envoyer la réponse');
   await see('Soumise', 20_000, false);   // le payeur (API) n’a pas ouvert la demande : « Soumise »
@@ -676,7 +687,7 @@ try {
   await fill('Montant (FCFA)', '35000');
   await fill('Téléphone du payeur', '+33 6 39 98 00 11');
   const [provChooser] = await Promise.all([page.waitForEvent('filechooser'), click(page.getByRole('button', { name: /^Joindre :/ }))]);
-  await provChooser.setFiles(path.join(FIXTURES, 'devis_hopital.pdf'));
+  await provChooser.setFiles(uniquePdf('devis_hopital.pdf'));
   await see('Ajoutée', 30_000);
   await tap('Envoyer au payeur');
   await see('Demande envoyée', 20_000, false);

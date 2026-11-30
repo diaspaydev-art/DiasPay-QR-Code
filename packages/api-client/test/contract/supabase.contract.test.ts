@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { randomBytes } from 'node:crypto';
 import { SupabaseApi, SupabaseAuth, convert, createDiasPayClient, newUuid } from '../../src';
 const { TX_SELECT_WITH_PLACE } = convert;
 import type { DiasPayClient } from '../../src';
@@ -43,7 +44,12 @@ async function signIn(who: Who): Promise<ContractApi> {
 
 // PDF minimal (1 page) : contenu réel envoyé au bucket par URL signée.
 const PDF = 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqIDIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iaiAzIDAgb2JqPDwvVHlwZS9QYWdlL01lZGlhQm94WzAgMCAzIDNdPj5lbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAwIFI+Pg==';
-const file = (kind: string) => ({ kind: kind as never, name: `${kind}.pdf`, mimeType: 'application/pdf', sizeBytes: Math.floor(PDF.length * 3 / 4), uri: `data:application/pdf;base64,${PDF}` });
+// Finition : contenu unique à chaque appel (commentaire PDF aléatoire ajouté), donc une empreinte propre à chaque pièce :
+// pas de « pièce réutilisée » d’une exécution à l’autre. Le test X4 garde volontairement le même fichier pour ses deux dossiers.
+const file = (kind: string) => {
+  const bytes = Buffer.concat([Buffer.from(PDF, 'base64'), Buffer.from(`\n%${randomBytes(8).toString('hex')}\n`)]);
+  return { kind: kind as never, name: `${kind}.pdf`, mimeType: 'application/pdf', sizeBytes: bytes.length, uri: `data:application/pdf;base64,${bytes.toString('base64')}` };
+};
 
 const signedIn = (who: Who) => { if (!sessions.has(who)) sessions.set(who, signIn(who)); return sessions.get(who)!; };
 /** Même session, mais sans démonstration (demoSettle faux, le défaut) : le chemin de paiement réel, lot X-C (T2). */

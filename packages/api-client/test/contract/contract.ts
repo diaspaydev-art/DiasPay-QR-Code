@@ -326,13 +326,14 @@ export function contractSuite(h: Harness): void {
       const api = await h.as('PAYER');
       const a = newUuid();
       await api.saveDraft(healthDraft(a));
-      const quote = await api.attachDocument(a, h.file('QUOTE'));
+      const sameQuote = h.file('QUOTE');   // un seul fichier pour les deux dossiers (h.file peut rendre un contenu unique à chaque appel)
+      const quote = await api.attachDocument(a, sameQuote);
       expect(quote.contentHash).toMatch(/^[0-9a-f]{64}$/);
       const txA = await api.submitNeed(a);
       // Second dossier avec le même devis (même fichier, donc même empreinte).
       const b = newUuid();
       await api.saveDraft(healthDraft(b, { amountMinor: 190_000, tranches: [{ label: 'Soins', amountMinor: 190_000, dueDate: inDays(3) }] }));
-      const again = await api.attachDocument(b, h.file('QUOTE'));
+      const again = await api.attachDocument(b, sameQuote);
       expect(again.contentHash).toBe(quote.contentHash);
       const txB = await api.submitNeed(b);
       const reuse = await api.documentReuse(quote.contentHash!, txB.id);
