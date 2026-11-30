@@ -552,9 +552,26 @@ de démonstration).
 
 ## Finition : contrôles modifiés (0055, 0056)
 
-Aucun contrôle supprimé sans remplaçant, aucun affaibli. Les nouveaux contrôles sont dans `14_finition.sql` (57 vérifications :
+Aucun contrôle supprimé sans remplaçant, aucun affaibli. Les nouveaux contrôles sont dans `14_finition.sql` (67 vérifications :
 droits, file des signalements, compte et pièce réutilisée, motif obligatoire, validateur partie, suspension puis levée,
-décisions immuables, journal). Aucune migration appliquée n’est modifiée.
+décisions immuables, journal, historique, effacement de démonstration). Aucune migration appliquée n’est modifiée.
+
+### Après le passage sur le projet de développement (0057)
+
+- `14_finition.sql`, « table des décisions : rien pour anon (avant connexion) » : le contrôle s’exécutait **avant** `t.anon()`,
+  donc en propriétaire de la base ; il acceptait « refusé » ou « table vide » et échouait dès que Playwright avait laissé une
+  décision sur le projet. Il est déplacé après `t.anon()` et n’accepte plus que le refus.
+- `14_finition.sql`, « utilisateur ordinaire : aucune décision lisible » et « une partie ne lit aucune décision du bureau » :
+  « table vide » → « lecture refusée » (0057 retire tout droit direct ; le contrôle est plus strict).
+- `14_finition.sql`, « décision journalisée (motif nettoyé, auteur, sans opération) » : lu en propriétaire de la base au lieu
+  du validateur (même attendu).
+- `14_finition.sql`, ajouts : aucun droit pour anon ni authenticated sur `signal_decisions` (table et séquence) et `witnesses`,
+  y compris TRUNCATE, REFERENCES et TRIGGER ; aucune clé étrangère vers `transactions` ; lecture directe refusée au
+  validateur ; `signal_history` (refus à anon et à un utilisateur, contenu pour le validateur) ; `demo_reset` réussit après
+  une décision, qui reste avec l’identifiant de l’opération effacée.
+- `signalements.spec.ts` : décisions lues par `signal_history` au lieu de la table ; refus de la lecture directe vérifié.
+- Suite de contrat, lot C (espace de vérification, `reuseCount`) : le test joint lui-même le même devis à deux dossiers, comme
+  X4, au lieu de compter sur les dossiers laissés par les autres tests (devenus uniques) ; attendu inchangé.
 
 ### SQL (et leurs variantes éditeur, régénérées)
 

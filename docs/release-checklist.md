@@ -142,6 +142,6 @@
 ## Finition avant le pilote
 
 82. **Tests sur téléphone faits** : chaque ligne de `docs/tests-telephone.md` cochée sur un iPhone et sur un Android, écarts reportés avec leur numéro de ligne. Remettre ensuite `sim_payment_scenario` à `SUCCESS` et retirer tout `step_up_threshold` posé à la main (lignes 5.7 et 5.8).
-83. **Signalements** (décision FIN-4) : `scripts/db.sh seed-signal` jamais exécuté en production (il refuse hors `mock_mode`) ; `signal_decisions` lisible par le personnel seulement ; `select has_function_privilege('anon', 'decide_signal(text, text, text)', 'execute')` renvoie `false`. La file est revue par l’équipe avant l’ouverture du pilote : chaque ligne venue des tests est classée sans suite, avec un motif.
+83. **Signalements** (décision FIN-4) : `scripts/db.sh seed-signal` jamais exécuté en production (il refuse hors `mock_mode`) ; aucun droit direct sur `signal_decisions` : `select has_table_privilege('authenticated', 'public.signal_decisions', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')` renvoie `false` (0057, lecture par les fonctions) ; `select has_function_privilege('anon', 'decide_signal(text, text, text)', 'execute')` renvoie `false`. La file est revue par l’équipe avant l’ouverture du pilote : chaque ligne venue des tests est classée sans suite, avec un motif.
 84. **Vocabulaire** (décision FIN-5) : « tranche » n’apparaît sur aucun écran, en français comme en anglais (« instalment », « request ») ; l’export CSV du journal a la colonne « Échéance » (et non plus « Tranche »).
 

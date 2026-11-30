@@ -716,10 +716,10 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Actions** (`decide_signal`, motif obligatoire de 3 caractères au moins) :
   - compte : « Classer sans suite » seulement ;
   - pièce : « Suspendre l’opération », « Classer sans suite », puis « Lever la suspension » sur une opération suspendue par un signalement.
-  Suspendre et lever passent par la machine d’états de l’opération (`_set_tx_status`, motif et signalement dans le journal) ; un classement d’une pièce écrit `SIGNAL_DISMISSED` au journal de l’opération. Les décisions sont en ajout seul (`signal_decisions`, immuable), lisibles par le personnel.
+  Suspendre et lever passent par la machine d’états de l’opération (`_set_tx_status`, motif et signalement dans le journal) ; un classement d’une pièce écrit `SIGNAL_DISMISSED` au journal de l’opération. Les décisions sont en ajout seul (`signal_decisions`, immuable) et ne se lisent que par les fonctions (`signal_queue`, `decide_signal`, `signal_history`, personnel seulement ; aucun droit direct, 0057). Une décision garde l’identifiant de l’opération sans clé étrangère, comme le journal d’audit : l’effacement des dossiers de test (`demo_reset`) ne la supprime pas.
 - **Qui décide** : tout validateur ou administrateur, jamais sur une opération dont il est partie, ni sur son propre compte (`VALIDATOR_IS_PARTY`). Codes existants seulement : `VALIDATION`, `REASON_REQUIRED`, `NOT_FOUND`, `ALREADY_DECIDED`, `TX_NOT_ACTIVE`, `TRANSITION_UNKNOWN`, `DISPUTE_OPEN`.
 - **Développement** : `scripts/db.sh seed-signal <adresse>` crée une activité suspecte sur un compte de test (refusé hors `mock_mode`).
-- **Mise en œuvre** : `supabase/migrations/0056_fin_t5.sql`, `apps/web/src/features/signalements/`, page `/signalements` (menu de tout validateur, après « Litiges »).
+- **Mise en œuvre** : `supabase/migrations/0056_fin_t5.sql` et `0057_fin_t5_fix.sql`, `apps/web/src/features/signalements/`, page `/signalements` (menu de tout validateur, après « Litiges »).
 
 ## FIN-5 — Mêmes mots pour les mêmes choses
 

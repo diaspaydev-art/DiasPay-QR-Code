@@ -198,7 +198,7 @@ Les résultats de `apply_payment_event` (`APPLIED`, `IGNORED`, `REJECTED`, `INVA
 
 ## Signalements (finition, 0056)
 
-Aucun code nouveau. `decide_signal` renvoie des codes existants : signalement ou action inconnus (`VALIDATION`), motif trop court
+Aucun code nouveau. `signal_queue` et `signal_history` exigent un validateur (`VALIDATOR_ONLY`). `decide_signal` renvoie des codes existants : signalement ou action inconnus (`VALIDATION`), motif trop court
 (`REASON_REQUIRED`), signalement introuvable (`NOT_FOUND`), validateur partie à l’opération ou titulaire du compte
 (`VALIDATOR_IS_PARTY`), signalement déjà traité (`ALREADY_DECIDED`), opération qui n’est plus active ou suspension
 impossible (`TX_NOT_ACTIVE`, `TRANSITION_UNKNOWN`), contestation en cours (`DISPUTE_OPEN`).

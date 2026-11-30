@@ -122,7 +122,7 @@ téléphone. Décisions FIN-1 à FIN-9 dans `docs/decisions.md`.
   dossier, retour sur « Envoyées », dossier mis en évidence dans son groupe.
 - **Témoin** : sa déclaration ou son refus est signalé en haut de l’espace de vérification du payeur, sans défiler.
 - **Empreinte obligatoire** pour toute pièce (migration 0055, `require_content_hash = true`).
-- **Bureau, « Signalements »** (migration 0056, maquette W-06) : activité suspecte d’un compte et pièce réutilisée par un
+- **Bureau, « Signalements »** (migrations 0056 et 0057, maquette W-06) : activité suspecte d’un compte et pièce réutilisée par un
   autre initiateur ; suspendre, classer sans suite, lever la suspension, toujours avec un motif, journalisés ; jamais par
   un validateur partie. Données de test : `scripts/db.sh seed-signal <adresse>`.
 - **Cohérence** : « échéance » et « demande » (plus jamais « tranche » à l’écran), « contestation » dans l’application,

@@ -189,7 +189,7 @@ Pendant quelques secondes, le test du second facteur passe `require_staff_mfa` �
 - **pièce réutilisée** : même empreinte qu’une pièce plus ancienne d’une autre opération, venue d’un autre initiateur ;
   actions : « Suspendre l’opération », « Classer sans suite », puis « Lever la suspension ».
 
-Chaque décision exige un motif et reste au journal (`signal_decisions`, en ajout seul ; journal de l’opération pour une
-pièce). Un validateur partie à l’opération, ou titulaire du compte signalé, voit la ligne sans action
+Chaque décision exige un motif et reste au journal (`signal_decisions`, en ajout seul, lisible par les fonctions seulement :
+`signal_history` pour l’historique ; journal de l’opération pour une pièce). Un validateur partie à l’opération, ou titulaire du compte signalé, voit la ligne sans action
 (`VALIDATOR_IS_PARTY` côté serveur).
 
