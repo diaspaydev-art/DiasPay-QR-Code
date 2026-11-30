@@ -41,6 +41,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -123,7 +124,9 @@ async function requestFromOther(purpose, providerName, from = REQUESTER_PHONE, t
     beneficiaryReference: 'RM-34', desiredDate: due, planType: instalments > 1 ? 'INSTALLMENTS' : 'SINGLE', provider: { name: providerName, invitedPhone: '+237699000002' },
     tranches };
   for (const [fn, args] of [['save_draft', { p_draft: draft }],
-    ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000 }],
+    // Finition (T4) : empreinte obligatoire (0055) ; aléatoire, pour ne jamais signaler une pièce réutilisée entre deux exécutions.
+    ['add_document', { p_tx: id, p_kind: 'QUOTE', p_path: `${id}/QUOTE/devis.pdf`, p_name: 'devis.pdf', p_mime: 'application/pdf', p_size: 1000,
+      p_hash: randomBytes(32).toString('hex') }],
     ['submit_operation', { p_tx: id }]]) {
     const { error } = await sb.rpc(fn, args);
     if (error) throw new Error(`demande du demandeur (${fn}) : ${error.message}`);

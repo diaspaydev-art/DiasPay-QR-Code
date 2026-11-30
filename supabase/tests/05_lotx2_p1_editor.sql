@@ -66,7 +66,7 @@ $$;
 create function t.submit(p_id uuid, p_kind text) returns void language plpgsql as $$
 begin
   perform t.login('fc000000-0000-4000-8000-000000000002');
-  perform add_document(p_id, p_kind, p_id::text || '/' || p_kind || '/x.pdf', 'x.pdf', 'application/pdf', 1000);
+  perform add_document(p_id, p_kind, p_id::text || '/' || p_kind || '/x.pdf', 'x.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
   perform submit_operation(p_id);
   perform t.admin();
 end $$;

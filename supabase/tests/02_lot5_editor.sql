@@ -134,10 +134,10 @@ select save_draft(jsonb_build_object('id','f3000000-0000-4000-8000-000000000006'
   'purpose','Cours du soir (test lot 5)','beneficiaryName','Awa','counterpartyPhone','+33 6 22 22 00 01',
   'provider',jsonb_build_object('name','École du Quartier (test)','invitedPhone','+237 6 22 22 00 99'),'planType','SINGLE',
   'tranches',jsonb_build_array(jsonb_build_object('label','Trimestre','amountMinor','120000','dueDate',(current_date + 3)::text))));
-select add_document(x.id, 'ENROLMENT_CERTIFICATE', x.id || '/ENROLMENT_CERTIFICATE/attestation.pdf', 'attestation.pdf', 'application/pdf', 1000)
+select add_document(x.id, 'ENROLMENT_CERTIFICATE', x.id || '/ENROLMENT_CERTIFICATE/attestation.pdf', 'attestation.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))
 from (values ('f3000000-0000-4000-8000-000000000001'::uuid), ('f3000000-0000-4000-8000-000000000002'), ('f3000000-0000-4000-8000-000000000003'),
              ('f3000000-0000-4000-8000-000000000004'), ('f3000000-0000-4000-8000-000000000005'), ('f3000000-0000-4000-8000-000000000006')) x(id);
-select add_document('f3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'f3000000-0000-4000-8000-000000000001/SCHOOL_SCHEDULE/echeancier.png', 'echeancier.png', 'image/png', 2000);
+select add_document('f3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'f3000000-0000-4000-8000-000000000001/SCHOOL_SCHEDULE/echeancier.png', 'echeancier.png', 'image/png', 2000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx(x.id, 'SUBMITTED')
 from (values ('f3000000-0000-4000-8000-000000000001'::uuid), ('f3000000-0000-4000-8000-000000000002'), ('f3000000-0000-4000-8000-000000000003'),
              ('f3000000-0000-4000-8000-000000000004'), ('f3000000-0000-4000-8000-000000000005'), ('f3000000-0000-4000-8000-000000000006')) x(id);
@@ -328,9 +328,9 @@ values ('f4000000-0000-4000-8000-000000000001', 'f3000000-0000-4000-8000-0000000
 select _issue_tranche_token('f4000000-0000-4000-8000-000000000001');
 insert into payments(tx_id, tranche_id, provider, status) values ('f3000000-0000-4000-8000-000000000007', 'f4000000-0000-4000-8000-000000000001', 'MOCK', 'SUCCEEDED');
 select t.login('f1000000-0000-4000-8000-000000000003');
-insert into documents(tx_id, tranche_id, kind, storage_path, mime_type, size_bytes, uploaded_by, file_name)
+insert into documents(tx_id, tranche_id, kind, storage_path, mime_type, size_bytes, uploaded_by, file_name, content_hash)
 values ('f3000000-0000-4000-8000-000000000007', 'f4000000-0000-4000-8000-000000000001', 'EVIDENCE', 'f3000000-0000-4000-8000-000000000007/EVIDENCE/titre.pdf',
-        'application/pdf', 5000, 'f1000000-0000-4000-8000-000000000003', 'titre_foncier.pdf');
+        'application/pdf', 5000, 'f1000000-0000-4000-8000-000000000003', 'titre_foncier.pdf', encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.check((select evidence_submitted_at is not null and status = 'PAID' and funds_state = 'HELD' from submit_evidence('f4000000-0000-4000-8000-000000000001')),
   'submit_evidence : le prestataire demande l’examen de sa preuve (PAID, fonds bloqués)');
 select t.admin();
@@ -470,14 +470,14 @@ select save_draft(jsonb_build_object('id','f3000000-0000-4000-8000-000000000008'
   'purpose','Démonstration (test lot 5)','beneficiaryName','Awa','counterpartyPhone','+33 6 22 22 00 01',
   'provider',jsonb_build_object('id','f2000000-0000-4000-8000-000000000001','name','Lycée de la Réunification (test)'),'planType','SINGLE',
   'tranches',jsonb_build_array(jsonb_build_object('label','Année','amountMinor','80000','dueDate',(current_date + 3)::text))));
-select add_document('f3000000-0000-4000-8000-000000000008', 'ENROLMENT_CERTIFICATE', 'f3000000-0000-4000-8000-000000000008/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000);
+select add_document('f3000000-0000-4000-8000-000000000008', 'ENROLMENT_CERTIFICATE', 'f3000000-0000-4000-8000-000000000008/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('f3000000-0000-4000-8000-000000000008', 'SUBMITTED');
 -- tx9 : reste dans la file pour la section du second facteur.
 select save_draft(jsonb_build_object('id','f3000000-0000-4000-8000-000000000009','vertical','EDUCATION','step','recap','amountMinor','70000','currency','XAF',
   'purpose','Transport scolaire (test lot 5)','beneficiaryName','Awa','counterpartyPhone','+33 6 22 22 00 01',
   'provider',jsonb_build_object('id','f2000000-0000-4000-8000-000000000001','name','Lycée de la Réunification (test)'),'planType','SINGLE',
   'tranches',jsonb_build_array(jsonb_build_object('label','Année','amountMinor','70000','dueDate',(current_date + 30)::text))));
-select add_document('f3000000-0000-4000-8000-000000000009', 'ENROLMENT_CERTIFICATE', 'f3000000-0000-4000-8000-000000000009/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000);
+select add_document('f3000000-0000-4000-8000-000000000009', 'ENROLMENT_CERTIFICATE', 'f3000000-0000-4000-8000-000000000009/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('f3000000-0000-4000-8000-000000000009', 'SUBMITTED');
 select t.check((select status from demo_review('f3000000-0000-4000-8000-000000000008', true)) = 'ACTIVE', 'demo_review : approbation → ACTIVE (lot X v2)');
 select t.admin();
@@ -517,7 +517,7 @@ select save_draft(jsonb_build_object('id','f3000000-0000-4000-8000-000000000010'
   'purpose','Activités périscolaires (test lot 5)','beneficiaryName','Awa','counterpartyPhone','+33 6 22 22 00 01',
   'provider',jsonb_build_object('id','f2000000-0000-4000-8000-000000000001','name','Lycée de la Réunification (test)'),'planType','SINGLE',
   'tranches',jsonb_build_array(jsonb_build_object('label','Année','amountMinor','60000','dueDate',(current_date + 3)::text))));
-select add_document('f3000000-0000-4000-8000-000000000010', 'ENROLMENT_CERTIFICATE', 'f3000000-0000-4000-8000-000000000010/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000);
+select add_document('f3000000-0000-4000-8000-000000000010', 'ENROLMENT_CERTIFICATE', 'f3000000-0000-4000-8000-000000000010/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.check((select status from transition_tx('f3000000-0000-4000-8000-000000000010', 'SUBMITTED')) = 'ACTIVE', 'platform_review NEVER : soumission → ACTIVE directement');
 select t.admin();
 select t.check(exists (select 1 from audit_log where tx_id = 'f3000000-0000-4000-8000-000000000010' and event = 'AUTO_ACTIVATED' and from_status = 'DRAFT' and to_status = 'ACTIVE')

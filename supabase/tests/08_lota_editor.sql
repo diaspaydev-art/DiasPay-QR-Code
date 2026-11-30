@@ -74,7 +74,7 @@ create function t.submit_health(p_tx uuid, p_key text) returns void language plp
 begin
   perform t.login('fda00000-0000-4000-8000-000000000006');
   perform save_draft(t.health_request(p_tx));
-  perform add_document(p_tx, 'QUOTE', p_tx::text || '/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+  perform add_document(p_tx, 'QUOTE', p_tx::text || '/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
   perform submit_operation(p_tx);
   perform t.admin();
   insert into t.ids select p_key, id from tranches where tx_id = p_tx;
@@ -175,7 +175,7 @@ select save_draft(jsonb_build_object('id', 'fda10000-0000-4000-8000-000000000005
     'amountMinor', '100000', 'currency', 'XAF', 'purpose', 'Intrants (test A)', 'planType', 'SINGLE',
     'provider', jsonb_build_object('name', 'Coopérative A (test)', 'invitedPhone', '+237625570002'),
     'tranches', jsonb_build_array(jsonb_build_object('label', 'Livraison', 'amountMinor', '100000', 'dueDate', to_char(current_date + 2, 'YYYY-MM-DD')))));
-select add_document('fda10000-0000-4000-8000-000000000005', 'SUPPORTING_DOCUMENT', 'fda10000-0000-4000-8000-000000000005/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000);
+select add_document('fda10000-0000-4000-8000-000000000005', 'SUPPORTING_DOCUMENT', 'fda10000-0000-4000-8000-000000000005/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fda10000-0000-4000-8000-000000000005');
 select t.admin();
 insert into t.ids select 'trE', id from tranches where tx_id = 'fda10000-0000-4000-8000-000000000005';

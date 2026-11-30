@@ -91,7 +91,7 @@ select save_draft(jsonb_build_object('id','f9300000-0000-4000-8000-00000000000a'
   'provider', jsonb_build_object('name','Lycée (lot X)','invitedPhone','+237 6 2222 0003'),'planType','PARTIAL',
   'tranches', jsonb_build_array(jsonb_build_object('label','Inscription','amountMinor','300000','dueDate',(current_date + 2)::text),
                                 jsonb_build_object('label','Solde','amountMinor','600000','dueDate',(current_date + 60)::text))));
-select add_document('f9300000-0000-4000-8000-00000000000a', 'SUPPORTING_DOCUMENT', 'f9300000-0000-4000-8000-00000000000a/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000);
+select add_document('f9300000-0000-4000-8000-00000000000a', 'SUPPORTING_DOCUMENT', 'f9300000-0000-4000-8000-00000000000a/SUPPORTING_DOCUMENT/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('f9300000-0000-4000-8000-00000000000a', 'SUBMITTED');   -- platform_review = NEVER : ACTIVE directement
 select t.admin();
 insert into t.ids select 'a1', id from tranches where tx_id = 'f9300000-0000-4000-8000-00000000000a' and seq = 1;
@@ -329,7 +329,7 @@ select t.login('f9000000-0000-4000-8000-000000000001');
 select save_draft(jsonb_build_object('id','f9300000-0000-4000-8000-00000000000b','vertical','RENT','amountMinor','150000','currency','XAF',
   'purpose','Loyer (paiement direct)','beneficiaryName','Moi','provider', jsonb_build_object('name','Bailleur (lot X)','invitedPhone','+237 6 2222 0003'),
   'planType','SINGLE','tranches', jsonb_build_array(jsonb_build_object('label','Loyer','amountMinor','150000','dueDate',(current_date + 1)::text))));
-select add_document('f9300000-0000-4000-8000-00000000000b', 'LEASE', 'f9300000-0000-4000-8000-00000000000b/LEASE/bail.pdf', 'bail.pdf', 'application/pdf', 1000);
+select add_document('f9300000-0000-4000-8000-00000000000b', 'LEASE', 'f9300000-0000-4000-8000-00000000000b/LEASE/bail.pdf', 'bail.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('f9300000-0000-4000-8000-00000000000b', 'SUBMITTED');
 select t.admin();
 insert into t.ids select 'b1', id from tranches where tx_id = 'f9300000-0000-4000-8000-00000000000b' and seq = 1;
@@ -372,7 +372,7 @@ select t.hint($$select transition_tx('f9300000-0000-4000-8000-00000000000d', 'SU
 select save_draft(jsonb_build_object('id','f9300000-0000-4000-8000-00000000000c','vertical','EDUCATION','creatorRole','PROVIDER','amountMinor','200000',
   'currency','XAF','purpose','Frais d’inscription','beneficiaryName','Élève','counterpartyPhone','+33 6 22 22 00 09','planType','SINGLE',
   'tranches', jsonb_build_array(jsonb_build_object('label','Inscription','amountMinor','200000','dueDate',(current_date + 2)::text))));
-select add_document('f9300000-0000-4000-8000-00000000000c', 'ENROLMENT_CERTIFICATE', 'f9300000-0000-4000-8000-00000000000c/ENROLMENT_CERTIFICATE/c.pdf', 'c.pdf', 'application/pdf', 1000);
+select add_document('f9300000-0000-4000-8000-00000000000c', 'ENROLMENT_CERTIFICATE', 'f9300000-0000-4000-8000-00000000000c/ENROLMENT_CERTIFICATE/c.pdf', 'c.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.check((select role from transaction_parties where tx_id = 'f9300000-0000-4000-8000-00000000000c' and user_id = auth.uid()) = 'PROVIDER',
   'le créateur est partie PROVIDER');
 select t.check((select provider_name from transactions where id = 'f9300000-0000-4000-8000-00000000000c') = 'École Les Manguiers (test)', 'prestataire de la demande : le créateur');
@@ -399,7 +399,7 @@ select t.login('f9000000-0000-4000-8000-000000000007');
 select save_draft(jsonb_build_object('id','f9300000-0000-4000-8000-00000000000f','vertical','AGRO','creatorRole','PROVIDER','amountMinor','50000',
   'currency','XAF','purpose','Semences','beneficiaryName','Élève','counterpartyPhone','+33622220001','planType','SINGLE',
   'tranches', jsonb_build_array(jsonb_build_object('label','Semences','amountMinor','50000','dueDate',(current_date + 2)::text))));
-select add_document('f9300000-0000-4000-8000-00000000000f', 'SUPPORTING_DOCUMENT', 'f9300000-0000-4000-8000-00000000000f/SUPPORTING_DOCUMENT/f.pdf', 'f.pdf', 'application/pdf', 1000);
+select add_document('f9300000-0000-4000-8000-00000000000f', 'SUPPORTING_DOCUMENT', 'f9300000-0000-4000-8000-00000000000f/SUPPORTING_DOCUMENT/f.pdf', 'f.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('f9300000-0000-4000-8000-00000000000f', 'SUBMITTED');
 select t.admin();
 select t.check((select count(*) from notifications where tx_id = 'f9300000-0000-4000-8000-00000000000f' and event = 'PAYMENT_REQUEST_RECEIVED'

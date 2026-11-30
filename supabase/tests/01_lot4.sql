@@ -188,33 +188,33 @@ select t.admin();
 
 -- ---------- Pièces : limites en base, suppression, archivage ----------
 select t.login('e1000000-0000-4000-8000-000000000002');
-select add_document('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE', 'e3000000-0000-4000-8000-000000000001/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000);
-select add_document('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE', 'e3000000-0000-4000-8000-000000000001/ENROLMENT_CERTIFICATE/b.jpg', 'b.jpg', 'image/jpeg', 2000);
+select add_document('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE', 'e3000000-0000-4000-8000-000000000001/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
+select add_document('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE', 'e3000000-0000-4000-8000-000000000001/ENROLMENT_CERTIFICATE/b.jpg', 'b.jpg', 'image/jpeg', 2000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 insert into t.ids select 'doc_c', (add_document('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE',
-  'e3000000-0000-4000-8000-000000000001/ENROLMENT_CERTIFICATE/c.png', 'c.png', 'image/png', 3000)->>'id')::uuid;
-select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE', 'e3000000-0000-4000-8000-000000000001/ENROLMENT_CERTIFICATE/d.pdf', 'd.pdf', 'application/pdf', 1000)$$,
+  'e3000000-0000-4000-8000-000000000001/ENROLMENT_CERTIFICATE/c.png', 'c.png', 'image/png', 3000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))->>'id')::uuid;
+select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE', 'e3000000-0000-4000-8000-000000000001/ENROLMENT_CERTIFICATE/d.pdf', 'd.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'TOO_MANY_FILES', 'quatrième fichier du même type refusé');
-select t.hint($$insert into documents(tx_id, kind, storage_path, mime_type, size_bytes, uploaded_by) values ('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE', 'e3000000-0000-4000-8000-000000000001/x.pdf', 'application/pdf', 10, auth.uid())$$,
+select t.hint($$insert into documents(tx_id, kind, storage_path, mime_type, size_bytes, uploaded_by, content_hash) values ('e3000000-0000-4000-8000-000000000001', 'ENROLMENT_CERTIFICATE', 'e3000000-0000-4000-8000-000000000001/x.pdf', 'application/pdf', 10, auth.uid(), encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'TOO_MANY_FILES', 'limite imposée aussi à l’insertion directe');
-select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'e3000000-0000-4000-8000-000000000001/SCHOOL_SCHEDULE/e.gif', 'e.gif', 'image/gif', 1000)$$,
+select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'e3000000-0000-4000-8000-000000000001/SCHOOL_SCHEDULE/e.gif', 'e.gif', 'image/gif', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'FILE_TYPE', 'type de fichier refusé');
-select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'e3000000-0000-4000-8000-000000000001/SCHOOL_SCHEDULE/f.pdf', 'f.pdf', 'application/pdf', 10485761)$$,
+select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'e3000000-0000-4000-8000-000000000001/SCHOOL_SCHEDULE/f.pdf', 'f.pdf', 'application/pdf', 10485761, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'FILE_TOO_LARGE', 'fichier de plus de 10 Mo refusé');
-select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'autre-dossier/f.pdf', 'f.pdf', 'application/pdf', 100)$$,
+select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'autre-dossier/f.pdf', 'f.pdf', 'application/pdf', 100, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'VALIDATION', 'chemin hors du dossier refusé');
 select t.check((select remove_document((select v from t.ids where k = 'doc_c'))) = 'DELETED', 'pièce d’un brouillon vierge supprimée');
 select t.check((select count(*) from documents where tx_id = 'e3000000-0000-4000-8000-000000000001') = 2, 'ligne de la pièce supprimée');
 select t.admin();
 select t.login('e1000000-0000-4000-8000-000000000007');
-select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'e3000000-0000-4000-8000-000000000001/SCHOOL_SCHEDULE/g.pdf', 'g.pdf', 'application/pdf', 100)$$,
+select t.hint($$select add_document('e3000000-0000-4000-8000-000000000001', 'SCHOOL_SCHEDULE', 'e3000000-0000-4000-8000-000000000001/SCHOOL_SCHEDULE/g.pdf', 'g.pdf', 'application/pdf', 100, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'TX_NOT_FOUND', 'un tiers ne dépose pas de pièce');
 select t.admin();
 
 -- ---------- Soumission : contrôles du domaine en base ----------
 select t.login('e1000000-0000-4000-8000-000000000001');
-select add_document('e3000000-0000-4000-8000-000000000002', 'QUOTE', 'e3000000-0000-4000-8000-000000000002/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000);
+select add_document('e3000000-0000-4000-8000-000000000002', 'QUOTE', 'e3000000-0000-4000-8000-000000000002/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 -- Lot X v2 (X6, K13) : la pièce d’identité du bénéficiaire n’est plus demandée ni acceptée pour la santé.
-select t.hint($$select add_document('e3000000-0000-4000-8000-000000000002', 'BENEFICIARY_ID', 'e3000000-0000-4000-8000-000000000002/BENEFICIARY_ID/id.jpg', 'id.jpg', 'image/jpeg', 1000)$$,
+select t.hint($$select add_document('e3000000-0000-4000-8000-000000000002', 'BENEFICIARY_ID', 'e3000000-0000-4000-8000-000000000002/BENEFICIARY_ID/id.jpg', 'id.jpg', 'image/jpeg', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'DOCUMENT_KIND_NOT_ALLOWED', 'pièce d’identité du bénéficiaire refusée pour la santé (D2 corrigée, K13)');
 select save_draft(get_draft('e3000000-0000-4000-8000-000000000002') || '{"tranches":[{"label":"Soins","amountMinor":"100000"}]}');
 select t.hint($$select transition_tx('e3000000-0000-4000-8000-000000000002', 'SUBMITTED')$$, 'PLAN_SUM_MISMATCH', 'somme des tranches différente du total');
@@ -394,7 +394,7 @@ select save_draft('{"id":"e3000000-0000-4000-8000-000000000006","vertical":"HEAL
   "purpose":"Consultation","beneficiaryReference":"MN","provider":{"name":"Cabinet Dr Ngo","invitedPhone":"+237 6 1111 0009"},
   "planType":"SINGLE","tranches":[{"label":"Consultation","amountMinor":"50000"}]}');
 insert into t.ids select 'doc_q', (add_document('e3000000-0000-4000-8000-000000000006', 'QUOTE',
-  'e3000000-0000-4000-8000-000000000006/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000)->>'id')::uuid;
+  'e3000000-0000-4000-8000-000000000006/QUOTE/q.pdf', 'q.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))->>'id')::uuid;
 select t.admin();
 select t.login('e1000000-0000-4000-8000-000000000009');
 select get_document_access((select v from t.ids where k = 'doc_q'));
@@ -419,7 +419,7 @@ select t.login('e1000000-0000-4000-8000-000000000002');
 select save_draft('{"id":"e3000000-0000-4000-8000-000000000007","vertical":"RENT","amountMinor":"120000","currency":"XAF","purpose":"Loyer de novembre",
   "beneficiaryName":"Awa","counterpartyPhone":"+33611110001","provider":{"name":"Bailleur","invitedPhone":"+237611110003"},
   "planType":"SINGLE","tranches":[{"label":"Loyer","amountMinor":"120000"}]}');
-select add_document('e3000000-0000-4000-8000-000000000007', 'LEASE', 'e3000000-0000-4000-8000-000000000007/LEASE/bail.pdf', 'bail.pdf', 'application/pdf', 1000);
+select add_document('e3000000-0000-4000-8000-000000000007', 'LEASE', 'e3000000-0000-4000-8000-000000000007/LEASE/bail.pdf', 'bail.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.check((select status from transition_tx('e3000000-0000-4000-8000-000000000007', 'SUBMITTED')) = 'ACTIVE',
   'soumission sans revue (platform_review NEVER) : opération ACTIVE');
 insert into t.ids select 'tr7', id from tranches where tx_id = 'e3000000-0000-4000-8000-000000000007';
@@ -447,7 +447,7 @@ select t.login('e1000000-0000-4000-8000-000000000002');
 select save_draft('{"id":"e3000000-0000-4000-8000-000000000005","vertical":"RENT","amountMinor":"150000","currency":"XAF","purpose":"Loyer de décembre",
   "beneficiaryName":"Awa","counterpartyPhone":"+33611110001","provider":{"name":"Bailleur","invitedPhone":"+237611110003"},
   "planType":"SINGLE","tranches":[{"label":"Loyer","amountMinor":"150000"}]}');
-select add_document('e3000000-0000-4000-8000-000000000005', 'LEASE', 'e3000000-0000-4000-8000-000000000005/LEASE/bail.pdf', 'bail.pdf', 'application/pdf', 1000);
+select add_document('e3000000-0000-4000-8000-000000000005', 'LEASE', 'e3000000-0000-4000-8000-000000000005/LEASE/bail.pdf', 'bail.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.hint($$select demo_review('e3000000-0000-4000-8000-000000000005', true)$$, 'NOT_IN_REVIEW', 'demo_review sur un brouillon refusé');
 select t.hint($$select demo_review('e3000000-0000-4000-8000-000000000003', true)$$, 'TX_NOT_FOUND', 'demo_review sur le dossier d’un autre refusé');
 -- demo_review ne sert que pour un dossier en revue : RENT passe en revue ALWAYS pour ce dossier.

@@ -93,8 +93,8 @@ select t.check((select count(*) from create_tranches('10000000-0000-0000-0000-00
   'création de 3 tranches par le demandeur');
 select t.fails($$select transition_tx('10000000-0000-0000-0000-000000000001','SUBMITTED')$$,
   'soumission refusée sans pièce justificative');
-insert into documents(tx_id, kind, storage_path, mime_type, size_bytes, uploaded_by)
- values ('10000000-0000-0000-0000-000000000001','ENROLMENT_CERTIFICATE','10000000-0000-0000-0000-000000000001/a.pdf','application/pdf',1000,'00000000-0000-0000-0000-000000000001');
+insert into documents(tx_id, kind, storage_path, mime_type, size_bytes, uploaded_by, content_hash)
+ values ('10000000-0000-0000-0000-000000000001','ENROLMENT_CERTIFICATE','10000000-0000-0000-0000-000000000001/a.pdf','application/pdf',1000,'00000000-0000-0000-0000-000000000001', encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.check((select status from transition_tx('10000000-0000-0000-0000-000000000001','SUBMITTED'))='PENDING_REVIEW',
   'soumission acceptée avec plan et pièce : en attente de revue (platform_review ALWAYS)');
 with u as (update transactions set status='ACTIVE' where id='10000000-0000-0000-0000-000000000001' returning 1)
@@ -225,7 +225,7 @@ insert into transaction_parties(tx_id,user_id,role) values
  ('60000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','PAYER'),
  ('60000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003','PROVIDER');
 select count(*) from create_tranches('60000000-0000-0000-0000-000000000001','[{"label":"Semences","amount_minor":400000},{"label":"Récolte","amount_minor":600000}]'::jsonb);
-insert into documents(tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by) values ('60000000-0000-0000-0000-000000000001','SUPPORTING_DOCUMENT','60000000-0000-0000-0000-000000000001/a.pdf','application/pdf',1000,'00000000-0000-0000-0000-000000000001');
+insert into documents(tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by, content_hash) values ('60000000-0000-0000-0000-000000000001','SUPPORTING_DOCUMENT','60000000-0000-0000-0000-000000000001/a.pdf','application/pdf',1000,'00000000-0000-0000-0000-000000000001', encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.check((select status from transition_tx('60000000-0000-0000-0000-000000000001','SUBMITTED'))='ACTIVE', 'platform_review NEVER : opération active dès la soumission');
 select t.admin();
 select t.check(exists (select 1 from audit_log where tx_id='60000000-0000-0000-0000-000000000001' and event='AUTO_ACTIVATED' and to_status='ACTIVE'), 'événement AUTO_ACTIVATED au journal');
@@ -296,7 +296,7 @@ insert into transaction_parties(tx_id,user_id,role) values
  ('20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','PAYER'),
  ('20000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003','PROVIDER');
 select count(*) from create_tranches('20000000-0000-0000-0000-000000000001','[{"label":"Promesse","amount_minor":2500000},{"label":"Acte","amount_minor":10000000}]'::jsonb);
-insert into documents(tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by) values ('20000000-0000-0000-0000-000000000001','SUPPORTING_DOCUMENT','20000000-0000-0000-0000-000000000001/t.pdf','application/pdf',1000,'00000000-0000-0000-0000-000000000001');
+insert into documents(tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by, content_hash) values ('20000000-0000-0000-0000-000000000001','SUPPORTING_DOCUMENT','20000000-0000-0000-0000-000000000001/t.pdf','application/pdf',1000,'00000000-0000-0000-0000-000000000001', encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.check((select status from transition_tx('20000000-0000-0000-0000-000000000001','SUBMITTED'))='PENDING_REVIEW', 'terrain : double validation exigée => revue du bureau malgré platform_review NEVER');
 select t.admin();
 select t.login('00000000-0000-0000-0000-000000000004');
@@ -319,7 +319,7 @@ insert into transaction_parties(tx_id,user_id,role) values
  ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','PAYER'),
  ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003','PROVIDER');
 select count(*) from create_tranches('30000000-0000-0000-0000-000000000001','[{"label":"Soins","amount_minor":180000}]'::jsonb);
-insert into documents(tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by) values ('30000000-0000-0000-0000-000000000001','QUOTE','30000000-0000-0000-0000-000000000001/q.pdf','application/pdf',1000,'00000000-0000-0000-0000-000000000001');
+insert into documents(tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by, content_hash) values ('30000000-0000-0000-0000-000000000001','QUOTE','30000000-0000-0000-0000-000000000001/q.pdf','application/pdf',1000,'00000000-0000-0000-0000-000000000001', encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('30000000-0000-0000-0000-000000000001','SUBMITTED');
 select t.admin();
 select t.login('00000000-0000-0000-0000-000000000004');
@@ -362,7 +362,7 @@ insert into transaction_parties(tx_id,user_id,role) values
  ('50000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','PAYER'),
  ('50000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003','PROVIDER');
 select count(*) from create_tranches('50000000-0000-0000-0000-000000000001','[{"label":"Soins","amount_minor":1000}]'::jsonb);
-insert into documents(tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by) values ('50000000-0000-0000-0000-000000000001','QUOTE','50000000-0000-0000-0000-000000000001/q.pdf','application/pdf',10,'00000000-0000-0000-0000-000000000001');
+insert into documents(tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by, content_hash) values ('50000000-0000-0000-0000-000000000001','QUOTE','50000000-0000-0000-0000-000000000001/q.pdf','application/pdf',10,'00000000-0000-0000-0000-000000000001', encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('50000000-0000-0000-0000-000000000001','SUBMITTED');
 select t.admin();
 select t.login('00000000-0000-0000-0000-000000000004');
@@ -379,7 +379,7 @@ insert into transactions(id, vertical, purpose, amount_minor, currency, created_
 insert into transaction_parties(tx_id,user_id,role) values
  ('70000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','REQUESTER'),
  ('70000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','PAYER');
-insert into documents(id,tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by) values ('70000000-0000-0000-0000-0000000000d1','70000000-0000-0000-0000-000000000001','QUOTE','70000000-0000-0000-0000-000000000001/q.pdf','application/pdf',10,'00000000-0000-0000-0000-000000000001');
+insert into documents(id,tx_id,kind,storage_path,mime_type,size_bytes,uploaded_by, content_hash) values ('70000000-0000-0000-0000-0000000000d1','70000000-0000-0000-0000-000000000001','QUOTE','70000000-0000-0000-0000-000000000001/q.pdf','application/pdf',10,'00000000-0000-0000-0000-000000000001', encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.admin();
 select t.login('00000000-0000-0000-0000-000000000002');
 select get_document_access('70000000-0000-0000-0000-0000000000d1');

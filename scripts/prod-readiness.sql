@@ -34,6 +34,10 @@ select 'require_phone', coalesce((select value from app_config where key = 'requ
        'doit valoir true (lot B, T2) : sinon un utilisateur sans numéro vérifié agit comme partie ; false seulement sur décision écrite (K3, réponse du Dr)'
  where coalesce((select value from app_config where key = 'require_phone'), '') <> 'true'
 union all
+select 'require_content_hash', coalesce((select value from app_config where key = 'require_content_hash'), '(absent)'),
+       'doit valoir true (finition, 0055 ; décision F-10, point 76) : toute pièce porte son empreinte SHA-256'
+ where coalesce((select value from app_config where key = 'require_content_hash'), '') <> 'true'
+union all
 select 'kyc_simulated_result', (select value from app_config where key = 'kyc_simulated_result'),
        'réglage dev_only du KYC simulé (lot B, T6) : à supprimer en production (l’adaptateur réel appelle apply_kyc_result)'
  where exists (select 1 from app_config where key = 'kyc_simulated_result')

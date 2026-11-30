@@ -85,7 +85,8 @@ select t.check(not exists (
   'fonctions internes de 0009 non exécutables par authenticated');
 select t.check((select count(*) from pg_proc where proname = 'add_document' and pronamespace = 'public'::regnamespace) = 1,
   'add_document : une seule signature (empreinte facultative)');
-select t.check((select value from app_config where key = 'require_content_hash') = 'false', 'require_content_hash : false par défaut');
+-- Finition (T4, point 76) : l’empreinte est obligatoire par défaut (0055) ; le cas « réglage désactivé » est vérifié ci-dessous.
+select t.check((select value from app_config where key = 'require_content_hash') = 'true', 'require_content_hash : true par défaut (finition, 0055)');
 
 -- ---------- X4.1 Empreinte enregistrée avec la pièce ----------
 select t.login('fa000000-0000-4000-8000-000000000001');
@@ -94,6 +95,10 @@ select t.check((t.j($$select add_document('fa300000-0000-4000-8000-00000000000a'
     'fa300000-0000-4000-8000-00000000000a/ENROLMENT_CERTIFICATE/a.pdf', 'a.pdf', 'application/pdf', 1000,
     'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')$$)->>'contentHash') = repeat('a', 64),
   'empreinte enregistrée (normalisée en minuscules) et renvoyée');
+-- Réglage désactivé le temps d’une pièce (transaction annulée en fin de suite) : une pièce sans empreinte est acceptée.
+select t.admin();
+update app_config set value = 'false' where key = 'require_content_hash';
+select t.login('fa000000-0000-4000-8000-000000000001');
 select add_document('fa300000-0000-4000-8000-00000000000a', 'SCHOOL_SCHEDULE', 'fa300000-0000-4000-8000-00000000000a/SCHOOL_SCHEDULE/b.pdf',
   'b.pdf', 'application/pdf', 1000);
 select t.hint($$select add_document('fa300000-0000-4000-8000-00000000000a', 'SCHOOL_SCHEDULE', 'fa300000-0000-4000-8000-00000000000a/SCHOOL_SCHEDULE/c.pdf',
@@ -107,7 +112,6 @@ select t.login('fa000000-0000-4000-8000-000000000001');
 select t.hint($$select add_document('fa300000-0000-4000-8000-00000000000a', 'SCHOOL_SCHEDULE', 'fa300000-0000-4000-8000-00000000000a/SCHOOL_SCHEDULE/d.pdf',
   'd.pdf', 'application/pdf', 1000)$$, 'HASH_REQUIRED', 'require_content_hash = true : empreinte obligatoire');
 select t.admin();
-update app_config set value = 'false' where key = 'require_content_hash';
 select t.hint($$update documents set content_hash = repeat('b', 64) where storage_path like '%/a.pdf' and tx_id = 'fa300000-0000-4000-8000-00000000000a'$$,
   'HASH_IMMUTABLE', 'empreinte immuable, même dans un brouillon (et même pour le propriétaire de la base)');
 select t.hint($$update documents set content_hash = repeat('b', 64), hash_algo = 'SHA-256' where storage_path like '%/b.pdf' and tx_id = 'fa300000-0000-4000-8000-00000000000a'$$,
@@ -210,7 +214,7 @@ create function t.active_dossier(p_draft jsonb, p_kind text default 'ENROLMENT_C
 begin
   perform t.login('fa000000-0000-4000-8000-000000000001');
   perform save_draft(p_draft);
-  perform add_document((p_draft->>'id')::uuid, p_kind, (p_draft->>'id') || '/' || p_kind || '/x.pdf', 'x.pdf', 'application/pdf', 1000);
+  perform add_document((p_draft->>'id')::uuid, p_kind, (p_draft->>'id') || '/' || p_kind || '/x.pdf', 'x.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
   perform transition_tx((p_draft->>'id')::uuid, 'SUBMITTED');
   perform t.admin();
 end $$;
@@ -546,12 +550,12 @@ select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000a1', 'TEST_N
 select t.check((select release_mode::text || ':' || contest_hours from tranches where tx_id = 'fa300000-0000-4000-8000-0000000000a1') = 'PAYER_CONFIRM:24',
   'règle de déblocage lue dans le module');
 select t.hint($$select transition_tx('fa300000-0000-4000-8000-0000000000a1', 'SUBMITTED')$$, 'TX_NO_DOCUMENT', 'aucune pièce : refus (inchangé)');
-select t.hint($$select add_document('fa300000-0000-4000-8000-0000000000a1', 'OTHER', 'fa300000-0000-4000-8000-0000000000a1/OTHER/o.pdf', 'o.pdf', 'application/pdf', 1000)$$,
+select t.hint($$select add_document('fa300000-0000-4000-8000-0000000000a1', 'OTHER', 'fa300000-0000-4000-8000-0000000000a1/OTHER/o.pdf', 'o.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'DOCUMENT_KIND_NOT_ALLOWED', 'type de pièce non prévu par le module refusé (0022)');
-select add_document('fa300000-0000-4000-8000-0000000000a1', 'PHOTO', 'fa300000-0000-4000-8000-0000000000a1/PHOTO/o.pdf', 'o.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000a1', 'PHOTO', 'fa300000-0000-4000-8000-0000000000a1/PHOTO/o.pdf', 'o.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.hint($$select transition_tx('fa300000-0000-4000-8000-0000000000a1', 'SUBMITTED')$$, 'DOCUMENT_REQUIRED', 'pièce obligatoire du module manquante');
-select add_document('fa300000-0000-4000-8000-0000000000a1', 'INVOICE', 'fa300000-0000-4000-8000-0000000000a1/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000);
-select t.hint($$select add_document('fa300000-0000-4000-8000-0000000000a1', 'INVOICE', 'fa300000-0000-4000-8000-0000000000a1/INVOICE/j.pdf', 'j.pdf', 'application/pdf', 1000)$$,
+select add_document('fa300000-0000-4000-8000-0000000000a1', 'INVOICE', 'fa300000-0000-4000-8000-0000000000a1/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
+select t.hint($$select add_document('fa300000-0000-4000-8000-0000000000a1', 'INVOICE', 'fa300000-0000-4000-8000-0000000000a1/INVOICE/j.pdf', 'j.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'TOO_MANY_FILES', 'nombre maximal de fichiers lu dans le module (1)');
 select t.check(not needs_platform_review('fa300000-0000-4000-8000-0000000000a1'), 'NEVER : pas de revue par le bureau');
 select transition_tx('fa300000-0000-4000-8000-0000000000a1', 'SUBMITTED');
@@ -569,7 +573,7 @@ select t.check(exists (select 1 from notifications where tx_id = 'fa300000-0000-
 -- NEVER au seuil de double validation : toujours le bureau (double validation toujours appliquée).
 select t.login('fa000000-0000-4000-8000-000000000001');
 select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000a2', 'TEST_NEVER', 3000000));
-select add_document('fa300000-0000-4000-8000-0000000000a2', 'INVOICE', 'fa300000-0000-4000-8000-0000000000a2/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000a2', 'INVOICE', 'fa300000-0000-4000-8000-0000000000a2/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('fa300000-0000-4000-8000-0000000000a2', 'SUBMITTED');
 select t.admin();
 select t.check((select status from transactions where id = 'fa300000-0000-4000-8000-0000000000a2') = 'PENDING_REVIEW'
@@ -582,7 +586,7 @@ select t.check((select status from transactions where id = 'fa300000-0000-4000-8
 delete from app_config where key = 'risk_review_threshold';
 select t.login('fa000000-0000-4000-8000-000000000001');
 select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000b0', 'TEST_RISK', 15000));
-select add_document('fa300000-0000-4000-8000-0000000000b0', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b0/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000b0', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b0/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('fa300000-0000-4000-8000-0000000000b0', 'SUBMITTED');
 select t.admin();
 select t.check((select status from transactions where id = 'fa300000-0000-4000-8000-0000000000b0') = 'PENDING_REVIEW'
@@ -591,10 +595,10 @@ select t.check((select status from transactions where id = 'fa300000-0000-4000-8
 insert into app_config(key, value) values ('risk_review_threshold', '{"XAF": 100000}');
 select t.login('fa000000-0000-4000-8000-000000000001');
 select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000b1', 'TEST_RISK', 70000));
-select add_document('fa300000-0000-4000-8000-0000000000b1', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b1/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000b1', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b1/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('fa300000-0000-4000-8000-0000000000b1', 'SUBMITTED');
 select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000b2', 'TEST_RISK', 70000));
-select add_document('fa300000-0000-4000-8000-0000000000b2', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b2/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000b2', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b2/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('fa300000-0000-4000-8000-0000000000b2', 'SUBMITTED');
 select t.admin();
 select t.check((select status from transactions where id = 'fa300000-0000-4000-8000-0000000000b1') = 'ACTIVE'
@@ -605,7 +609,7 @@ select t.check((select status from transactions where id = 'fa300000-0000-4000-8
   'RISK_BASED : doublon possible → bureau de contrôle');
 select t.login('fa000000-0000-4000-8000-000000000006');
 select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000b3', 'TEST_RISK', 20000));
-select add_document('fa300000-0000-4000-8000-0000000000b3', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b3/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000b3', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b3/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('fa300000-0000-4000-8000-0000000000b3', 'SUBMITTED');
 select t.admin();
 select t.check((select status from transactions where id = 'fa300000-0000-4000-8000-0000000000b3') = 'PENDING_REVIEW'
@@ -613,7 +617,7 @@ select t.check((select status from transactions where id = 'fa300000-0000-4000-8
   'RISK_BASED : première demande de ce demandeur → bureau de contrôle');
 select t.login('fa000000-0000-4000-8000-000000000001');
 select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000b4', 'TEST_RISK', 150000));
-select add_document('fa300000-0000-4000-8000-0000000000b4', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b4/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000b4', 'INVOICE', 'fa300000-0000-4000-8000-0000000000b4/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select transition_tx('fa300000-0000-4000-8000-0000000000b4', 'SUBMITTED');
 select t.admin();
 select t.check((select status from transactions where id = 'fa300000-0000-4000-8000-0000000000b4') = 'PENDING_REVIEW'
@@ -631,7 +635,7 @@ values ('TEST_ALWAYS', 'Module revu', 'Reviewed module', true, 1, 'PROVIDER_CONF
 select t.admin();
 select t.login('fa000000-0000-4000-8000-000000000001');
 select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000a3', 'TEST_ALWAYS', 45000));
-select add_document('fa300000-0000-4000-8000-0000000000a3', 'INVOICE', 'fa300000-0000-4000-8000-0000000000a3/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000a3', 'INVOICE', 'fa300000-0000-4000-8000-0000000000a3/INVOICE/i.pdf', 'i.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.check(needs_platform_review('fa300000-0000-4000-8000-0000000000a3'), 'needs_platform_review : vrai pour un module ALWAYS');
 select transition_tx('fa300000-0000-4000-8000-0000000000a3', 'SUBMITTED');
 select t.admin();
@@ -650,7 +654,7 @@ select t.check((select status from transactions where id = 'fa300000-0000-4000-8
 -- Vague 2 fermée : refusée à la soumission.
 select t.login('fa000000-0000-4000-8000-000000000001');
 select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000c1', 'AGRO', 10000));
-select add_document('fa300000-0000-4000-8000-0000000000c1', 'SUPPORTING_DOCUMENT', 'fa300000-0000-4000-8000-0000000000c1/SUPPORTING_DOCUMENT/s.pdf', 's.pdf', 'application/pdf', 1000);
+select add_document('fa300000-0000-4000-8000-0000000000c1', 'SUPPORTING_DOCUMENT', 'fa300000-0000-4000-8000-0000000000c1/SUPPORTING_DOCUMENT/s.pdf', 's.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select t.hint($$select transition_tx('fa300000-0000-4000-8000-0000000000c1', 'SUBMITTED')$$, 'VERTICAL_UNAVAILABLE', 'type de la vague 2 désactivé : refusé');
 select t.hint($$select save_draft(t.module_draft('fa300000-0000-4000-8000-0000000000c2', 'INCONNU', 10000))$$, 'VALIDATION', 'brouillon d’un type inconnu refusé');
 select t.check(not needs_platform_review('fa300000-0000-4000-8000-0000000000c1'), 'needs_platform_review : faux pour un module NEVER (défaut)');

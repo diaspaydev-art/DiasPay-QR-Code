@@ -260,7 +260,7 @@ $$;
 create function t.submit(p_id uuid, p_kind text) returns void language plpgsql as $$
 begin
   perform t.login('fd000000-0000-4000-8000-000000000002');
-  perform add_document(p_id, p_kind, p_id::text || '/' || p_kind || '/x.pdf', 'x.pdf', 'application/pdf', 1000);
+  perform add_document(p_id, p_kind, p_id::text || '/' || p_kind || '/x.pdf', 'x.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
   perform submit_operation(p_id);
   perform t.admin();
 end $$;
@@ -453,12 +453,12 @@ select t.check((select beneficiary_reference = 'JD-07' and beneficiary_name is n
                 from transactions where id = 'fd300000-0000-4000-8000-000000000061')
            and not (get_draft('fd300000-0000-4000-8000-000000000061') ? 'beneficiaryName'),
   'X6 : référence enregistrée (majuscules), aucun nom, ni dans le brouillon');
-select t.hint($$select add_document('fd300000-0000-4000-8000-000000000061', 'BENEFICIARY_ID', 'fd300000-0000-4000-8000-000000000061/BENEFICIARY_ID/id.jpg', 'id.jpg', 'image/jpeg', 1000)$$,
+select t.hint($$select add_document('fd300000-0000-4000-8000-000000000061', 'BENEFICIARY_ID', 'fd300000-0000-4000-8000-000000000061/BENEFICIARY_ID/id.jpg', 'id.jpg', 'image/jpeg', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'DOCUMENT_KIND_NOT_ALLOWED', 'X6 : pièce d’identité du bénéficiaire refusée');
-select t.hint($$select add_document('fd300000-0000-4000-8000-000000000061', 'MEDICAL_CERTIFICATE', 'fd300000-0000-4000-8000-000000000061/MEDICAL_CERTIFICATE/c.pdf', 'c.pdf', 'application/pdf', 1000)$$,
+select t.hint($$select add_document('fd300000-0000-4000-8000-000000000061', 'MEDICAL_CERTIFICATE', 'fd300000-0000-4000-8000-000000000061/MEDICAL_CERTIFICATE/c.pdf', 'c.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'DOCUMENT_KIND_NOT_ALLOWED', 'X6 : certificat médical refusé');
 insert into t.ids select 'hq', (add_document('fd300000-0000-4000-8000-000000000061', 'QUOTE',
-  'fd300000-0000-4000-8000-000000000061/QUOTE/devis-cardio-jean-dupont.pdf', 'devis-cardio-jean-dupont.pdf', 'application/pdf', 1000)->>'id')::uuid;
+  'fd300000-0000-4000-8000-000000000061/QUOTE/devis-cardio-jean-dupont.pdf', 'devis-cardio-jean-dupont.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))->>'id')::uuid;
 select submit_operation('fd300000-0000-4000-8000-000000000061');
 select t.check((select status from transactions where id = 'fd300000-0000-4000-8000-000000000061') = 'ACTIVE', 'X6 : santé : devis seul suffit, opération active');
 select t.admin();
@@ -490,7 +490,7 @@ select t.login('fd000000-0000-4000-8000-000000000002');
 select t.hint($$select save_draft(t.op('fd300000-0000-4000-8000-000000000062', 'TEST_ANON', 20000, '+33625550001'))$$,
   'BENEFICIARY_NAME_NOT_ALLOWED', 'X6 : module sans bénéficiaire : nom refusé');
 select save_draft(t.op('fd300000-0000-4000-8000-000000000062', 'TEST_ANON', 20000, '+33625550001') - 'beneficiaryName' || '{"beneficiaryReference":"X1"}');
-select add_document('fd300000-0000-4000-8000-000000000062', 'RECEIPT', 'fd300000-0000-4000-8000-000000000062/RECEIPT/r.pdf', 'r.pdf', 'application/pdf', 1000);
+select add_document('fd300000-0000-4000-8000-000000000062', 'RECEIPT', 'fd300000-0000-4000-8000-000000000062/RECEIPT/r.pdf', 'r.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'));
 select submit_operation('fd300000-0000-4000-8000-000000000062');
 select t.check((select status = 'ACTIVE' and beneficiary_name is null and beneficiary_reference is null and settlement_mode = 'DIRECT'
                 from transactions where id = 'fd300000-0000-4000-8000-000000000062'),
@@ -498,9 +498,9 @@ select t.check((select status = 'ACTIVE' and beneficiary_name is null and benefi
 -- Vague 2 désactivée : refusée.
 select save_draft(t.op('fd300000-0000-4000-8000-000000000063', 'LAND', 20000, '+33625550001'));
 -- 0023 : la preuve de jalon reste acceptée quel que soit le module ; un autre type non prévu est refusé.
-select t.ok($$select add_document('fd300000-0000-4000-8000-000000000063', 'EVIDENCE', 'fd300000-0000-4000-8000-000000000063/EVIDENCE/acte.pdf', 'acte.pdf', 'application/pdf', 1000)$$,
+select t.ok($$select add_document('fd300000-0000-4000-8000-000000000063', 'EVIDENCE', 'fd300000-0000-4000-8000-000000000063/EVIDENCE/acte.pdf', 'acte.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'X6 : preuve de jalon (EVIDENCE) acceptée, hors liste du module (0023)');
-select t.hint($$select add_document('fd300000-0000-4000-8000-000000000063', 'LEASE', 'fd300000-0000-4000-8000-000000000063/LEASE/b.pdf', 'b.pdf', 'application/pdf', 1000)$$,
+select t.hint($$select add_document('fd300000-0000-4000-8000-000000000063', 'LEASE', 'fd300000-0000-4000-8000-000000000063/LEASE/b.pdf', 'b.pdf', 'application/pdf', 1000, encode(extensions.digest(random()::text, 'sha256'), 'hex'))$$,
   'DOCUMENT_KIND_NOT_ALLOWED', 'X6 : terrain : bail refusé (type non prévu)');
 select t.hint($$select submit_operation('fd300000-0000-4000-8000-000000000063')$$, 'VERTICAL_UNAVAILABLE', 'X6 : type de la vague 2 désactivé : refusé');
 select t.admin();
