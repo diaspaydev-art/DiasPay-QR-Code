@@ -81,10 +81,10 @@ export function healthDraft(id: string, over: Partial<NeedDraft> = {}): NeedDraf
 
 export function contractSuite(h: Harness): void {
   /** Dossier santé complet (devis et pièce du bénéficiaire), soumis : actif dès la soumission (platform_review NEVER). */
-  async function submitHealth(api: ContractApi, over: Partial<NeedDraft> = {}): Promise<Transaction> {
+  async function submitHealth(api: ContractApi, over: Partial<NeedDraft> = {}, quote = h.file('QUOTE')): Promise<Transaction> {
     const id = newUuid();
     await api.saveDraft(healthDraft(id, over));
-    await api.attachDocument(id, h.file('QUOTE'));
+    await api.attachDocument(id, quote);
     return api.submitNeed(id);
   }
   const t = h.timeout;
@@ -606,7 +606,11 @@ export function contractSuite(h: Harness): void {
   describe('lot X version 2 (X5) : devis, accepter et payer', () => {
     it('lot C (T2) : espace de vérification réservé au payeur ; pièce consultée ; chronologie sans identifiant [P-01, P-02, D-05, T-02]', async () => {
       const requester = await h.as('REQUESTER');
-      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER });
+      // Le test crée lui-même la réutilisation (comme X4) : le même devis joint d’abord à un autre dossier. h.file peut rendre
+      // un contenu unique à chaque appel (finition) : rien ne dépend des dossiers laissés par les autres tests.
+      const sameQuote = h.file('QUOTE');
+      await submitHealth(requester, { counterpartyPhone: h.phones.PAYER }, sameQuote);
+      const tx0 = await submitHealth(requester, { counterpartyPhone: h.phones.PAYER }, sameQuote);
       const tr = tx0.tranches[0]!;
       expect(await code(requester.getRequestView(tr.id))).toBe('PAYER_ONLY');
       const payer = await h.as('PAYER');
@@ -620,7 +624,7 @@ export function contractSuite(h: Harness): void {
       expect(view.documents).toHaveLength(1);
       const doc = view.documents[0]!;
       expect(doc).toMatchObject({ kind: 'QUOTE', uploadedBy: 'REQUESTER' });
-      expect(doc.reuseCount).toBeGreaterThanOrEqual(1);   // même fichier dans les autres dossiers de la suite : signalé par un nombre (D-05)
+      expect(doc.reuseCount).toBeGreaterThanOrEqual(1);   // même fichier dans un autre dossier : signalé par un nombre (D-05)
       expect(doc.viewedAt).toBeUndefined();
       await payer.getDocumentAccess(doc.id);
       const after = await payer.getRequestView(tr.id);
