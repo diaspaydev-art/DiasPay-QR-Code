@@ -591,6 +591,7 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 
 - **Date** : 22 novembre 2026 (lot D, T3 ; écart avec la maquette « Transactions », accepté à la revue de T8)
 - **Choisi** : l’onglet garde ses six filtres (Toutes, À payer, Envoyées, En cours, À valider, Clôturées) au lieu des trois de la maquette : « En cours » et « À valider » servent au retour après l’envoi d’un dossier (`need-done`). **À ramener aux trois filtres de la maquette lors de la finition avant le pilote** (liste de contrôle, point 70), en déplaçant ce retour vers « Envoyées ».
+- **Remplacée** par FIN-1 (finition, 30 novembre 2026).
 
 ## D-7 — Accueil F3-01
 
@@ -686,3 +687,65 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 
 - **Date** : 22 novembre 2026 (lot F, T2 et T7)
 - **Choisi** : `require_content_hash = true` a été essayé sur une base locale : les suites 00 à 08 s’arrêtent (leurs jeux d’essai joignent des pièces sans empreinte ; la suite 04 vérifie que le réglage vaut `false` par défaut), et `supabase/seed-evidence.sql` insère deux pièces sans empreinte. Les applications et la suite de contrat envoient toujours l’empreinte. Le réglage reste `false` sur le projet de développement ; il sera posé en production après la mise à jour de ces jeux d’essai, pendant la finition, dans un commit dédié (liste de contrôle, point 76). Les pièces du témoin exigent l’empreinte quel que soit le réglage.
+- **Remplacée** par FIN-3 (finition, 30 novembre 2026).
+
+## FIN-1 — Onglet Transactions : trois filtres, lignes F3-02, retour vers « Envoyées »
+
+- **Date** : 30 novembre 2026 (finition, T2 ; réponses Q1 et Q2 ; liste de contrôle, point 70)
+- **Choisi** : trois filtres seulement, Toutes, À payer, Envoyées (maquette F3-02) ; « En cours », « À valider » et « Clôturées » sont retirés, et un ancien lien qui les nomme ouvre « Toutes ». « Envoyées » affiche le tableau de bord du demandeur (D-1). Après l’envoi d’un dossier, « Voir mes transactions » (ou le retour automatique) mène à « Envoyées », sur le groupe du dossier (À traiter, En cours ou Terminées), avec la ligne du dossier mise en évidence ; si le dossier n’est pas encore dans la liste, le groupe ne change pas. Chaque ligne suit F3-02 : titre « Scolarité, échéance 1 sur 3 » (ou « Loyer, objet » pour une demande unique), « À payer par vous » ou « Envoyée à … », pastille de suivi, « En retard » à part, montant de l’échéance à droite.
+- **Écart accepté pour le pilote** (revue de T7) : **une ligne par opération**, qui montre son échéance en cours (même règle que le tableau « Envoyées », `featuredTrancheIndex` : une question en cours d’abord, puis une échéance en retard, puis une demande à payer, puis la prochaine programmée). La maquette liste chaque échéance sur sa propre ligne.
+- **Mise en œuvre** : `apps/mobile/src/features/tx/row.ts`, `apps/mobile/src/app/(tabs)/transactions.tsx`, `focusGroup` (`features/requests/model.ts`).
+
+## FIN-2 — Réponse d’un témoin signalée en haut de l’espace de vérification
+
+- **Date** : 30 novembre 2026 (finition, T3 ; réponse Q3 ; liste de contrôle, point 77)
+- **Choisi** : un bandeau sous la barre du haut, visible sans défiler, quand un témoin **a déclaré** (toute nature) **ou a décliné** l’invitation ; jamais pour une invitation en attente ni pour une simple acceptation, jamais pour un témoin retiré. Il donne la nature de la réponse et, s’il y a lieu, le lien déclaré ; un appui fait défiler jusqu’à la carte du témoin. Ton d’alerte pour une anomalie, « ne peut pas confirmer » ou un lien déclaré ; vert si tout confirme ; neutre sinon. Aucune donnée nouvelle : la lecture du payeur (`payer_request_view`, `witnesses`) suffit.
+- **Mise en œuvre** : `apps/mobile/src/features/witness/model.ts` (`witnessNotices`, `noticeTone`), `WitnessNotice.tsx`.
+
+## FIN-3 — Empreinte obligatoire pour toutes les pièces
+
+- **Date** : 30 novembre 2026 (finition, T4 ; liste de contrôle, point 76)
+- **Choisi** : migration `0055` : `require_content_hash = true`. Les jeux d’essai des suites 00 à 08 et `supabase/seed-evidence.sql` joignent désormais une empreinte ; la suite 04 vérifie la nouvelle valeur par défaut et désactive le réglage le temps du cas « pièce sans empreinte acceptée » (transaction annulée). `scripts/prod-readiness.sql` signale toute valeur autre que `true`. Les pièces envoyées par les tests ont un contenu unique (quelques octets aléatoires ajoutés), sauf les tests de réutilisation, pour ne pas remplir la file des signalements (FIN-4).
+
+## FIN-4 — Bureau « Signalements » : deux sources, décisions motivées et journalisées
+
+- **Date** : 30 novembre 2026 (finition, T5 ; réponse Q4 ; maquette W-06 « Bureau signalements »)
+- **Choisi** : migration `0056`. La file (`signal_queue()`) réunit deux sources, sans nouvelle détection :
+  - **compte** : activité suspecte d’un compte (`security_events`, `SUSPICIOUS_ACTIVITY`, limite de résolution des références), désigné par les 8 premiers caractères de son identifiant ;
+  - **pièce** : une pièce d’une opération en cours a la même empreinte qu’une pièce plus ancienne d’une autre opération, venue d’un autre initiateur (pièces des témoins exclues).
+- **Actions** (`decide_signal`, motif obligatoire de 3 caractères au moins) :
+  - compte : « Classer sans suite » seulement ;
+  - pièce : « Suspendre l’opération », « Classer sans suite », puis « Lever la suspension » sur une opération suspendue par un signalement.
+  Suspendre et lever passent par la machine d’états de l’opération (`_set_tx_status`, motif et signalement dans le journal) ; un classement d’une pièce écrit `SIGNAL_DISMISSED` au journal de l’opération. Les décisions sont en ajout seul (`signal_decisions`, immuable), lisibles par le personnel.
+- **Qui décide** : tout validateur ou administrateur, jamais sur une opération dont il est partie, ni sur son propre compte (`VALIDATOR_IS_PARTY`). Codes existants seulement : `VALIDATION`, `REASON_REQUIRED`, `NOT_FOUND`, `ALREADY_DECIDED`, `TX_NOT_ACTIVE`, `TRANSITION_UNKNOWN`, `DISPUTE_OPEN`.
+- **Développement** : `scripts/db.sh seed-signal <adresse>` crée une activité suspecte sur un compte de test (refusé hors `mock_mode`).
+- **Mise en œuvre** : `supabase/migrations/0056_fin_t5.sql`, `apps/web/src/features/signalements/`, page `/signalements` (menu de tout validateur, après « Litiges »).
+
+## FIN-5 — Mêmes mots pour les mêmes choses
+
+- **Date** : 30 novembre 2026 (finition, T6 ; réponse Q5)
+- **Choisi** : « tranche » ne s’affiche plus, ni dans l’application ni dans le bureau : « échéance » pour un plan et ses numéros, « demande » pour ce que le payeur paie, confirme ou conteste. « Contestation » dans l’application, « Litiges » dans le bureau. « L’équipe DiasPay » au lieu d’« un administrateur » côté utilisateur ; le bureau garde « administrateur » pour le rôle du personnel. « Informations complémentaires demandées » partout (libellé du Dr). Anglais : « instalment », « request », « the DiasPay team », « Suspended ». Le code et la base gardent leurs noms (`tranches`, `tranche_id`) : seuls les textes changent. La colonne « Tranche » de l’export CSV du journal devient « Échéance ».
+
+## FIN-6 — Typographie française appliquée par `t()`
+
+- **Date** : 30 novembre 2026 (finition, T6 ; réponse Q6)
+- **Choisi** : espace insécable avant « : ; ? ! » et à l’intérieur des guillemets « », ajoutée au chargement du dictionnaire français (`frenchSpacing`, `packages/domain/src/typography.ts`), avant l’insertion des paramètres : jamais sur la saisie de l’utilisateur ni sur les données. Même règle dans l’application et le bureau. Des tests vérifient qu’aucune espace ordinaire ne reste devant ces signes et que les paramètres sont intacts.
+
+## FIN-7 — Accessibilité : mouvement réduit et rôle des fonds de feuille
+
+- **Date** : 30 novembre 2026 (finition, T6 ; validé au point d’arrêt T1)
+- **Choisi** : le réglage « Réduire les animations » du téléphone est suivi en direct (`useReducedMotion`) : squelette de chargement fixe, feuilles sans glissement, défilements de la présentation et du bandeau du témoin sans animation. Les fonds de feuille qui ferment au toucher ont le rôle « bouton ».
+
+## FIN-8 — Textes de traduction inutilisés
+
+- **Date** : 30 novembre 2026 (finition, T6)
+- **Choisi** : 26 clés inutilisées retirées du dictionnaire de l’application ; un test refuse désormais toute clé qui n’est citée nulle part (référence littérale ou préfixe dynamique connu).
+
+## FIN-9 — Points techniques connus : état au pilote
+
+- **Date** : 30 novembre 2026 (finition, T1 et T7)
+- **Un seul remboursement confirmé par demande** (`_create_refund`) : inchangé, à traiter avant les contributions multiples (phase 2, `docs/dossier/05_CURRENT_STATUS.md`).
+- **`accepted_at`** : lu par l’application (acceptation du principe de l’échéancier, « Échéancier proposé »), jamais exigé par le serveur (X3) : inchangé.
+- **Position GPS des photos** : vérifiée sur le web seulement par les tests automatiques ; vérification sur téléphone dans `docs/tests-telephone.md`, ligne 2.3 (liste de contrôle, point 7).
+- **Avertissements de compilation** : exports Metro (web, iOS, Android) sans avertissement ; ceux du build natif seront relevés avec le build de développement des tests sur téléphone.
+

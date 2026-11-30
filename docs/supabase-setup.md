@@ -77,6 +77,9 @@ scripts/db.sh test
 
 Résultat attendu : `RESULTAT : 67 vérifications, toutes réussies` pour `00_smoke.sql` (et chaque fichier de test suivant entièrement réussi). Les scripts de test s’exécutent dans une transaction annulée (`ROLLBACK`) ; ils créent des utilisateurs fictifs : jamais sur la production.
 
+Finition (30 novembre 2026) : migrations jusqu’à `0056`, suite `14_finition.sql` (57 vérifications). Données de test de
+l’écran « Signalements » : `scripts/db.sh seed-signal <adresse d’un compte de test>` (refusé hors `mock_mode`).
+
 ## 7. Lancer l’application sur Supabase
 
 ```

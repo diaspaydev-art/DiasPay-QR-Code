@@ -550,3 +550,59 @@ de démonstration).
   jeux d’essai, contrôle du défaut dans 04). Réglage laissé à `false` ; mise à jour pendant la finition (décision F-10, liste
   de contrôle, point 76).
 
+## Finition : contrôles modifiés (0055, 0056)
+
+Aucun contrôle supprimé sans remplaçant, aucun affaibli. Les nouveaux contrôles sont dans `14_finition.sql` (57 vérifications :
+droits, file des signalements, compte et pièce réutilisée, motif obligatoire, validateur partie, suspension puis levée,
+décisions immuables, journal). Aucune migration appliquée n’est modifiée.
+
+### SQL (et leurs variantes éditeur, régénérées)
+
+- `04_lotx_p2.sql`, « require_content_hash : false par défaut » → « require_content_hash : true par défaut (finition, 0055) »,
+  valeur attendue `true` → 0055 rend l’empreinte obligatoire (décision FIN-3). Le cas « réglage désactivé : pièce sans
+  empreinte acceptée » est gardé : la suite pose `false` le temps de cette pièce (en administrateur, transaction annulée), puis
+  remet `true` pour vérifier `HASH_REQUIRED` ; l’ancienne remise à `false` en fin de bloc est retirée.
+- `00_smoke.sql` à `08_lota.sql`, jeux d’essai : chaque `add_document` et chaque insertion directe dans `documents` reçoit une
+  empreinte (`encode(extensions.digest(random()::text, 'sha256'), 'hex')`) → sans elle, 0055 refuse la pièce
+  (`HASH_REQUIRED`). Aucun attendu ne change ; les pièces sans empreinte voulues par la suite 04 (`b.pdf`, `d.pdf`) restent
+  sans empreinte. `supabase/seed-evidence.sql` fait de même.
+- `05_lotx2_p1.sql`, contrôle « DISPUTED et les anciens statuts refusés par la contrainte des demandes » : échoue sur une base
+  locale neuve, avant comme après la finition (il dépend de données du projet de développement) ; inchangé.
+
+### Tests unitaires
+
+- `apps/mobile/test/lot3b.test.ts`, « « Clôturées » inclut les opérations annulées » : retiré avec les filtres « Clôturées »,
+  « En cours » et « À valider » (décision FIN-1). Remplacé par `apps/mobile/test/finition.test.ts` (trois filtres, anciens
+  filtres ignorés, lignes F3-02, retour vers « Envoyées »).
+- `packages/api-client/test/mockApi.test.ts`, « filtres et index de tranche » : les attendus des filtres `ACTIVE`, `REVIEW` et
+  `CLOSED` (et la mise « en vérification » après une question) → filtre `ALL` qui rend toute la liste ; l’index de l’échéance
+  courante reste vérifié.
+- `apps/web/test/csv-audit.test.ts` : « Tranche activée » → « Échéance activée », « Tranche 1 » → « Échéance 1 » (décision
+  FIN-5) ; « Pièce consultée : devis.pdf » attend l’espace insécable avant « : » (décision FIN-6).
+- `apps/mobile/test/i18n.test.ts` et `apps/web/test/tokens-i18n.test.ts` : contrôles ajoutés (clés inutilisées, typographie
+  française), aucun retiré.
+
+### Playwright (bureau de contrôle)
+
+- `litiges.spec.ts` : « Tranche 1 · 300 000 FCFA » → « Échéance 1 · 300 000 FCFA » (FIN-5).
+- `journal.spec.ts` : « Tranche 1 » → « Échéance 1 » ; en-tête du CSV, colonne « Tranche » → « Échéance » (FIN-5).
+- `security.spec.ts` (CSP) et `forged-session.spec.ts` (session forgée) : la page `/signalements` est ajoutée à la liste des
+  pages contrôlées → nouvel écran du personnel, mêmes exigences.
+- `fixtures.ts` : chaque pièce envoyée a un contenu unique (quelques octets aléatoires ajoutés), sauf `sameFile: true`, utilisé
+  par le seul test de pièce réutilisée de `signalements.spec.ts` → sans cela, chaque exécution remplit la file des
+  signalements (FIN-3) ; un dossier créé par le payeur pour lui-même (`by: 'PAYER'`) porte `creatorRole: PAYER`, comme
+  l’application.
+
+### Suite de contrat et bout en bout
+
+- `supabase.contract.test.ts` : `file()` rend un contenu unique à chaque appel (même raison) ; le test X4 de `contract.ts`
+  (réutilisation signalée) garde volontairement un seul fichier pour ses deux dossiers ; ses attendus ne changent pas.
+- `scripts/e2e-supabase.mjs` :
+  - retour après l’envoi : « Envoyées », groupe « En cours » sélectionné, au lieu de l’ancien filtre (FIN-1) ; absence de
+    « À valider » et de « Clôturées » vérifiée ; ligne « Santé, … » dans « Toutes » ;
+  - bandeau du témoin en haut de l’espace de vérification, sans défiler, puis carte en haut après l’appui (FIN-2) ;
+  - libellés « contestation » (FIN-5) ; sélecteurs qui acceptent l’espace insécable (FIN-6) ;
+  - empreinte des pièces envoyées par l’API : aléatoire au lieu de `'c' × 64` ; copie unique de `devis_hopital.pdf` à chaque
+    envoi (FIN-3).
+- `scripts/design-capture.mjs` (captures, simulateur) : mêmes changements de libellés et de sélecteurs ; aucun contrôle.
+
