@@ -615,7 +615,8 @@ décisions immuables, journal, historique, effacement de démonstration). Aucune
 - `supabase.contract.test.ts` : `file()` rend un contenu unique à chaque appel (même raison) ; le test X4 de `contract.ts`
   (réutilisation signalée) garde volontairement un seul fichier pour ses deux dossiers ; ses attendus ne changent pas.
 - `scripts/e2e-supabase.mjs` :
-  - retour après l’envoi : « Envoyées », groupe « En cours » sélectionné, au lieu de l’ancien filtre (FIN-1) ; absence de
+  - retour après l’envoi : « Envoyées », groupe « En cours » ouvert (constaté par le contenu : react-native-web ne produit pas
+    `aria-selected` à partir d’`accessibilityState`), au lieu de l’ancien filtre (FIN-1) ; absence de
     « À valider » et de « Clôturées » vérifiée ; ligne « Santé, … » dans « Toutes » ;
   - bandeau du témoin en haut de l’espace de vérification, sans défiler, puis carte en haut après l’appui (FIN-2) ;
   - libellés « contestation » (FIN-5) ; sélecteurs qui acceptent l’espace insécable (FIN-6) ;
