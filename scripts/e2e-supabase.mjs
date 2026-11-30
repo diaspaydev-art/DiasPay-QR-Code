@@ -65,12 +65,12 @@ const DIST = path.join(OUT, 'dist');
 const DIST_EMPTY = path.join(OUT, 'dist-unconfigured');
 const DIST_EMPTY_INTERNAL = path.join(OUT, 'dist-unconfigured-internal');
 const DIST_SCAN_PROD = path.join(OUT, 'dist-e2e-scan-production');
-const URL = process.env.SUPABASE_TEST_URL;
+const SUPABASE_URL = process.env.SUPABASE_TEST_URL;   // pas « URL » : masquerait l’objet URL standard
 const KEY = process.env.SUPABASE_TEST_ANON_KEY;
 const PHONE = '+33639980011';
 /** Lot B : mot de passe des comptes de test e-mail (seed-staff), fourni par celui qui lance le test ; jamais lu dans un fichier. */
 const STAFF_PASSWORD = process.env.E2E_STAFF_PASSWORD ?? '';
-if (!URL || !KEY) { console.error('SUPABASE_TEST_URL et SUPABASE_TEST_ANON_KEY sont requis (pnpm test:e2e:supabase).'); process.exit(2); }
+if (!SUPABASE_URL || !KEY) { console.error('SUPABASE_TEST_URL et SUPABASE_TEST_ANON_KEY sont requis (pnpm test:e2e:supabase).'); process.exit(2); }
 if (!STAFF_PASSWORD) { console.error('E2E_STAFF_PASSWORD absent de l’environnement. Depuis la racine : ( set -a; . ./.env.local; set +a; pnpm test:e2e:supabase )'); process.exit(2); }
 
 const { createClient } = createRequire(path.join(ROOT, 'packages/api-client/package.json'))('@supabase/supabase-js');
@@ -92,7 +92,7 @@ async function withRateLimitRetry(label, fn) {
 }
 
 async function testSession(phone = PHONE) {
-  const sb = createClient(URL, KEY, { auth: { persistSession: false } });
+  const sb = createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } });
   await withRateLimitRetry('connexion du compte de test', () => sb.auth.signInWithOtp({ phone }));
   const { data, error: e2 } = await sb.auth.verifyOtp({ phone, token: '123456', type: 'sms' });
   if (e2 || !data.session) throw new Error(`code du compte de test : ${e2?.message}`);
@@ -294,7 +294,7 @@ if (!process.argv.includes('--no-build')) {
   // Lot A (T8b) : le navigateur ne peut pas vérifier le propriétaire (biométrie ou code) ; l’export de test le déclare.
   // Export interne déclaré (ALLOW_DEMO_IN_RELEASE) : sinon la garde de publication bloque ce réglage (deviceAuthReleaseViolation).
   // Lot E (T6) : injection d’un QR lu (EXPO_PUBLIC_E2E_SCAN), permise dans cet export interne déclaré seulement.
-  exportWeb(DIST, { ...base, EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
+  exportWeb(DIST, { ...base, EXPO_PUBLIC_WEB_SKIP_DEVICE_AUTH: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
   console.log('Export web sans configuration…');
   // EXPO_NO_DOTENV : aucun fichier .env lu ; variables vidées.
   const unconfigured = { ...base, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_API: '', EXPO_PUBLIC_SUPABASE_URL: '', EXPO_PUBLIC_SUPABASE_ANON_KEY: '' };
@@ -303,7 +303,7 @@ if (!process.argv.includes('--no-build')) {
   exportWeb(DIST_EMPTY_INTERNAL, { ...unconfigured, EXPO_PUBLIC_ALLOW_DEMO_IN_RELEASE: '1' });
   // Lot E (T6) : export de production (sans build interne déclaré) qui contient l’injection : la garde doit le bloquer.
   console.log('Export de production avec l’injection de QR des tests…');
-  exportWeb(DIST_SCAN_PROD, { ...base, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
+  exportWeb(DIST_SCAN_PROD, { ...base, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_E2E_SCAN: '1', EXPO_PUBLIC_API: 'supabase', EXPO_PUBLIC_SUPABASE_URL: SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: KEY });
 }
 /** Lot E (T6) : un export contient-il la fonction d’injection des tests ? (recherche dans les fichiers JavaScript produits) */
 function bundleHasInjection(dir) {
