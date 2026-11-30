@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { RequesterRequest, Transaction } from '@diaspay/api-client';
+import type { PayerWitness, RequestView, RequesterRequest, Transaction } from '@diaspay/api-client';
 import { TX_TAB_FILTERS, isTxTabFilter, txRow } from '../src/features/tx/row';
 import { focusGroup } from '../src/features/requests/model';
+import { noticeTone, witnessNotices } from '../src/features/witness/model';
 
 // Finition avant le pilote : logique pure des écrans retouchés.
 
@@ -63,5 +64,33 @@ describe('finition (T2) : retour après l’envoi vers « Envoyées », dossier 
     expect(focusGroup(list, 'z')).toBeNull();
     expect(focusGroup(list, undefined)).toBeNull();
     expect(focusGroup([], 'a')).toBeNull();
+  });
+});
+
+describe('finition (T3) : réponse du témoin signalée en haut de l’espace de vérification (point 77)', () => {
+  const w = (id: string, over: Partial<PayerWitness> = {}): PayerWitness => ({
+    id, trancheId: 't1', status: 'INVITED', blocking: true, subject: 'Inscription', removed: false, invitedAt: '2026-11-29T10:00:00.000Z', ...over,
+  });
+  const view = (witnesses: PayerWitness[]) => ({ witnesses }) as unknown as RequestView;
+  const declared = { declaredAt: '2026-11-30T09:00:00.000Z', respondedAt: '2026-11-30T08:00:00.000Z' };
+
+  it('à la déclaration (toute nature) et au refus seulement ; jamais à l’invitation ni à la simple acceptation (décision Q3)', () => {
+    const list = [
+      w('invited'), w('accepted', { status: 'ACCEPTED', respondedAt: '2026-11-30T08:00:00.000Z' }),
+      w('declined', { status: 'DECLINED', respondedAt: '2026-11-30T08:00:00.000Z' }),
+      w('anomaly', { status: 'ANOMALY', ...declared }), w('confirmed', { status: 'CONFIRMED', ...declared }),
+    ];
+    expect(witnessNotices(view(list)).map((x) => x.id)).toEqual(['declined', 'anomaly', 'confirmed']);
+  });
+  it('un témoin retiré n’est jamais signalé', () => {
+    expect(witnessNotices(view([w('gone', { status: 'CONFIRMED', removed: true, ...declared })]))).toEqual([]);
+  });
+  it('ton : alerte pour une anomalie, « ne peut pas confirmer » ou un lien déclaré ; vert si tout confirme ; sinon attente', () => {
+    expect(noticeTone([w('a', { status: 'CONFIRMED', hasLink: false, ...declared })])).toBe('ok');
+    expect(noticeTone([w('a', { status: 'CONFIRMED', hasLink: true, linkDetail: 'Voisin', ...declared })])).toBe('alert');
+    expect(noticeTone([w('a', { status: 'ANOMALY', ...declared })])).toBe('alert');
+    expect(noticeTone([w('a', { status: 'REFUSED', ...declared })])).toBe('alert');
+    expect(noticeTone([w('a', { status: 'PARTIAL', ...declared })])).toBe('wait');
+    expect(noticeTone([w('a', { status: 'DECLINED' })])).toBe('wait');
   });
 });

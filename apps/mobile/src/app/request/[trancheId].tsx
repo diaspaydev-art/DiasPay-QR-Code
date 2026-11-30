@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
+import type { ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { formatReference } from '@diaspay/domain';
 import type { RequestView } from '@diaspay/api-client';
@@ -12,6 +14,7 @@ import { trackingKey, trackingKind } from '@/features/tx/tracking';
 import { decisionsOf, initialsOf, receiptAvailableForView, shortReference, trackingOfView } from '@/features/request/model';
 import { Timeline } from '@/features/request/Timeline';
 import { WitnessSection } from '@/features/witness/WitnessSection';
+import { WitnessNotice } from '@/features/witness/WitnessNotice';
 
 import { QueryGate } from '@/ui/states';
 import { Avatar, Banner, Button, Divider, H2, Icon, Row, Screen, StatusLabel, TopBar } from '@/ui';
@@ -22,6 +25,7 @@ import { Text } from '@/ui/text';
  * vérifiée et niveau), combien, pour quoi, à qui, sur quelles pièces, l’échéancier et l’historique ; puis les quatre décisions.
  * Première ouverture : mark_received (« Reçue par le payeur »). Critères P-01, P-02, D-05, P-09, P-10.
  * Lot F : section « Témoin » (P6, F10-04) ; « Accepter et payer » attend la déclaration d’un témoin bloquant (W-06).
+ * Finition (T3, point 77) : bandeau en haut dès qu’un témoin a déclaré ou décliné ; un appui fait défiler jusqu’à sa carte.
  */
 export default function RequestSpace() {
   const { trancheId } = useLocalSearchParams<{ trancheId: string }>();
@@ -29,6 +33,8 @@ export default function RequestSpace() {
   const q = useRequestViewQuery(trancheId);
   const v = q.data;
   const marked = useRef(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const witnessY = useRef(0);
   useEffect(() => {
     if (!v || marked.current || v.firstViewedAt || (v.status !== 'SUBMITTED' && v.status !== 'INFO_REQUESTED')) return;
     marked.current = true;
@@ -45,15 +51,18 @@ export default function RequestSpace() {
   }
   const d = decisionsOf(v);
   return (
-    <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()} footer={<Decisions v={v} />}>
+    <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()} footer={<Decisions v={v} />} scrollRef={scroll}>
       <TopBar title={t('reqTitle')} />
+      <WitnessNotice v={v} onOpen={() => scroll.current?.scrollTo({ y: Math.max(0, witnessY.current - 8), animated: true })} />
       <Divider />
       <Header v={v} />
       <Amount v={v} />
       <Divider />
       <Details v={v} />
       <Documents v={v} />
-      <WitnessSection v={v} />
+      <View onLayout={(e) => { witnessY.current = e.nativeEvent.layout.y; }}>
+        <WitnessSection v={v} />
+      </View>
       {v.trancheCount > 1 ? (
         <Pressable accessibilityRole="link" onPress={() => router.push(`/request/plan/${v.trancheId}`)} style={st.planLink}>
           <Text style={st.planText}>{t(d.acceptPlan ? 'planAccept' : 'planView', { n: v.trancheCount })}</Text>

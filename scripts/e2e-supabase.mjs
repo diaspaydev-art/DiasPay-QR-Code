@@ -851,6 +851,20 @@ try {
 
   page = payerPage;
   await page.goto(`${main.base}/request/${own.trancheId}`, { waitUntil: 'networkidle' });
+  // Finition (T3, point 77) : la réponse du témoin est signalée en haut de l’écran, sans défilement ; un appui mène à la carte.
+  const notice = page.getByRole('button', { name: /^Réponse de votre témoin\./ });
+  await notice.waitFor({ state: 'visible', timeout: 20_000 });
+  const noticeLabel = ((await notice.getAttribute('aria-label')) ?? '').replace(/\s+/g, ' ');   // espaces insécables du français
+  if (!(await topmost(notice))) throw new Error('bandeau du témoin absent du haut de l’écran (il faudrait défiler)');
+  if (!noticeLabel.includes('Signale une anomalie') || !noticeLabel.includes('Lien déclaré : Voisin de la famille')) {
+    throw new Error(`bandeau du témoin incomplet : ${JSON.stringify(noticeLabel)}`);
+  }
+  await click(notice);
+  await sleep(1000);
+  if (!(await topmost(page.getByText('« Le secrétariat n’a pas trouvé l’inscription de Junior en classe de 4e. »', { exact: true })))) {
+    throw new Error('l’appui sur le bandeau ne mène pas à la carte du témoin');
+  }
+  step('payeur : bandeau en haut de l’espace de vérification (anomalie, lien déclaré), sans défilement ; appui : carte du témoin [point 77]');
   await see('Déclarations de témoins', 20_000);
   await see('Signale une anomalie', 5_000);
   // La carte du témoin continue sous le pied fixe (« Accepter et payer ») : défilement avant chaque lecture.

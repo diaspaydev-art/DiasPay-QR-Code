@@ -782,6 +782,9 @@ export const fr = {
   err_WITNESS_NOT_FOUND: 'Invitation introuvable.',
   err_WITNESS_CLOSED: 'Cette invitation n’attend plus de réponse.',
   // Lot F (T3) : témoins, côté payeur (P6, F10-01, F10-04).
+  // Finition (T3) : bandeau en haut de l’espace de vérification, à la déclaration ou au refus d’un témoin.
+  witnessNoticeTitle: 'Réponse de votre témoin', witnessNoticeTitleMany: 'Réponses de vos témoins', witnessNoticeLine: '{name} : {status}',
+  witnessNoticeLink: 'Lien déclaré', witnessNoticeOpen: 'Lire la déclaration', witnessNoticeOpenDeclined: 'Voir le témoin',
   witnessTitle: 'Témoin', witnessStatements: 'Déclarations de témoins', witnessAdd: 'Ajouter un témoin',
   witnessOptional: 'Facultatif. Une personne de confiance peut confirmer sur place ce que dit la demande, avant que vous payiez.',
   witnessRole: 'Témoin', witnessRoleVerified: 'Témoin, identité vérifiée', witnessInvitedNoAccount: 'Invité, sans compte DiasPay pour l’instant',
@@ -1596,6 +1599,8 @@ export const en: Record<Key, string> = {
   err_WITNESS_NOT_FOUND: 'Invitation not found.',
   err_WITNESS_CLOSED: 'This invitation is no longer awaiting an answer.',
   // Lot F (T3): witnesses, payer side (P6, F10-01, F10-04).
+  witnessNoticeTitle: 'Your witness responded', witnessNoticeTitleMany: 'Your witnesses responded', witnessNoticeLine: '{name}: {status}',
+  witnessNoticeLink: 'Declared link', witnessNoticeOpen: 'Read the statement', witnessNoticeOpenDeclined: 'See the witness',
   witnessTitle: 'Witness', witnessStatements: 'Witness statements', witnessAdd: 'Add a witness',
   witnessOptional: 'Optional. Someone you trust can confirm on site what the request says, before you pay.',
   witnessRole: 'Witness', witnessRoleVerified: 'Witness, verified identity', witnessInvitedNoAccount: 'Invited, no DiasPay account yet',
