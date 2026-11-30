@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { filterTransactions } from '@diaspay/api-client';
-import type { Transaction } from '@diaspay/api-client';
 import type { DraftDocument } from '@diaspay/domain';
 import { apiReleaseViolation, demoReleaseViolation } from '../src/lib/releaseGuard';
 import { filesForKind, occupiedSlots } from '../src/features/need/documents';
@@ -27,16 +25,6 @@ describe('garde de production du serveur (lot X-C, T9)', () => {
     expect(apiReleaseViolation({ dev: true })).toBe(false);
     expect(apiReleaseViolation({ dev: false, api: 'supabase' })).toBe(false);
     expect(apiReleaseViolation({ dev: false, allow: '1' })).toBe(false);
-  });
-});
-
-describe('« Clôturées » inclut les opérations annulées (lot X v2)', () => {
-  const tx = (id: string, status: Transaction['status']) => ({ id, status, tranches: [] }) as unknown as Transaction;
-  it('filtre', () => {
-    const list = [tx('a', 'CLOSED'), tx('b', 'CANCELLED'), tx('c', 'ACTIVE'), tx('d', 'PENDING_REVIEW'), tx('e', 'SUSPENDED')];
-    expect(filterTransactions(list, 'CLOSED').map((t) => t.id)).toEqual(['a', 'b']);
-    expect(filterTransactions(list, 'ACTIVE').map((t) => t.id)).toEqual(['c', 'e']);   // suspendue (litige avant paiement) : toujours en cours
-    expect(filterTransactions(list, 'REVIEW').map((t) => t.id)).toEqual(['d']);
   });
 });
 

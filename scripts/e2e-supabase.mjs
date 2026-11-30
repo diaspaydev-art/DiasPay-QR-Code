@@ -455,17 +455,22 @@ try {
   if (hashes.length !== 1 || !/^[0-9a-f]{64}$/.test(hashes[0] ?? '')) throw new Error(`empreinte de la pièce absente : ${JSON.stringify(hashes)}`);
   step('pièce enregistrée avec son empreinte SHA-256 (serveur)');
 
-  // Liste : place dans l’opération.
-  await see('À payer par vous', 20_000, false);
-  step('liste (« À payer par vous »)');
-
-  // Lot D (T3) : « Envoyées » = tableau de bord du demandeur (P4) : trois groupes avec leur nombre ; la demande dans « En cours ».
-  await tap('Envoyées');
-  await click(page.getByRole('radio', { name: /^1 En cours$/ }));
+  // Finition (T2) : retour après l’envoi vers « Envoyées » (tableau de bord du demandeur, P4), le groupe du dossier ouvert
+  // (« En cours ») et le dossier mis en évidence ; trois filtres seulement (F3-02).
   await see(purpose, 20_000, false);
   await see('Soumise', 10_000, false);
-  step('tableau de bord du demandeur : groupes et libellé du Dr [S-01]');
+  const openGroup = page.locator('[role="radio"][aria-selected="true"], [role="radio"][aria-checked="true"]');
+  if (!/^1\s*En cours$/.test(((await openGroup.first().getAttribute('aria-label')) ?? '').trim())) {
+    throw new Error(`retour après l’envoi : groupe ouvert ${JSON.stringify(await openGroup.first().getAttribute('aria-label'))}, attendu « 1 En cours »`);
+  }
+  for (const gone of ['À valider', 'Clôturées']) if (await topmost(page.getByRole('radio', { name: gone, exact: true }))) throw new Error(`filtre « ${gone} » encore présent`);
+  step('retour après l’envoi : « Envoyées », groupe « En cours », dossier mis en évidence ; libellé du Dr [S-01]');
+
+  // Liste « Toutes » (F3-02) : titre avec le type, place dans l’opération, pastille de suivi, montant à droite.
   await tap('Toutes');
+  await see('À payer par vous', 20_000, false);
+  await see(`Santé, ${purpose}`, 10_000, false);
+  step('liste « Toutes » : « Santé, objet », « À payer par vous »');
 
   // Lot C (T3) : depuis l’alerte, espace de vérification (DiasPay Link dans l’application), pièce consultée [P-01, P-02].
   await tap('Alertes');

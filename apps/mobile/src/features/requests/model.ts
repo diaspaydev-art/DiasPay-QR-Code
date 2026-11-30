@@ -26,6 +26,12 @@ export function trackingOfRequest(r: RequesterRequest, now: Date): Tracking | nu
   }, now);
 }
 
+/** Finition (T2) : groupe qui contient le dossier à mettre en évidence (retour après l’envoi) ; null s’il n’est pas encore arrivé. */
+export function focusGroup(list: readonly RequesterRequest[], txId: string | undefined): DashboardGroup | null {
+  if (!txId) return null;
+  return list.find((r) => r.txId === txId)?.group ?? null;
+}
+
 /** Ordre d’affichage : retard et questions d’abord, puis les plus récentes. */
 export function sortForDashboard(list: readonly RequesterRequest[]): RequesterRequest[] {
   return [...list].sort((a, b) => Number(!!b.question) - Number(!!a.question) || Number(b.overdue) - Number(a.overdue) || b.createdAt.localeCompare(a.createdAt));

@@ -9,13 +9,13 @@ import { useTransactions } from '@/state/queries';
 
 const AUTO_RETURN_MS = 2000;
 
-/** Confirmation brève après l’envoi, puis retour à la liste sur le dossier (en validation, ou actif sans revue). */
+/** Confirmation brève après l’envoi, puis retour à « Envoyées », le dossier mis en évidence dans son groupe (finition, D-6). */
 export default function NeedDone() {
   const { t } = useI18n();
   const { txId } = useLocalSearchParams<{ txId: string }>();
   // Lot X version 2 : sans revue du bureau (platform_review NEVER), le dossier est actif dès l’envoi.
   const active = useTransactions().find((x) => x.id === txId)?.status === 'ACTIVE';
-  const goToList = () => router.replace({ pathname: '/transactions', params: { filter: active ? 'ACTIVE' : 'REVIEW', focus: txId } });
+  const goToList = () => router.replace({ pathname: '/transactions', params: { filter: 'SENT', focus: txId } });
   const latest = useRef(goToList);
   latest.current = goToList;   // le retour automatique lit le statut connu au moment du départ
   useEffect(() => {
