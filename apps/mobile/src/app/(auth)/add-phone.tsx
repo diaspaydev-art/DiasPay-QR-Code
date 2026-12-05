@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { spacing } from '@diaspay/ui-tokens';
 import { composePhone, isValidPhone } from '@/lib/format';
 import { setupSteps } from '@/lib/flow';
 import { useI18n } from '@/i18n';
 import { requestPhoneLink, signOut, useSession } from '@/state/auth';
-import { Text } from '@/ui/text';
-import { Banner, Button, Field, Screen, TopBar } from '@/ui';
+import { Banner, Button, Callout, Lead, PhoneField, ProgressSteps, Screen, Title, TopBar } from '@/ui';
 
 /**
  * F1-09 — Ajouter votre numéro (lot B, T5) : imposé après une connexion par e-mail, Google ou Apple tant que le compte
@@ -17,6 +16,8 @@ export default function AddPhone() {
   const { t, errorText } = useI18n();
   const { session } = useSession();
   const steps = setupSteps(session);
+  const step = steps.phone || 1;
+  const stepLabel = t('stepOf', { n: step, total: steps.total });
   const [dial, setDial] = useState('+33');
   const [local, setLocal] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -42,18 +43,14 @@ export default function AddPhone() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen style={st.content} footer={<Button label={t('getCode')} onPress={send} disabled={!valid || busy} />}>
-        <TopBar title={t('addPhoneTitle')} subtitle={t('stepOf', { n: steps.phone || 1, total: steps.total })}
+        <TopBar title={t('addPhoneTitle')} step={stepLabel}
           onBack={async () => { await signOut(); router.replace('/login'); }} />
-        <Text style={st.title} accessibilityRole="header">{t('addPhoneHeading')}</Text>
-        <Text style={st.text}>{t('addPhoneText')}</Text>
-        <View style={st.fields}>
-          <Field label={t('dialCode')} value={dial} onChangeText={(v) => setDial(v.replace(/[^\d+]/g, '').slice(0, 5))}
-            keyboardType="phone-pad" containerStyle={{ width: 96 }} autoComplete="tel-country-code" />
-          <Field label={t('phone')} value={local} onChangeText={setLocal} placeholder={t('phonePlaceholder')}
-            keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel-national" containerStyle={{ flex: 1 }}
-            returnKeyType="send" onSubmitEditing={send} autoFocus />
-        </View>
-        <Text style={st.note}>{t('addPhoneNote')}</Text>
+        <ProgressSteps step={step} total={steps.total} accessibilityLabel={stepLabel} />
+        <Title>{t('addPhoneHeading')}</Title>
+        <Lead>{t('addPhoneText')}</Lead>
+        <PhoneField label={t('phoneNumberLabel')} dialLabel={t('dialCode')} dial={dial} onDialChange={(v) => setDial(v.replace(/[^\d+]/g, '').slice(0, 5))}
+          value={local} onChangeText={setLocal} placeholder={t('phonePlaceholder')} onSubmitEditing={send} autoFocus />
+        <Callout icon="phone" text={t('addPhoneNote')} />
         {error ? <Banner tone="error" text={error} /> : null}
       </Screen>
     </KeyboardAvoidingView>
@@ -62,8 +59,4 @@ export default function AddPhone() {
 
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
-  title: { fontSize: 28, fontWeight: '700', color: palette.ink, lineHeight: 34 },
-  text: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink },
-  fields: { flexDirection: 'row', gap: spacing.md },
-  note: { fontSize: fontSize.small + 1, lineHeight: 20, color: palette.muted },
 });

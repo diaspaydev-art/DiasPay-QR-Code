@@ -13,7 +13,7 @@ import { Text, tabularNums } from './text';
 /** Liseré tricolore (vert, rouge, jaune) : bas de la carte mise en avant, lancement. Décoratif. */
 export function Tricolor({ height = controls.heroStripe, width, style }: { height?: number; width?: number; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[b.stripe, { height, borderRadius: height / 2 }, width ? { width } : null, style]}
+    <View style={[b.stripe, { height, borderRadius: height / 2 }, width ? { width, alignSelf: 'center' } : null, style]}
       aria-hidden importantForAccessibility="no-hide-descendants">
       {tricolor.map((c) => <View key={c} style={[b.stripePart, { backgroundColor: c }]} />)}
     </View>
@@ -31,11 +31,12 @@ export function Hero({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 /** Pastille d’icône (ui.py, tile) : 40 px, fond ciel, rayon 12, icône bleu nuit de 20 px. Décorative. */
-export function IconTile({ name, size = controls.iconTile, color = palette.navy, bg = palette.sky, iconSize }: {
-  name: IconName; size?: number; color?: string; bg?: string; iconSize?: number;
+export function IconTile({ name, size = controls.iconTile, color = palette.navy, bg = palette.sky, iconSize, rounded }: {
+  name: IconName; size?: number; color?: string; bg?: string; iconSize?: number; rounded?: number;
 }) {
+  const r = rounded ?? (size > controls.iconTile ? Math.round(size * 0.31) : size === controls.iconTile ? radius.md : radius.sm);
   return (
-    <View style={[b.tile, { width: size, height: size, borderRadius: size >= controls.iconTile ? radius.md : radius.sm, backgroundColor: bg }]}
+    <View style={[b.tile, { width: size, height: size, borderRadius: r, backgroundColor: bg }]}
       aria-hidden importantForAccessibility="no-hide-descendants">
       <Icon name={name} size={iconSize ?? Math.round(size / 2)} color={color} />
     </View>

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MOCK_OTP_CODE, OTP_LENGTH } from '@diaspay/api-client';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { afterSignIn, resendEmailCode, verifyEmailCode } from '@/state/auth';
 import { formatCountdown } from '@/lib/format';
@@ -10,7 +10,7 @@ import { SHOW_DEMO } from '@/lib/env';
 import { API_MODE } from '@/state/backend';
 import { Text } from '@/ui/text';
 import { CodeInput, EMPTY_CODE } from '@/ui/CodeInput';
-import { Banner, Button, Icon, Screen, TopBar } from '@/ui';
+import { Banner, Button, Callout, IconTile, Lead, Screen, TextLink, Title, TopBar } from '@/ui';
 
 /** F1-07 — Code de vérification de l’e-mail (6 chiffres, valable une heure, renvoi après 60 s). Jamais de lien. */
 export default function EmailCode() {
@@ -62,8 +62,10 @@ export default function EmailCode() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen style={st.content} footer={<Button label={t('validate')} onPress={submit} disabled={!complete || busy} />}>
-        <TopBar title={t('emailCodeTitle')} onBack={() => router.back()} />
-        <Text style={st.text}>{t('emailCodeText', { email })}</Text>
+        <TopBar title={t('verificationTitle')} onBack={() => router.back()} />
+        <IconTile name="mail" size={64} iconSize={30} />
+        <Title>{t('emailCodeTitle')}</Title>
+        <Lead strong={email}>{t('emailCodeText', { email })}</Lead>
         <CodeInput key={attempt} digits={digits} onChange={(d) => { setDigits(d); setError(null); }} onSubmit={submit} error={!!error}
           source="email" label={t('emailCodeLabel')} digitLabel={(n, total) => t('otpDigit', { n, total })} />
         {error ? <Banner tone="error" text={error} /> : null}
@@ -71,13 +73,8 @@ export default function EmailCode() {
         {waitMs > 0
           ? <Text style={st.wait} accessibilityLiveRegion="polite">{t('resendIn', { time: formatCountdown(waitMs) })}</Text>
           : <Button tone="text" label={t('resend')} onPress={resend} />}
-        <View style={st.notice} accessibilityRole="text">
-          <Icon name="shield" size={18} color={palette.navy} />
-          <Text style={st.noticeText}>{t('emailCodeNotice')}</Text>
-        </View>
-        <Pressable accessibilityRole="link" onPress={() => router.replace({ pathname: '/email', params: { mode: 'signin', email } })} style={st.link}>
-          <Text style={st.linkText}>{t('alreadyAccount')}</Text>
-        </Pressable>
+        <Callout icon="shield" text={t('emailCodeNotice')} />
+        <TextLink label={t('alreadyAccount')} onPress={() => router.replace({ pathname: '/email', params: { mode: 'signin', email } })} />
         {SHOW_DEMO && API_MODE === 'mock' ? <Text style={st.demo}>{t('simCode', { code: MOCK_OTP_CODE })}</Text> : null}
       </Screen>
     </KeyboardAvoidingView>
@@ -86,11 +83,6 @@ export default function EmailCode() {
 
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
-  text: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink },
-  wait: { fontSize: fontSize.small + 1, color: palette.muted },
-  notice: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.sky, borderRadius: radius.md, padding: spacing.md },
-  noticeText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
-  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  linkText: { fontSize: fontSize.small + 1, color: palette.navy, fontWeight: '600' },
+  wait: { fontSize: 14, color: palette.muted },
   demo: { fontSize: fontSize.caption, color: palette.muted, textAlign: 'center' },
 });

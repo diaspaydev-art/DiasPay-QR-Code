@@ -40,20 +40,24 @@ export function LangSwitch({ inverse = false }: { inverse?: boolean }) {
   );
 }
 
-export function Screen({ children, scroll = true, footer, style, refreshing, onRefresh, scrollRef }: {
+export function Screen({ children, scroll = true, footer, style, refreshing, onRefresh, scrollRef, background, footerStyle }: {
   children: ReactNode; scroll?: boolean; footer?: ReactNode; style?: StyleProp<ViewStyle>;
+  /** Fond de l’écran (charte v2 : fond d’écran par défaut, blanc pour le lancement, la présentation et les écrans de fin). */
+  background?: string;
+  /** Pied d’écran sur fond blanc avec filet (ui.py, footer border). */
+  footerStyle?: 'plain' | 'bar';
   /** Actualisation manuelle (tirer vers le bas). */
   refreshing?: boolean; onRefresh?: () => void;
   /** Défilement commandé par l’écran (finition, T3 : bandeau du témoin qui mène à sa carte). */
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
   return (
-    <SafeAreaView style={s.screen} edges={['top']}>
+    <SafeAreaView style={[s.screen, background ? { backgroundColor: background } : null]} edges={['top']}>
       {scroll
         ? <ScrollView ref={scrollRef} contentContainerStyle={[s.scroll, style]} keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.navy} colors={[palette.navy]} /> : undefined}>{children}</ScrollView>
         : <View style={[s.scroll, { flex: 1 }, style]}>{children}</View>}
-      {footer ? <View style={s.footer}>{footer}</View> : null}
+      {footer ? <View style={[s.footer, footerStyle === 'bar' ? s.footerBar : null]}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
@@ -207,7 +211,61 @@ export function Toggle({ value, onChange, accessibilityLabel, disabled }: { valu
 }
 
 export const H2 = ({ children }: { children: ReactNode }) => <Text style={s.h2} accessibilityRole="header">{children}</Text>;
-export const Title = ({ children }: { children: ReactNode }) => <Text style={s.title} accessibilityRole="header">{children}</Text>;
+export const Title = ({ children, center, size }: { children: ReactNode; center?: boolean; size?: 24 | 26 | 28 }) => (
+  <Text style={[s.title, size ? { fontSize: size, lineHeight: size + 6 } : null, center ? { textAlign: 'center' } : null]} accessibilityRole="header">{children}</Text>
+);
+/** Texte d’introduction sous un titre (ui.py, lead) : 15 px, secondaire. `strong` : valeur mise en gras dans le texte. */
+export function Lead({ children, center, strong }: { children: ReactNode; center?: boolean; strong?: string }) {
+  const style = [s.lead, center ? { textAlign: 'center' as const } : null];
+  if (typeof children === 'string' && strong && children.includes(strong)) {
+    const i = children.indexOf(strong);
+    return <Text style={style}>{children.slice(0, i)}<Text style={s.leadStrong}>{strong}</Text>{children.slice(i + strong.length)}</Text>;
+  }
+  return <Text style={style}>{children}</Text>;
+}
+/** Note (ui.py, small) : 13 px, secondaire. */
+export const Small = ({ children, center }: { children: ReactNode; center?: boolean }) => (
+  <Text style={[s.small, center ? { textAlign: 'center' } : null]}>{children}</Text>
+);
+/** Lien textuel (ui.py, link) : bleu action, 14 px gras, zone tactile de 44 px. */
+export function TextLink({ label, onPress, accessibilityLabel }: { label: string; onPress: () => void; accessibilityLabel?: string }) {
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.link, pressed ? { opacity: 0.7 } : null]}>
+      <Text style={s.linkText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Numéro de téléphone (ui.py, field avec indicatif) : un seul champ de 54 px, l’indicatif modifiable à gauche (« +237 »,
+ * séparé par un filet), le numéro national à droite. Chaque partie a son libellé lu par les lecteurs d’écran.
+ */
+export function PhoneField({ label, dialLabel, dial, onDialChange, value, onChangeText, placeholder, error, autoFocus, onSubmitEditing }: {
+  label: string; dialLabel: string; dial: string; onDialChange: (v: string) => void; value: string; onChangeText: (v: string) => void;
+  placeholder?: string; error?: string | null; autoFocus?: boolean; onSubmitEditing?: () => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const focus = { onFocus: () => setFocused(true), onBlur: () => setFocused(false) };
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={s.fieldLabel}>{label}</Text>
+      <View style={[s.fieldBox, focused ? s.fieldFocus : null, error ? s.fieldError : null]}>
+        <TextInput accessibilityLabel={dialLabel} value={dial} onChangeText={onDialChange} keyboardType="phone-pad" autoComplete="tel-country-code"
+          {...focus} style={s.dial} maxLength={5} />
+        <View style={s.prefixRule} />
+        <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={palette.muted}
+          keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel-national" returnKeyType="send"
+          onSubmitEditing={onSubmitEditing} autoFocus={autoFocus} {...focus} style={s.field} />
+      </View>
+      {error ? (
+        <View style={s.fieldErrorRow} accessibilityLiveRegion="polite">
+          <Icon name="warn" size={16} color={semantic.errorIcon} />
+          <Text style={s.fieldErrorText}>{error}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 /**
  * Champ de saisie (ui.py, field) : libellé 14 px au-dessus, champ de 54 px arrondi à 16, bordure de champ, contour bleu
@@ -282,6 +340,7 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: semantic.background },
   scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxl },
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: 10 },
+  footerBar: { backgroundColor: palette.card, borderTopWidth: 1, borderTopColor: palette.line },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   round: {
     width: controls.backButton, height: controls.backButton, borderRadius: controls.backButton / 2, borderWidth: 1,
@@ -297,6 +356,12 @@ const s = StyleSheet.create({
   progressSeg: { flex: 1, height: controls.progress, borderRadius: 3, backgroundColor: palette.line },
   progressOn: { backgroundColor: palette.navy },
   title: { fontFamily: HEADING_FAMILY, fontSize: 26, lineHeight: 32, fontWeight: '700', color: palette.navy },
+  lead: { fontSize: fontSize.body, lineHeight: 22, color: semantic.textMuted },
+  leadStrong: { fontWeight: '600', color: semantic.text },
+  small: { fontSize: fontSize.small, lineHeight: 18, color: semantic.textMuted },
+  link: { minHeight: touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
+  linkText: { fontSize: 14, fontWeight: '600', color: semantic.link },
+  dial: { width: 72, minHeight: controls.field - 2, paddingLeft: spacing.lg, fontSize: 16, fontWeight: '600', color: semantic.text, outlineWidth: 0, outlineColor: 'transparent' },
   rowCard: { borderTopWidth: 1, borderTopColor: palette.line, paddingVertical: spacing.md, borderRadius: 0, minHeight: touchTarget },
   choice: {
     backgroundColor: semantic.surface, borderWidth: 1, borderColor: semantic.border, borderRadius: radius.lg,
@@ -325,7 +390,8 @@ const s = StyleSheet.create({
   },
   fieldBoxMulti: { alignItems: 'stretch' },
   fieldFocus: { borderWidth: 2, borderColor: palette.navy },
-  field: { flex: 1, minWidth: 0, minHeight: controls.field - 2, paddingHorizontal: spacing.lg, fontSize: 16, color: semantic.text },
+  // Le cadre (fieldBox) porte le focus : pas d’anneau du navigateur sur la zone de saisie elle-même (web).
+  field: { flex: 1, minWidth: 0, minHeight: controls.field - 2, paddingHorizontal: spacing.lg, fontSize: 16, color: semantic.text, outlineWidth: 0, outlineColor: 'transparent' },
   fieldMulti: { minHeight: 112, paddingTop: 14, paddingBottom: 14, textAlignVertical: 'top' },
   fieldError: { borderColor: semantic.error, borderWidth: 1.5 },
   fieldErrorRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

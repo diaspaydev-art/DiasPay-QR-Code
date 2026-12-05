@@ -1,33 +1,41 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { Text } from '@/ui/text';
-import { Button, Logo, Screen } from '@/ui';
+import { useSession } from '@/state/auth';
+import { Button, EndMark, Group, Lead, ListItem, Screen, Title } from '@/ui';
 
 /**
- * F1-13 — Compte prêt (lot B) : le logo du dépôt dans un anneau jaune (« sceau de confiance », jaune en décor seulement).
- * Payer est possible tout de suite (N0) ; envoyer ses demandes demande la vérification d’identité.
+ * F1-13 — Compte prêt (charte v2) : marque de fin, titre et texte centrés, puis le niveau atteint. Payer est possible tout
+ * de suite (N0) ; envoyer ses demandes demande la vérification d’identité. La carte « Téléphone vérifié » ne s’affiche que
+ * si le compte a un numéro (réglage require_phone).
  */
 export default function Ready() {
   const { t } = useI18n();
+  const { session } = useSession();
   return (
-    <Screen style={st.content} footer={(
+    <Screen background={palette.card} style={st.content} footer={(
       <>
         <Button label={t('discoverHome')} onPress={() => router.replace('/home')} />
         <Button tone="secondary" label={t('verifyIdentity')} onPress={() => router.replace('/levels')} />
       </>
     )}>
-      <View style={st.seal}><Logo size={96} /></View>
-      <Text style={st.title} accessibilityRole="header">{t('readyTitle')}</Text>
-      <Text style={st.text}>{t('readyText')}</Text>
+      <EndMark kind="success" />
+      <View style={st.text}>
+        <Title center size={28}>{t('readyTitle')}</Title>
+        <Lead center>{t('readyText')}</Lead>
+      </View>
+      {session?.phone ? (
+        <Group style={st.card}>
+          <ListItem icon="shieldok" iconColor={palette.green} iconBg={palette.successTint} title={t('readyPhoneTitle')} sub={t('readyPhoneText')} last />
+        </Group>
+      ) : null}
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center', gap: spacing.lg },
-  seal: { width: 136, height: 136, borderRadius: 68, borderWidth: 4, borderColor: palette.yellow, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 32, fontWeight: '700', color: palette.ink, lineHeight: 38 },
-  text: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink },
+  content: { flexGrow: 1, justifyContent: 'center', alignItems: 'stretch', gap: 20, paddingHorizontal: spacing.xxl },
+  text: { gap: spacing.md },
+  card: { alignSelf: 'stretch' },
 });

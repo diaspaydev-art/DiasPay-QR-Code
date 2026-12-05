@@ -260,8 +260,8 @@ async function signInByPhone(digits) {
   await page.goto(main.base, { waitUntil: 'networkidle' });
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-  await tap('Continuer avec mon numéro');
-  await fill('Téléphone', digits);
+  await click(page.getByRole('button', { name: 'Continuer avec mon numéro' }));
+  await fill('Numéro de téléphone', digits);
   await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
@@ -392,7 +392,7 @@ async function requestCodeInUi() {
 async function passBiometricsIfShown(next, timeout = 20_000) {
   const end = Date.now() + timeout;
   for (;;) {
-    if (page.url().includes('biometrics') && (await topmost(page.getByText('Sécurisez vos paiements', { exact: true })))) { await tap('Continuer'); return; }
+    if (page.url().includes('biometrics') && (await topmost(page.getByText('Confirmez vos paiements par votre visage ou votre empreinte', { exact: true })))) { await tap('Continuer'); return; }
     if (await topmost(page.getByText(next, { exact: false }))) return;
     if (Date.now() > end) throw new Error(`ni l’écran de biométrie ni « ${next} » après le profil`);
     await sleep(300);
@@ -418,11 +418,11 @@ try {
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
   // Lot B : choix du mode de connexion (F1-05), puis le numéro.
-  await see('Connectez-vous ou créez votre compte');
+  await see('Payez directement les dépenses de vos proches');
   if (await topmost(page.getByText('Continuer avec Google'))) throw new Error('bouton Google affiché sur le web');
   if (await topmost(page.getByText('Continuer avec Apple'))) throw new Error('bouton Apple affiché sur le web');
-  await tap('Continuer avec mon numéro');
-  await fill('Téléphone', '6 39 98 00 11');
+  await click(page.getByRole('button', { name: 'Continuer avec mon numéro' }));
+  await fill('Numéro de téléphone', '6 39 98 00 11');
   await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
@@ -672,8 +672,8 @@ try {
   await page.goto(main.base, { waitUntil: 'networkidle' });
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-  await tap('Continuer avec mon numéro');
-  await fill('Téléphone', '6 39 98 00 12');
+  await click(page.getByRole('button', { name: 'Continuer avec mon numéro' }));
+  await fill('Numéro de téléphone', '6 39 98 00 12');
   await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
@@ -732,8 +732,8 @@ try {
   await page.goto(main.base, { waitUntil: 'networkidle' });
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-  await tap('Continuer avec mon numéro');
-  await fill('Téléphone', '6 39 98 00 11');
+  await click(page.getByRole('button', { name: 'Continuer avec mon numéro' }));
+  await fill('Numéro de téléphone', '6 39 98 00 11');
   await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
@@ -907,7 +907,7 @@ try {
     await page.goto(main.base, { waitUntil: 'networkidle' });
     await sleep(1500);
     if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-    await tap('Continuer avec un e-mail');
+    await tap('Se connecter');
     await see('E-mail');
     await click(page.getByRole('radio', { name: 'Se connecter' }));
     await fill('Adresse e-mail', 'lotb.e2e@diaspay.test');
@@ -919,7 +919,7 @@ try {
     await see('Ajoutez votre numéro de téléphone', 20_000);
     await see('Étape 1 sur 3', 5_000);
     step('connexion par e-mail et mot de passe ; message identique pour un mauvais mot de passe ; étape du téléphone imposée');
-    await fill('Téléphone', '6 39 98 00 22');
+    await fill('Numéro de téléphone', '6 39 98 00 22');
     await requestCodeInUi();
     await see('Code de vérification', 15_000);
     await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();

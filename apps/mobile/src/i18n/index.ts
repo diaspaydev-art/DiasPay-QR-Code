@@ -28,7 +28,8 @@ export function useI18n() {
   const loc = useSyncExternalStore(subscribe, () => locale);
   const t: T = (key, params) => {
     let s: string = dicts[loc][key];
-    if (params) for (const [k, v] of Object.entries(params)) s = s.replace(`{${k}}`, String(v));
+    // Toutes les occurrences d’un paramètre (ex. « Au moins {min} caractères ({n} sur {min}) »).
+    if (params) for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
     return s;
   };
   const tag = loc === 'fr' ? 'fr-FR' : 'en-GB';

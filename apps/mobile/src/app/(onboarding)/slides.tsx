@@ -1,30 +1,30 @@
 import { useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/ui/text';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, spacing, touchTarget } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n';
 import { markOnboardingSeen } from '@/state/auth';
-import { Button, IllustrationLock, IllustrationProof, IllustrationPurpose, StepDots } from '@/ui';
+import { Button, Lead, Logo, StepDots, Title, Tricolor } from '@/ui';
+import { Text } from '@/ui/text';
 import { useReducedMotion } from '@/ui/motion';
+import { VisualDecide, VisualDirect, VisualPurpose } from '@/features/onboarding/Visuals';
 
 const SLIDES: Array<{ title: Key; text: Key; Art: ComponentType }> = [
-  { title: 'slide1Title', text: 'slide1Text', Art: IllustrationPurpose },
-  { title: 'slide2Title', text: 'slide2Text', Art: IllustrationLock },
-  { title: 'slide3Title', text: 'slide3Text', Art: IllustrationProof },
+  { title: 'slide1Title', text: 'slide1Text', Art: VisualPurpose },
+  { title: 'slide2Title', text: 'slide2Text', Art: VisualDecide },
+  { title: 'slide3Title', text: 'slide3Text', Art: VisualDirect },
 ];
 
+/** F1-02 à F1-04 — Présentation en trois pages : logo et « Passer », illustration sur fond ciel, points, titre, texte. */
 export default function Slides() {
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const list = useRef<FlatList<(typeof SLIDES)[number]>>(null);
   const [index, setIndex] = useState(0);
-  // Hauteur mesurée de la liste : une page de liste horizontale ne s’étire pas d’elle-même (contenu centré verticalement).
-  const [pageHeight, setPageHeight] = useState(0);
   const reducedMotion = useReducedMotion();   // finition : page suivante sans défilement animé si le mouvement est réduit
   const last = index === SLIDES.length - 1;
 
@@ -44,6 +44,7 @@ export default function Slides() {
   return (
     <SafeAreaView style={st.screen}>
       <View style={st.top}>
+        <Logo variant="full" size={38} />
         <Pressable accessibilityRole="button" onPress={() => void finish()} style={st.skip}><Text style={st.skipText}>{t('skip')}</Text></Pressable>
       </View>
       <FlatList
@@ -52,35 +53,39 @@ export default function Slides() {
         keyExtractor={(s) => s.title}
         horizontal
         style={{ flex: 1 }}
-        onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
         onScrollEndDrag={onScrollEnd}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         renderItem={({ item: { title, text, Art } }) => (
-          <View style={[st.page, { width, height: pageHeight || undefined }]}>
-            <Art />
-            <Text style={st.title} accessibilityRole="header">{t(title)}</Text>
-            <Text style={st.text}>{t(text)}</Text>
+          <View style={[st.page, { width }]}>
+            <View style={st.visual}>
+              <Art />
+              <View style={st.stripe}><Tricolor height={5} /></View>
+            </View>
+            <StepDots count={SLIDES.length} index={index} accessibilityLabel={t('pageOf', { n: index + 1, total: SLIDES.length })} />
+            <Title>{t(title)}</Title>
+            <Lead>{t(text)}</Lead>
           </View>
         )}
       />
       <View style={st.bottom}>
-        <StepDots count={SLIDES.length} index={index} accessibilityLabel={t('pageOf', { n: index + 1, total: SLIDES.length })} />
-        <Button label={last ? t('start') : t('next')} onPress={next} />
+        <Button label={last ? t('slidesLast') : t('continue')} onPress={next} />
       </View>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: semantic.background },
-  skip: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
-  skipText: { fontSize: fontSize.small + 1, color: palette.muted },
-  top: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.sm },
-  page: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xxl + 4, gap: spacing.lg },
-  title: { fontSize: 24, fontWeight: '700', color: palette.ink, textAlign: 'center', marginTop: spacing.lg },
-  text: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.muted, textAlign: 'center' },
-  bottom: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.xl },
+  screen: { flex: 1, backgroundColor: palette.card },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
+  skip: { minHeight: touchTarget, minWidth: touchTarget, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 6 },
+  skipText: { fontSize: fontSize.body, fontWeight: '600', color: palette.muted },
+  page: { paddingHorizontal: spacing.xxl, paddingTop: spacing.xl, gap: 22 },
+  visual: {
+    height: 340, borderRadius: 28, backgroundColor: palette.sky, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
+  },
+  stripe: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  bottom: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: 34 },
 });
