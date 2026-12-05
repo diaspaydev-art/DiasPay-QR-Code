@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { encodePresentation, presentationSecondsLeft } from '@diaspay/domain';
 import type { PresentationQr } from '@diaspay/api-client';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { invalidateAll, useMyRequestsQuery } from '@/state/queries';
 import { useSession } from '@/state/auth';
 import { formatClock } from '@/lib/format';
 import { needsRenewal, saleQr, saleStage } from '@/features/sale/model';
-import { Banner, Button, Icon, Screen, TopBar } from '@/ui';
+import { Banner, Button, Callout, EndMark, Lead, RoundButton, Screen, Title, Tricolor } from '@/ui';
 import { QrCode } from '@/ui/QrCode';
-import { Text } from '@/ui/text';
+import { HEADING_FAMILY, Text, tabularNums } from '@/ui/text';
 
 /**
  * F9-02 et F9-04 (lot E, T3) — Vente en cours, vue par le commerçant.
@@ -87,77 +87,79 @@ export default function SaleScreen() {
 
   if (stage === 'PAID') {
     return (
-      <Screen footer={<Button label={t('newSale')} onPress={again} />}>
-        <View style={st.done}>
-          <View style={[st.badge, { backgroundColor: palette.navy }]}><Icon name="check" size={40} color={palette.card} /></View>
-          <Text style={st.title} accessibilityRole="header">{t('salePaid')}</Text>
-          <Text style={st.amount}>{amount}</Text>
-          {tr?.paidAt ? <Text style={st.sub}>{t('salePaidAt', { time: formatClock(tr.paidAt, locale) })}</Text> : null}
-        </View>
+      <Screen background={palette.card} style={st.done} footer={<Button icon="qr" label={t('newSale')} onPress={again} />}>
+        <EndMark kind="success" />
+        <Title center size={28}>{t('salePaid')}</Title>
+        <Text style={[st.amountDone, tabularNums]}>{amount}</Text>
+        {tr?.paidAt ? <Lead center>{t('salePaidAt', { time: formatClock(tr.paidAt, locale) })}</Lead> : null}
       </Screen>
     );
   }
   if (stage === 'REJECTED' || stage === 'CANCELLED' || stage === 'CLOSED') {
     const rejected = stage === 'REJECTED';
     return (
-      <Screen footer={
-        <View style={{ gap: spacing.sm }}>
+      <Screen background={palette.card} style={st.done} footer={(
+        <>
           {rejected ? <Button label={t('redoSale')} onPress={redo} /> : <Button label={t('newSale')} onPress={again} />}
           <Button tone="secondary" label={t('backHome')} onPress={home} />
-        </View>
-      }>
-        <View style={st.done}>
-          <View style={[st.badge, { backgroundColor: palette.muted }]}><Icon name="close" size={36} color={palette.card} /></View>
-          <Text style={st.title} accessibilityRole="header">{rejected ? t('saleRejected') : t('saleCancelled')}</Text>
-          <Text style={st.amount}>{amount}</Text>
-          <Text style={st.sub}>{rejected ? t('saleRejectedText') : t('saleClosedText')}</Text>
-        </View>
+        </>
+      )}>
+        <EndMark kind={rejected ? 'error' : 'navy'} icon="close" />
+        <Title center size={28}>{rejected ? t('saleRejected') : t('saleCancelled')}</Title>
+        <Text style={[st.amountDone, tabularNums]}>{amount}</Text>
+        <Lead center>{rejected ? t('saleRejectedText') : t('saleClosedText')}</Lead>
       </Screen>
     );
   }
 
   const left = qr ? presentationSecondsLeft(qr.expiresAt, now) : 0;
+  // F9-02 (charte v2) : écran bleu nuit, QR dans une carte blanche, liseré tricolore en bas.
   return (
-    <Screen footer={stage === 'SHOW_QR'
-      ? <Button tone="secondary" label={busy ? t('loading') : t('cancelSale')} onPress={() => void cancel()} disabled={busy} />
-      : <Button tone="secondary" label={t('backHome')} onPress={home} />}>
-      <TopBar title={stage === 'SCANNED' ? t('saleScanned') : t('showQrToCustomer')} onBack={home} />
-      <View>
-        <Text style={st.amount}>{amount}</Text>
-        <Text style={st.sub}>{merchant}</Text>
+    <Screen background={palette.navy} style={st.qrScreen} footer={stage === 'SHOW_QR'
+      ? <Button tone="white" label={busy ? t('loading') : t('cancelSale')} onPress={() => void cancel()} disabled={busy} />
+      : <Button tone="white" label={t('backHome')} onPress={home} />}>
+      <View style={st.head}>
+        <RoundButton icon="back" tone="onNavy" accessibilityLabel={t('back')} onPress={home} />
+        <Text style={st.headTitle} accessibilityRole="header">{stage === 'SCANNED' ? t('saleScanned') : t('showQrToCustomer')}</Text>
       </View>
-      {stage === 'SCANNED' ? (
-        <Banner tone="active" text={t('saleScannedText')} />
-      ) : stage === 'SHOW_QR' ? (
+      <View style={st.card}>
+        {stage === 'SHOW_QR' ? (
+          qr && left > 0
+            ? <QrCode value={encodePresentation(qr.reference)} size={220} accessibilityLabel={t('qrA11y', { amount })} />
+            : <View style={{ width: 220, height: 220, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={palette.navy} /></View>
+        ) : null}
+        <View style={{ alignItems: 'center' }}>
+          <Text style={[st.amount, tabularNums]}>{amount}</Text>
+          <Text style={st.merchant}>{merchant}</Text>
+        </View>
+      </View>
+      {stage === 'SCANNED' ? <Callout tone="success" icon="check" text={t('saleScannedText')} /> : null}
+      {stage === 'SHOW_QR' ? (
         <>
-          <View style={st.qrBox}>
-            {qr && left > 0
-              ? <QrCode value={encodePresentation(qr.reference)} size={240} accessibilityLabel={t('qrA11y', { amount })} />
-              : <View style={{ width: 240, height: 240 }} />}
+          <View style={st.renew} accessibilityLiveRegion="polite">
+            <ActivityIndicator size="small" color={palette.yellow} accessibilityElementsHidden importantForAccessibility="no" />
+            <Text style={st.renewText}>{qr && left > 0 ? t('qrRenewIn', { s: left }) : t('qrRenewing')}</Text>
           </View>
-          <View style={st.renew}>
-            <Icon name="retry" size={18} color={palette.muted} />
-            <Text style={st.sub}>{qr && left > 0 ? t('qrRenewIn', { s: left }) : t('qrRenewing')}</Text>
-          </View>
-          <View style={st.note}>
-            <Icon name="shield" size={18} color={palette.navy} />
-            <Text style={st.noteText}>{t('qrNoLink')}</Text>
-          </View>
+          <Text style={st.note}>{t('qrNoLink')}</Text>
         </>
       ) : null}
       {error ? <Banner tone="error" text={error} /> : null}
+      <Tricolor height={5} style={st.stripe} />
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  amount: { fontSize: 40, fontWeight: '800', color: palette.ink, letterSpacing: -0.5 },
-  sub: { fontSize: fontSize.body, color: palette.muted },
-  qrBox: { alignSelf: 'center', padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card },
-  renew: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
-  note: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.sky },
-  noteText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
-  done: { flex: 1, justifyContent: 'center', gap: spacing.md, paddingTop: 120 },
-  badge: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 30, fontWeight: '800', color: palette.ink },
+  qrScreen: { alignItems: 'center', gap: 18 },
+  head: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  headTitle: { flex: 1, fontFamily: HEADING_FAMILY, fontSize: 17, fontWeight: '600', color: palette.card },
+  card: { backgroundColor: palette.card, borderRadius: 28, padding: 22, alignItems: 'center', gap: 14 },
+  amount: { fontSize: 30, fontWeight: '700', color: palette.navy },
+  merchant: { fontSize: 14, color: palette.muted, marginTop: 2 },
+  renew: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, paddingHorizontal: 14, borderRadius: 18, backgroundColor: semantic.scrimButton },
+  renewText: { fontSize: fontSize.small, fontWeight: '600', color: palette.card },
+  note: { fontSize: 14, lineHeight: 20, color: semantic.onPrimaryMuted, textAlign: 'center', paddingHorizontal: spacing.sm },
+  stripe: { alignSelf: 'stretch', marginTop: spacing.sm },
+  done: { flexGrow: 1, justifyContent: 'center', alignItems: 'stretch', gap: 18, paddingHorizontal: spacing.xxl },
+  amountDone: { fontSize: 34, fontWeight: '700', color: palette.navy, textAlign: 'center' },
 });
