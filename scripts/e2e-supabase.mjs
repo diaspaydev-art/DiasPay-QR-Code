@@ -517,7 +517,7 @@ try {
   await click(page.getByRole('button', { name: /^Payer / }));
   await see('Confirmez le paiement', 10_000);
   await see('Clinique Sainte-Élise', 5_000);
-  await tap('Confirmer (Face ID, empreinte ou code)');
+  await tap('Confirmer avec le code du téléphone');
   await see('Paiement en cours de confirmation', 20_000);
   step('confirmation (montant, bénéficiaire), puis « Paiement en cours de confirmation »');
   await see('Demande payée', 120_000);
@@ -553,7 +553,7 @@ try {
   await tap('Cabinet Refus E2E (test) vous adresse une demande de paiement', false);
   await see('Demande de paiement', 20_000);
   await see('Demandeur', 20_000, false);
-  await tap('Informations');
+  await tap('Question');
   if (!(await topmost(page.getByText('Envoyer la question', { exact: true })))) throw new Error('bouton « Envoyer la question » absent');
   await fill('Votre question', 'Pouvez-vous joindre le devis signé ?');
   await tap('Envoyer la question');
@@ -593,7 +593,7 @@ try {
   await tap('Réessayer');
   await see('Total débité', 20_000);
   await click(page.getByRole('button', { name: /^Payer / }));
-  await tap('Confirmer (Face ID, empreinte ou code)');
+  await tap('Confirmer avec le code du téléphone');
   await see('Demande payée', 120_000);
   step('réessayer avec un nouveau devis : « Demande payée »');
 
@@ -763,7 +763,7 @@ try {
   await see('Total débité', 20_000);
   await click(page.getByRole('button', { name: /^Payer / }));
   await see('Confirmez le paiement', 10_000);
-  await tap('Confirmer (Face ID, empreinte ou code)');
+  await tap('Confirmer avec le code du téléphone');
   await see('Demande payée', 120_000);
   await tap('Voir le reçu');
   await see(saleDetail, 20_000, false);

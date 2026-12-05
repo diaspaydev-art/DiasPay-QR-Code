@@ -445,8 +445,7 @@ export const fr = {
   fingerprint: 'Empreinte du journal',
   auditVerified: 'Journal d’audit vérifié',
   auditNotVerified: 'Attention : le journal d’audit de cette transaction ne se vérifie pas. Contactez le support avant de vous fier à ce reçu.',
-  exportPdf: 'Exporter en PDF',
-  share: 'Partager',
+  exportPdf: 'Partager le reçu (PDF)',
   receiptFooter: 'Reçu généré par DiasPayQR. Données simulées : aucun paiement réel.',
   pdfUnavailable: 'Le partage de fichiers n’est pas disponible sur cet appareil.',
   // Lot 3 bis : conformité à la maquette
@@ -621,7 +620,7 @@ export const fr = {
   err_SMS_UNAVAILABLE: 'Le SMS n’a pas pu être envoyé pour le moment. Réessayez dans quelques minutes.',
   // Lot C (T3) : espace de vérification du payeur (F5-02, P3), pièce (F5-03), historique.
   reqTitle: 'Demande de paiement', reqUnnamed: 'Nom non renseigné', reqRole_YOU: 'Vous', reqRole_REQUESTER: 'Demandeur',
-  reqRole_PROVIDER: 'Prestataire', reqVerified: 'Identité vérifiée {level}', reqNotVerified: 'Identité non vérifiée',
+  reqRole_PROVIDER: 'Prestataire', reqNotVerified: 'Identité non vérifiée',
   instalmentOf: 'Échéance {n} sur {total}', instalmentShort: 'Échéance {n}', reqPaidTo: 'Payé directement à', providerVerified: 'vérifié',
   reqNoDocuments: 'Aucune pièce jointe à cette demande.', docViewed: 'Consultée le {date}', docNotViewed: 'Non consultée, touchez pour l’ouvrir',
   docReused: 'Déjà utilisée dans {n} autre(s) demande(s) : vérifiez-la avant de payer. Le paiement reste possible.',
@@ -632,7 +631,7 @@ export const fr = {
   planAccept: 'Échéancier en {n} échéances : en accepter le principe', planView: 'Voir l’échéancier complet ({n} échéances)',
   reqOnHold: 'Cette demande est suspendue par une contestation : ni paiement ni question pour l’instant.',
   historyTitle: 'Historique', historyEmpty: 'Aucun événement pour l’instant.', acceptAndPay: 'Accepter et payer',
-  decInfo: 'Informations', decContest: 'Contester', decReject: 'Refuser', reqSeeOperation: 'Voir l’opération', reqExamine: 'Examiner',
+  decInfo: 'Question', decContest: 'Contester', decReject: 'Refuser', reqSeeOperation: 'Voir l’opération', reqExamine: 'Examiner',
   actor_YOU: 'vous', actor_PAYER: 'le payeur', actor_REQUESTER: 'le demandeur', actor_PROVIDER: 'le prestataire',
   actor_STAFF: 'le bureau de contrôle', actor_SYSTEM: 'DiasPay',
   actorCap_YOU: 'Vous', actorCap_PAYER: 'Le payeur', actorCap_REQUESTER: 'Le demandeur', actorCap_PROVIDER: 'Le prestataire',
@@ -648,11 +647,11 @@ export const fr = {
   tl_OPERATION_RESUMED: 'Opération reprise', tl_TX_VALIDATED: 'Dossier validé par le bureau de contrôle', tl_TX_CLOSED: 'Dossier clôturé',
   err_OPERATION_SUSPENDED: 'Cette opération est suspendue : aucun paiement n’est possible pour l’instant.',
   // Lot C (T4) : décisions sans paiement (F5-04, F5-05, F5-06) et messages du payeur vus par l’initiateur.
-  infoTitle: 'Demander des informations', infoIntro: '{name} recevra votre question dans l’application. La demande reste en attente jusqu’à sa réponse.',
+  infoTitle: 'Poser une question', infoIntro: '{name} recevra votre question dans l’application. La demande reste en attente jusqu’à sa réponse.',
   infoLabel: 'Votre question', infoPlaceholder: 'Par exemple : pouvez-vous joindre le reçu de l’an dernier ?', infoSend: 'Envoyer la question',
   infoSent: 'Question envoyée.',
   rejectTitle: 'Refuser la demande', rejectIntro: 'Le refus est définitif pour cette demande. {name} en verra le motif.',
-  rejectReasonLabel: 'Motif du refus', rejectReason_NOT_RECOGNISED: 'Je ne reconnais pas cette demande',
+  rejectReasonLabel: 'Motif', rejectReason_NOT_RECOGNISED: 'Je ne reconnais pas cette demande',
   rejectReason_AMOUNT_MISMATCH: 'Le montant ne correspond pas', rejectReason_INSUFFICIENT_DOCUMENTS: 'Les pièces sont insuffisantes',
   rejectReason_OTHER: 'Autre motif', rejectNoteLabel: 'Précision (facultative)', rejectNotePlaceholder: 'Expliquez votre décision',
   rejectNoteShort: 'Trois caractères au moins, ou laissez vide.', rejectAction: 'Refuser la demande',
@@ -681,7 +680,7 @@ export const fr = {
   err_PAYMENT_METHOD_UNAVAILABLE: 'Aucun moyen de paiement n’est proposé pour cette devise pour l’instant.',
   err_FEES_NOT_CONFIGURED: 'Paiement impossible pour l’instant : les frais ne sont pas encore fixés.',
   confirmPayTitle: 'Confirmez le paiement', confirmAmount: 'Montant', confirmPaidTo: 'Payé à', confirmFor: 'Pour',
-  confirmWithDevice: 'Confirmer (Face ID, empreinte ou code)',
+  confirmWithDevice: 'Confirmer avec le code du téléphone',
   paymentTitle: 'Paiement', instalmentPaid: 'Échéance payée', requestPaid: 'Demande payée', paidTo: 'Payée directement à {name}',
   retryPayment: 'Réessayer', paymentFailedTitle: 'Le paiement n’a pas abouti',
   paymentFailedText: 'Le partenaire de paiement a refusé l’opération. Aucun débit n’a été effectué ; la demande vous attend de nouveau. Réessayez avec un nouveau devis.',
@@ -873,6 +872,14 @@ export const fr = {
   securitySub: 'Biométrie, code de secours, notifications',
   identityVerifiedChip: 'Identité vérifiée · {level}',
   securityLockNote: 'Sans verrouillage du téléphone (biométrie ou code), aucun paiement n’est possible.',
+  // Charte v2, parcours F5 (payer une demande)
+  infoHeading: 'Que voulez-vous savoir ?',
+  infoSuggest1: 'Un justificatif de plus',
+  infoSuggest2: 'Le détail du montant',
+  infoSuggestions: 'Suggestions de question',
+  shareText: 'Partager en texte',
+  auditVerifiedLong: 'Journal d’audit vérifié : l’historique de cette demande est complet et intact.',
+  confirmWithMethod: 'Confirmer avec {method}',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1320,8 +1327,7 @@ export const en: Record<Key, string> = {
   fingerprint: 'Log fingerprint',
   auditVerified: 'Audit log verified',
   auditNotVerified: 'Warning: the audit log of this transaction does not verify. Contact support before relying on this receipt.',
-  exportPdf: 'Export as PDF',
-  share: 'Share',
+  exportPdf: 'Share the receipt (PDF)',
   receiptFooter: 'Receipt generated by DiasPayQR. Simulated data: no real payment.',
   pdfUnavailable: 'File sharing is not available on this device.',
   // Lot 3 bis : conformité à la maquette
@@ -1491,7 +1497,7 @@ export const en: Record<Key, string> = {
   err_SMS_UNAVAILABLE: 'The text message could not be sent right now. Try again in a few minutes.',
   // Lot C (T3): payer verification space (F5-02, P3), document (F5-03), history.
   reqTitle: 'Payment request', reqUnnamed: 'Name not provided', reqRole_YOU: 'You', reqRole_REQUESTER: 'Requester',
-  reqRole_PROVIDER: 'Provider', reqVerified: 'Verified identity {level}', reqNotVerified: 'Identity not verified',
+  reqRole_PROVIDER: 'Provider', reqNotVerified: 'Identity not verified',
   instalmentOf: 'Instalment {n} of {total}', instalmentShort: 'Instalment {n}', reqPaidTo: 'Paid directly to', providerVerified: 'verified',
   reqNoDocuments: 'No document attached to this request.', docViewed: 'Opened on {date}', docNotViewed: 'Not opened yet, tap to open',
   docReused: 'Already used in {n} other request(s): check it before paying. Payment remains possible.',
@@ -1502,7 +1508,7 @@ export const en: Record<Key, string> = {
   planAccept: 'Plan in {n} instalments: accept the principle', planView: 'See the full plan ({n} instalments)',
   reqOnHold: 'This request is suspended because of a dispute: no payment or question for now.',
   historyTitle: 'History', historyEmpty: 'Nothing has happened yet.', acceptAndPay: 'Accept and pay',
-  decInfo: 'Information', decContest: 'Dispute', decReject: 'Decline', reqSeeOperation: 'See the operation', reqExamine: 'Review',
+  decInfo: 'Question', decContest: 'Dispute', decReject: 'Decline', reqSeeOperation: 'See the operation', reqExamine: 'Review',
   actor_YOU: 'you', actor_PAYER: 'the payer', actor_REQUESTER: 'the requester', actor_PROVIDER: 'the provider',
   actor_STAFF: 'the control office', actor_SYSTEM: 'DiasPay',
   actorCap_YOU: 'You', actorCap_PAYER: 'The payer', actorCap_REQUESTER: 'The requester', actorCap_PROVIDER: 'The provider',
@@ -1518,11 +1524,11 @@ export const en: Record<Key, string> = {
   tl_OPERATION_RESUMED: 'Operation resumed', tl_TX_VALIDATED: 'File approved by the control office', tl_TX_CLOSED: 'File closed',
   err_OPERATION_SUSPENDED: 'This operation is suspended: no payment is possible for now.',
   // Lot C (T4): decisions without payment (F5-04, F5-05, F5-06) and the payer’s messages seen by the initiator.
-  infoTitle: 'Ask for information', infoIntro: '{name} will receive your question in the app. The request stays on hold until they answer.',
+  infoTitle: 'Ask a question', infoIntro: '{name} will receive your question in the app. The request stays on hold until they answer.',
   infoLabel: 'Your question', infoPlaceholder: 'For example: can you attach last year’s receipt?', infoSend: 'Send the question',
   infoSent: 'Question sent.',
   rejectTitle: 'Decline the request', rejectIntro: 'Declining is final for this request. {name} will see the reason.',
-  rejectReasonLabel: 'Reason for declining', rejectReason_NOT_RECOGNISED: 'I do not recognise this request',
+  rejectReasonLabel: 'Reason', rejectReason_NOT_RECOGNISED: 'I do not recognise this request',
   rejectReason_AMOUNT_MISMATCH: 'The amount does not match', rejectReason_INSUFFICIENT_DOCUMENTS: 'The documents are not sufficient',
   rejectReason_OTHER: 'Other reason', rejectNoteLabel: 'Details (optional)', rejectNotePlaceholder: 'Explain your decision',
   rejectNoteShort: 'At least three characters, or leave it empty.', rejectAction: 'Decline the request',
@@ -1551,7 +1557,7 @@ export const en: Record<Key, string> = {
   err_PAYMENT_METHOD_UNAVAILABLE: 'No payment method is offered for this currency yet.',
   err_FEES_NOT_CONFIGURED: 'Payment is not possible yet: fees have not been set.',
   confirmPayTitle: 'Confirm the payment', confirmAmount: 'Amount', confirmPaidTo: 'Paid to', confirmFor: 'For',
-  confirmWithDevice: 'Confirm (Face ID, fingerprint or code)',
+  confirmWithDevice: 'Confirm with the phone passcode',
   paymentTitle: 'Payment', instalmentPaid: 'Instalment paid', requestPaid: 'Request paid', paidTo: 'Paid directly to {name}',
   retryPayment: 'Try again', paymentFailedTitle: 'The payment did not go through',
   paymentFailedText: 'The payment partner declined the operation. Nothing was charged; the request is waiting for you again. Try again with a new quote.',
@@ -1742,6 +1748,14 @@ export const en: Record<Key, string> = {
   securitySub: 'Biometrics, backup code, notifications',
   identityVerifiedChip: 'Identity verified · {level}',
   securityLockNote: 'Without a phone lock (biometrics or passcode), no payment is possible.',
+  // Charte v2, parcours F5 (payer une demande)
+  infoHeading: 'What would you like to know?',
+  infoSuggest1: 'One more supporting document',
+  infoSuggest2: 'A breakdown of the amount',
+  infoSuggestions: 'Question suggestions',
+  shareText: 'Share as text',
+  auditVerifiedLong: 'Audit log verified: the history of this request is complete and intact.',
+  confirmWithMethod: 'Confirm with {method}',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

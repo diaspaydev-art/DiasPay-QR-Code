@@ -15,8 +15,8 @@ export type { IconName } from './icons';
 import { Icon } from './icons';
 import type { IconName } from './icons';
 export { IllustrationBellCheck, IllustrationLock, IllustrationProof, IllustrationPurpose } from './Illustrations';
-export { Callout, Chip, EndMark, Group, Hero, IconTile, KeyValueCard, ListItem, Radio, RadioCards, Tricolor } from './blocks';
-export type { CalloutTone, ChipKind, EndMarkKind, RadioOption } from './blocks';
+export { Callout, Chip, EndMark, Group, Hero, IconTile, KeyValueCard, ListItem, Radio, RadioCards, Steps, Tricolor } from './blocks';
+export type { CalloutTone, ChipKind, EndMarkKind, RadioOption, StepItem, StepState } from './blocks';
 export { TabBar } from './TabBar';
 export type { TabBarItem } from './TabBar';
 import { Callout } from './blocks';
@@ -136,7 +136,7 @@ export function Card({ children, style, variant = 'row', selected, onPress, acce
  * - `secondary` : contour bleu nuit de 1,5 px ;
  * - `accent` : jaune, texte bleu nuit, sur fond bleu nuit seulement ;
  * - `white` : blanc, texte bleu nuit, sur fond bleu nuit ;
- * - `danger` : contour rouge texte ; `destructive` : rouge texte plein (refus) ;
+ * - `danger` : texte rouge sur contour gris (refus, F5-02) ; `destructive` : rouge texte plein (refus confirmé) ;
  * - `neutral` : contour gris ; `text` : bouton discret gris, sans fond.
  * `small` : 44 px (cibles tactiles minimales).
  */
@@ -162,7 +162,7 @@ const btnBg: Record<Tone, ViewStyle> = {
   accent: { backgroundColor: palette.yellow },
   white: { backgroundColor: palette.card },
   // Charte v2 : le rouge vif reste au logo et aux icônes d’erreur ; refus et suppressions prennent le rouge texte.
-  danger: { backgroundColor: palette.card, borderWidth: 1.5, borderColor: semantic.error },
+  danger: { backgroundColor: palette.card, borderWidth: 1.5, borderColor: palette.fieldLine },
   destructive: { backgroundColor: semantic.error },
   neutral: { backgroundColor: palette.card, borderWidth: 1.5, borderColor: palette.line },
   text: {},

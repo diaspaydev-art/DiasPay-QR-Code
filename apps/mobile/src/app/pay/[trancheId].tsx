@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { payerCurrency } from '@diaspay/domain';
 import type { Currency, PaymentMethod } from '@diaspay/domain';
 import { newUuid } from '@diaspay/api-client';
 import type { PaymentQuote } from '@diaspay/api-client';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n/messages';
 import { api } from '@/state/api';
@@ -18,8 +18,9 @@ import { StepUpSheet } from '@/features/request/StepUpSheet';
 import { inverseRate, mmss, payRefusal, payableAmount, secondsLeft } from '@/features/request/payment';
 import type { PayRefusal } from '@/features/request/payment';
 import { QueryGate } from '@/ui/states';
-import { Banner, Button, Divider, Radio, Row, Screen, TopBar } from '@/ui';
-import { Text } from '@/ui/text';
+import { Banner, Button, KeyValueCard, RadioCards, Screen, TopBar } from '@/ui';
+import type { IconName } from '@/ui';
+import { Text, tabularNums } from '@/ui/text';
 
 /**
  * F5-07 — Montant, frais et moyen de paiement (P-03) : montant dans la devise de la demande, montant indicatif dans la devise
@@ -113,41 +114,33 @@ export default function Pay() {
 
   const footer = expired
     ? <Button tone="secondary" label={t('requote')} onPress={() => void requote()} />
-    : <Button label={toPay !== null && quote ? t('payAmount', { amount: money({ amountMinor: toPay, currency: quote.debitCurrency }) }) : t('pay')}
+    : <Button icon="lock" label={toPay !== null && quote ? t('payAmount', { amount: money({ amountMinor: toPay, currency: quote.debitCurrency }) }) : t('pay')}
         onPress={() => setConfirming(true)} disabled={!quote || busy} />;
+  const methodIcon = (m: PaymentMethod): IconName => (m === 'CARD' ? 'card' : m === 'BANK_TRANSFER' ? 'bank' : m === 'MOBILE_MONEY' ? 'mobile' : 'sparkle');
+  const rows: Array<[string, string]> = quote ? [
+    ...(inv !== null ? [[t('rate'), t('rateValue', { debit: quote.debitCurrency, rate: inv.toLocaleString(undefined, { maximumFractionDigits: 3 }), request: quote.requestCurrency })] as [string, string]] : []),
+    [t('rateSource'), t(quote.simulated ? 'rateSourceSimulated' : quote.source === 'IDENTITY' ? 'rateSourceNone' : 'rateSourcePartner')],
+    [t('feeService'), fee(quote.fees.serviceMinor)],
+    ...(cross ? [[t('feeFx'), fee(quote.fees.fxMinor)] as [string, string]] : []),
+    [t('feeMethod'), fee(quote.fees.methodMinor)],
+    [t('totalDebited'), fee(quote.totalDebitMinor)],
+  ] : [];
   return (
-    <Screen footer={footer}>
+    <Screen footer={footer} footerStyle="bar">
       <TopBar title={v.trancheCount > 1 ? t('payInstalmentN', { n: v.seq }) : t('payRequest')} />
-      <Text style={st.amount} accessibilityRole="header">{amountLabel}</Text>
-      {quote && cross ? <Text style={st.indicative}>{t('indicativeAmount', { amount: money({ amountMinor: quote.debitAmountMinor, currency: quote.debitCurrency }) })}</Text> : null}
-      <Divider />
-      {quote ? (
-        <View>
-          {inv !== null ? <Row label={t('rate')} value={t('rateValue', { debit: quote.debitCurrency, rate: inv.toLocaleString(undefined, { maximumFractionDigits: 3 }), request: quote.requestCurrency })} /> : null}
-          <Row label={t('rateSource')} value={t(quote.simulated ? 'rateSourceSimulated' : quote.source === 'IDENTITY' ? 'rateSourceNone' : 'rateSourcePartner')} />
-          <Row label={t('feeService')} value={fee(quote.fees.serviceMinor)} />
-          {cross ? <Row label={t('feeFx')} value={fee(quote.fees.fxMinor)} /> : null}
-          <Row label={t('feeMethod')} value={fee(quote.fees.methodMinor)} />
-          <Row label={t('totalDebited')} value={fee(quote.totalDebitMinor)} />
-        </View>
-      ) : !refusal ? <Text style={st.muted}>{t('loading')}</Text> : null}
+      <View>
+        <Text style={[st.amount, tabularNums]} accessibilityRole="header">{amountLabel}</Text>
+        {quote && cross ? <Text style={st.indicative}>{t('indicativeAmount', { amount: money({ amountMinor: quote.debitAmountMinor, currency: quote.debitCurrency }) })}</Text> : null}
+      </View>
+      {quote ? <KeyValueCard rows={rows} /> : !refusal ? <Text style={st.muted}>{t('loading')}</Text> : null}
       {quote?.devOnlyTotalMinor !== undefined ? (
         <Banner text={t('devOnlyTotal', { amount: money({ amountMinor: quote.devOnlyTotalMinor, currency: quote.debitCurrency }) })} />
       ) : null}
       <Text style={st.section}>{t('payMethod')}</Text>
       {methods && methods.length === 0 ? <Banner tone="error" text={t('err_PAYMENT_METHOD_UNAVAILABLE')} /> : null}
-      <View accessibilityRole="radiogroup" accessibilityLabel={t('payMethod')}>
-        {(methods ?? []).map((m) => (
-          <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: method === m }} accessibilityLabel={t(`method_${m}` as Key)}
-            onPress={() => { if (method !== m) { setQuote(null); setMethod(m); } }} style={st.choice}>
-            <Radio on={method === m} />
-            <View style={{ flex: 1 }}>
-              <Text style={st.methodText}>{t(`method_${m}` as Key)}</Text>
-              <Text style={st.methodSub}>{t(`methodSub_${m}` as Key)}</Text>
-            </View>
-          </Pressable>
-        ))}
-      </View>
+      <RadioCards accessibilityLabel={t('payMethod')} value={method}
+        onChange={(m) => { if (method !== m) { setQuote(null); setMethod(m); } }}
+        options={(methods ?? []).map((m) => ({ key: m, title: t(`method_${m}` as Key), sub: t(`methodSub_${m}` as Key), icon: methodIcon(m) }))} />
       {quote ? <Text style={st.validity}>{expired ? t('quoteExpired') : t('quoteValidFor', { time: mmss(left) })}</Text> : null}
       {refusal ? <Refusal r={refusal} trancheId={v.trancheId} onRequote={() => void requote()} /> : null}
       <StepUpSheet visible={stepUp} phone={session?.phone ?? ''} onCancel={() => setStepUp(false)}
@@ -173,12 +166,9 @@ function Refusal({ r, trancheId, onRequote }: { r: PayRefusal; trancheId: string
 }
 
 const st = StyleSheet.create({
-  amount: { fontSize: 36, fontWeight: '800', color: palette.ink, letterSpacing: -0.5 },
-  indicative: { fontSize: fontSize.body, color: palette.muted },
-  section: { fontSize: fontSize.body, color: palette.muted, marginTop: spacing.sm },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, borderRadius: radius.md },
-  methodText: { fontSize: fontSize.body + 1, color: palette.ink },
-  methodSub: { fontSize: fontSize.caption, color: palette.muted },
-  validity: { fontSize: fontSize.small, color: palette.muted, lineHeight: 19 },
+  amount: { fontSize: 34, lineHeight: 40, fontWeight: '700', color: palette.navy },
+  indicative: { fontSize: 14, color: palette.muted, marginTop: 2 },
+  section: { fontSize: 14, fontWeight: '600', color: palette.ink, marginTop: spacing.xs },
+  validity: { fontSize: fontSize.small, color: palette.muted, lineHeight: 18 },
   muted: { fontSize: fontSize.small, color: palette.muted },
 });

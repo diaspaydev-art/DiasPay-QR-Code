@@ -112,10 +112,10 @@ export function Callout({ text, children, tone = 'info', icon }: { text?: string
 
 export type ChipKind = keyof typeof chips;
 /** Pastille de statut (ui.py, chip) : 24 px, rayon 12, texte 12 px gras, icône facultative. Toujours un texte. */
-export function Chip({ label, kind = 'review', icon }: { label: string; kind?: ChipKind; icon?: IconName }) {
+export function Chip({ label, kind = 'review', icon, center }: { label: string; kind?: ChipKind; icon?: IconName; center?: boolean }) {
   const c = chips[kind];
   return (
-    <View style={[b.chip, { backgroundColor: c.bg }]}>
+    <View style={[b.chip, { backgroundColor: c.bg }, center ? { alignSelf: 'center' } : null]}>
       {icon ? <Icon name={icon} size={13} color={c.fg} strokeWidth={2.4} /> : null}
       <Text style={[b.chipText, { color: c.fg }]} numberOfLines={1}>{label}</Text>
     </View>
@@ -186,6 +186,51 @@ export function EndMark({ kind = 'success', icon = 'check' }: { kind?: EndMarkKi
   );
 }
 
+export type StepState = 'done' | 'ok' | 'now' | 'todo';
+export interface StepItem { title: string; sub?: string; state: StepState }
+
+/**
+ * Frise d’étapes (ui.py, timeline) : pastilles de 22 px (faite : bleu nuit cochée ; validée : verte cochée ; en cours :
+ * anneau bleu nuit, pulsation sauf mouvement réduit ; à venir : anneau gris), reliées par un trait. Liste lue dans l’ordre.
+ */
+export function Steps({ items }: { items: ReadonlyArray<StepItem> }) {
+  const reduced = useReducedMotion();
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduced || !items.some((i) => i.state === 'now')) return;
+    const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.bezier(0.2, 0, 0, 1), useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduced, items]);
+  return (
+    <View accessibilityRole="list">
+      {items.map((it, i) => {
+        const last = i === items.length - 1;
+        const filled = it.state === 'done' || it.state === 'ok';
+        return (
+          <View key={`${it.title}-${i}`} style={b.stepRow} accessible accessibilityLabel={[it.title, it.sub].filter(Boolean).join(', ')}>
+            <View style={b.stepRail}>
+              {it.state === 'now' ? (
+                <View>
+                  {!reduced ? <Animated.View style={[b.stepPulse, { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }] }]} /> : null}
+                  <View style={b.stepNow} />
+                </View>
+              ) : filled ? (
+                <View style={[b.stepDot, { backgroundColor: it.state === 'ok' ? palette.green : palette.navy }]}><Icon name="check" size={13} color={palette.card} strokeWidth={2.6} /></View>
+              ) : <View style={b.stepTodo} />}
+              {last ? null : <View style={[b.stepLine, filled ? { backgroundColor: palette.navy } : null]} />}
+            </View>
+            <View style={[b.stepText, last ? null : { paddingBottom: 14 }]}>
+              <Text style={[b.stepTitle, it.state === 'todo' ? { color: palette.muted, fontWeight: '500' } : null]}>{it.title}</Text>
+              {it.sub ? <Text style={b.itemSub}>{it.sub}</Text> : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const b = StyleSheet.create({
   pressed: { opacity: 0.85 },
   stripe: { flexDirection: 'row', overflow: 'hidden', alignSelf: 'stretch' },
@@ -224,6 +269,15 @@ const b = StyleSheet.create({
   radioCardOn: { borderWidth: 2, borderColor: palette.navy, backgroundColor: palette.sky, paddingVertical: 13, paddingHorizontal: 15 },
   radioCardOff: { backgroundColor: palette.neutralTint, borderStyle: 'dashed', borderColor: palette.fieldLine },
   radioTitle: { fontSize: fontSize.body, fontWeight: '600', color: semantic.text },
+  stepRow: { flexDirection: 'row', gap: 14 },
+  stepRail: { alignItems: 'center', gap: 4 },
+  stepDot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  stepNow: { width: 22, height: 22, borderRadius: 11, borderWidth: 3, borderColor: palette.navy, backgroundColor: palette.card },
+  stepPulse: { position: 'absolute', width: 22, height: 22, borderRadius: 11, backgroundColor: palette.navy },
+  stepTodo: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: palette.fieldLine, backgroundColor: palette.card },
+  stepLine: { width: 2, flex: 1, minHeight: 18, backgroundColor: palette.line },
+  stepText: { flex: 1, paddingTop: 1 },
+  stepTitle: { fontSize: fontSize.body, fontWeight: '600', color: semantic.text },
   markRing: {
     width: controls.endMark, height: controls.endMark, borderRadius: controls.endMark / 2, alignItems: 'center',
     justifyContent: 'center', alignSelf: 'center',
