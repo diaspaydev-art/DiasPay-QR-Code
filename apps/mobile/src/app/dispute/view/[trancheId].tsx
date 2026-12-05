@@ -3,16 +3,17 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { DisputeView } from '@diaspay/api-client';
 import type { DisputeOutcome } from '@diaspay/domain';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import type { Key } from '@/i18n';
 import { api } from '@/state/api';
 import { useDisputeQuery, useTransactions, useDemo } from '@/state/queries';
 import { demoOutcomes, disputeStatus, disputeSteps, isResolved, reasonKey, resolutionAmount, suspendsTranche } from '@/features/dispute/state';
 import { receiptAvailable } from '@/features/receipt/receipt';
-import { Banner, Button, Field, Icon, Row, Screen, StatusLabel, TopBar } from '@/ui';
+import { Banner, Button, Callout, Chip, Field, Group, Hero, IconTile, KeyValueCard, Screen, Steps, TopBar } from '@/ui';
+import { SectionTitle } from '@/features/profile/rows';
 import { Dialog } from '@/ui/Dialog';
-import { Text } from '@/ui/text';
+import { HEADING_FAMILY, Text } from '@/ui/text';
 
 /** H10 — Suivi d’un litige : en cours d’examen ou résolu (sans suite, remboursement, fonds remis ou rendus). */
 export default function DisputeTracking() {
@@ -52,51 +53,45 @@ export default function DisputeTracking() {
     ? (receiptAvailable(tx, tr) ? <Button tone="secondary" label={t('viewReceipt')} onPress={() => router.push(`/receipt/${tr.id}`)} /> : undefined)
     : <Button tone="secondary" disabled label={`${t('addPiece')} · ${t('soon')}`} />;
 
+  const steps = disputeSteps(dispute);
+  const stepSub = (st: (typeof steps)[number]) => (st.done && st.at ? (st.dayOnly ? date(st.at).replace(/\s\d{4}$/, '') : dayTime(st.at))
+    : st.pending === 'inProgress' ? t('stepInProgress') : t('stepUpcoming'));
+  const rows: Array<[string, string]> = [[t('openedOn'), fullDate(dispute.openedAt)]];
+  if (resolved) {
+    if (dispute.resolvedAt) rows.push([t('resolvedOn'), fullDate(dispute.resolvedAt)]);
+    if (decided) rows.push([t(decided.key), money({ amountMinor: decided.amountMinor, currency: tx.amount.currency })]);
+  } else {
+    rows.push([t('openedBy'), opener], [t('providerLabel'), tx.providerName]);
+  }
+
   return (
     <Screen footer={footer}>
-      <TopBar title={t('disputeTitle')} subtitle={subtitle} />
-      <StatusLabel kind={status.kind} label={t(status.key as Key)} />
-      <View>
-        <Row label={t('openedOn')} value={fullDate(dispute.openedAt)} />
-        {resolved && dispute.resolvedAt ? <Row label={t('resolvedOn')} value={fullDate(dispute.resolvedAt)} /> : null}
-        {resolved
-          ? (decided ? <Row label={t(decided.key)} value={money({ amountMinor: decided.amountMinor, currency: tx.amount.currency })} /> : null)
-          : (
-            <>
-              <Row label={t('openedBy')} value={opener} />
-              <Row label={t('reason')} value={rk ? t(rk as Key) : dispute.reason} />
-              <Row label={t('amount')} value={amount} />
-              <Row label={t('providerLabel')} value={tx.providerName} />
-            </>
-          )}
-      </View>
-      {resolved && dispute.resolutionNote ? (
-        <View style={{ gap: spacing.sm }}>
-          <Text style={st.section}>{t('adminDecision')}</Text>
-          <Text style={st.note}>{dispute.resolutionNote}</Text>
-        </View>
-      ) : null}
-      <Text style={st.section}>{t('timelineTitle')}</Text>
-      <View>
-        {disputeSteps(dispute).map((s, i, all) => (
-          <View key={s.key} style={st.step}>
-            <View style={st.rail}>
-              <View style={[st.dot, { backgroundColor: s.done ? palette.navy : palette.line }]}>
-                {s.done ? <Icon name="check" size={14} color={palette.card} /> : null}
-              </View>
-              {i < all.length - 1 ? <View style={st.line} /> : <View style={[st.line, { flex: 0, height: 24 }]} />}
+      <TopBar title={t('disputeTitle')} right={<Chip kind={status.kind} icon={resolved ? 'check' : undefined} label={t(status.key as Key)} />} />
+      {resolved ? (
+        dispute.resolutionNote ? (
+          <Group style={st.card}>
+            <View style={st.decisionHead}>
+              <IconTile name="shieldok" size={44} color={palette.green} bg={palette.successTint} />
+              <Text style={st.decisionTitle} accessibilityRole="header">{t('adminDecision')}</Text>
             </View>
-            <View style={st.stepBody}>
-              <Text style={[st.stepTitle, !s.done ? { color: palette.muted } : null]}>{t(`step_${s.key}`)}</Text>
-              <Text style={st.stepSub}>
-                {s.done && s.at ? (s.dayOnly ? date(s.at).replace(/\s\d{4}$/, '') : dayTime(s.at)) : s.pending === 'inProgress' ? t('stepInProgress') : t('stepUpcoming')}
-              </Text>
-            </View>
-          </View>
-        ))}
-      </View>
+            <Text style={st.note}>{dispute.resolutionNote}</Text>
+          </Group>
+        ) : null
+      ) : (
+        <Hero>
+          <Text style={st.onNavy}>{t('reason')}</Text>
+          <Text style={st.reason} accessibilityRole="header">{rk ? t(rk as Key) : dispute.reason}</Text>
+          <Text style={st.onNavyLight}>{`${subtitle} · ${amount}`}</Text>
+        </Hero>
+      )}
+      <KeyValueCard rows={rows} />
+      <SectionTitle>{t('timelineTitle')}</SectionTitle>
+      <Group style={st.card}>
+        <Steps items={steps.map((x, i) => ({ title: t(`step_${x.key}`), sub: stepSub(x),
+          state: x.done ? (resolved && i === steps.length - 1 ? 'ok' as const : 'done' as const) : x.pending === 'inProgress' ? 'now' as const : 'todo' as const }))} />
+      </Group>
       {/* Avant paiement : tranche suspendue ; après paiement : le paiement reste exécuté (K7). */}
-      {!resolved ? <Banner text={suspendsTranche(dispute) ? t('disputeSuspended') : t('disputePaidNote')} /> : null}
+      {!resolved ? <Callout text={suspendsTranche(dispute) ? t('disputeSuspended') : t('disputePaidNote')} /> : null}
       {demo && !resolved ? (
         <View style={{ gap: spacing.sm }}>
           {choices.release ? <Button tone="secondary" label={t('simRelease')} onPress={() => { setNote(''); setDeciding(choices.release ?? null); }} /> : null}
@@ -118,14 +113,11 @@ export default function DisputeTracking() {
 }
 
 const st = StyleSheet.create({
-  section: { fontSize: fontSize.small + 1, fontWeight: '600', color: palette.muted, marginTop: spacing.sm },
-  note: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.line },
-  step: { flexDirection: 'row', gap: spacing.md },
-  rail: { alignItems: 'center' },
-  dot: { width: 24, height: 24, borderRadius: 12, marginTop: 1, alignItems: 'center', justifyContent: 'center' },
-  line: { flex: 1, width: 2, backgroundColor: palette.line, marginVertical: 4, minHeight: 20 },
-  stepBody: { flex: 1, paddingBottom: spacing.xl },
-  stepTitle: { fontSize: fontSize.body + 1, fontWeight: '600', color: palette.ink },
-  stepSub: { fontSize: fontSize.body - 1, color: palette.muted, marginTop: 2 },
-  actions: { flexDirection: 'row', gap: spacing.sm },
+  card: { padding: spacing.lg, gap: spacing.md },
+  decisionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  decisionTitle: { fontFamily: HEADING_FAMILY, fontSize: 17, fontWeight: '700', color: palette.navy },
+  note: { fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
+  onNavy: { fontSize: 14, color: semantic.onPrimaryMuted },
+  reason: { fontFamily: HEADING_FAMILY, fontSize: 22, lineHeight: 28, fontWeight: '700', color: palette.card },
+  onNavyLight: { fontSize: 14, color: palette.reviewTint },
 });
