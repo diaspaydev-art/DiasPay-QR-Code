@@ -814,6 +814,8 @@ export const fr = {
   witnessOutcome_ANOMALY: 'Je signale une anomalie', witnessOutcome_REFUSED: 'Je ne peux pas confirmer',
   witnessSeen: 'Ce que j’ai constaté', witnessAttach: 'Joindre une photo ou un document', witnessRemoveFile: 'Retirer {name}',
   witnessSend: 'Envoyer ma déclaration', witnessStatementSent: 'Déclaration envoyée au payeur.',
+  // Charte v2 (composants partagés).
+  close: 'Fermer', mainNav: 'Navigation principale',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1624,6 +1626,8 @@ export const en: Record<Key, string> = {
   witnessOutcome_ANOMALY: 'I report an anomaly', witnessOutcome_REFUSED: 'I cannot confirm',
   witnessSeen: 'What I saw', witnessAttach: 'Attach a photo or a document', witnessRemoveFile: 'Remove {name}',
   witnessSend: 'Send my statement', witnessStatementSent: 'Statement sent to the payer.',
+  // Brand guidelines v2 (shared components).
+  close: 'Close', mainNav: 'Main navigation',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };

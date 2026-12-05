@@ -1,8 +1,8 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { TextInputInstance, TextInputKeyPressEvent } from 'react-native';
 import { OTP_LENGTH } from '@diaspay/api-client';
-import { palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
+import { controls, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { fillDigits } from '@/lib/format';
 import { TextInput } from './text';
 
@@ -17,6 +17,7 @@ export function CodeInput({ digits, onChange, onSubmit, error, label, digitLabel
   label: string; digitLabel: (n: number, total: number) => string; source?: 'sms' | 'email'; autoFocus?: boolean;
 }) {
   const inputs = useRef<Array<TextInputInstance | null>>([]);
+  const [focused, setFocused] = useState<number | null>(null);
   const focus = (i: number) => inputs.current[Math.max(0, Math.min(OTP_LENGTH - 1, i))]?.focus();
 
   function change(i: number, text: string) {
@@ -50,7 +51,9 @@ export function CodeInput({ digits, onChange, onSubmit, error, label, digitLabel
           autoFocus={autoFocus && i === 0}
           selectTextOnFocus
           accessibilityLabel={digitLabel(i + 1, OTP_LENGTH)}
-          style={[st.box, d ? st.boxFilled : null, error ? st.boxError : null]}
+          onFocus={() => setFocused(i)}
+          onBlur={() => setFocused((f) => (f === i ? null : f))}
+          style={[st.box, d ? st.boxFilled : null, focused === i ? st.boxFocus : null, error ? st.boxError : null]}
         />
       ))}
     </View>
@@ -58,11 +61,13 @@ export function CodeInput({ digits, onChange, onSubmit, error, label, digitLabel
 }
 
 const st = StyleSheet.create({
-  boxes: { flexDirection: 'row', justifyContent: 'flex-start', gap: spacing.sm, marginVertical: spacing.xs },
+  boxes: { flexDirection: 'row', gap: spacing.sm, marginVertical: spacing.xs },
+  // Charte v2 (ui.py, otp) : cases de 60 px, rayon 16, chiffre 24 px bleu nuit ; remplie : contour 1,5 px, active : 2 px.
   box: {
-    flex: 1, maxWidth: 52, height: 56, borderWidth: 1, borderColor: palette.line, borderRadius: radius.md,
-    backgroundColor: semantic.surface, textAlign: 'center', fontSize: 22, fontWeight: '700', color: palette.ink,
+    flex: 1, minWidth: 0, height: controls.codeCell, borderWidth: 1, borderColor: palette.fieldLine, borderRadius: radius.lg,
+    backgroundColor: semantic.surface, textAlign: 'center', fontSize: 24, fontWeight: '700', color: palette.navy,
   },
-  boxFilled: { borderColor: palette.navy, borderWidth: 1.5, backgroundColor: palette.sky },
+  boxFilled: { borderColor: palette.navy, borderWidth: 1.5 },
+  boxFocus: { borderColor: palette.navy, borderWidth: 2 },
   boxError: { borderColor: semantic.error, borderWidth: 1.5 },
 });
