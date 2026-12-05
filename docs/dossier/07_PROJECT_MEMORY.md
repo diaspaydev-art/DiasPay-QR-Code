@@ -1,6 +1,6 @@
 # 07 — Mémoire du projet
 
-**Version du 26 novembre 2026.**
+**Version du 27 novembre 2026.**
 
 ## 1. À ne jamais oublier
 
@@ -63,6 +63,8 @@
 | **Ralentissement passager du projet** | Une suite deux à trois fois plus lente que d’habitude, avec des erreurs inattendues, se relance une fois avant toute correction |
 | **Base locale différente de la base hébergée** | Au lot F, les tests ont d’abord tourné sur PostgreSQL 15 en local ; seule l’exécution sur le projet de développement (version 17) fait foi |
 | **Commandes enchaînées** | Toujours avec `&&`, jamais `;`, pour qu’un échec arrête la suite (leçon du lot E, appliquée au lot F) |
+| **Droits par défaut de Supabase** | Toute nouvelle table reçoit des droits larges pour `anon` et `authenticated`, ce qu’une base locale ne reproduit pas ; chaque migration retire explicitement les droits, et `15_securite.sql` le vérifie |
+| **Fichiers de test identiques** | Un même fichier envoyé par tous les tests remplit la file des signalements de faux doublons ; chaque test produit un fichier unique, sauf ceux qui testent la réutilisation |
 | **Annoncer un travail entre deux messages** | J'ai écrit deux fois « j'avance pendant ce temps » : je ne travaille que lorsque je réponds |
 | **Ne pas transmettre un document de référence à l'assistant** | `ALIGNEMENT-CAHIER-EXTENSION.md` n'a jamais été copié dans `docs/` ; l'assistant a travaillé sans les questions K |
 | **Politiques RLS sans restriction de colonnes** | `tx_update_draft` et `profiles_self_update` laissaient modifier toute colonne : passer par des fonctions, ou `grant update (colonnes)` |
@@ -93,7 +95,7 @@
 
 - **Documents du client** : cahier d'extension (PDF), dossier institutionnel (Markdown) en connaissance ; **message du Dr et réponses écrites à K1–K14 : à verser en connaissance**. Dans le dépôt : `docs/client/` (à remplir) et `docs/sources-client.md` (hiérarchie).
 - **État du dépôt** : `ETAT-DES-LIEUX.md`, `RESUME-POUR-CLAUDE.md` et annexes, en connaissance et dans `docs/etat-des-lieux/` du dépôt.
-- **Prompts** : `LOT-1` à `LOT-5`, `LOT-3BIS`, `LOT-X` (remplacé), `LOT-X-PROMPT-v2` (remplacé par les lots A à F), `LOT-XC-PROMPT` (fusionné le 17 nov.), `LOT-A-PROMPT` (fusionné le 20 nov.), `LOT-B-PROMPT` (fusionné le 22 nov.), `LOT-C-PROMPT` (fusionné le 23 nov.), `LOT-D-PROMPT` (fusionné le 24 nov.), `LOT-E-PROMPT` (fusionné le 25 nov.), `LOT-F-PROMPT` (fusionné le 26 nov.), `FINITION-PROMPT` (prêt).
+- **Prompts** : `LOT-1` à `LOT-5`, `LOT-3BIS`, `LOT-X` (remplacé), `LOT-X-PROMPT-v2` (remplacé par les lots A à F), `LOT-XC-PROMPT` (fusionné le 17 nov.), `LOT-A-PROMPT` (fusionné le 20 nov.), `LOT-B-PROMPT` (fusionné le 22 nov.), `LOT-C-PROMPT` (fusionné le 23 nov.), `LOT-D-PROMPT` (fusionné le 24 nov.), `LOT-E-PROMPT` (fusionné le 25 nov.), `LOT-F-PROMPT` (fusionné le 26 nov.), `FINITION-PROMPT` (fusionné le 27 nov., `pilote-rc1`), correctif de sécurité des droits (`pilote-rc2`).
 - **Maquettes de l’application cible** : canevas « DiasPayQR — Lot B : création de compte complète » (68 écrans, 11 schémas de parcours, prototypes P1 et P2, système de design) ; logo à remplacer par celui du dépôt.
 - **Livrables du cahier validés par le Dr** : Claude Docs (livrables 1, 4, 6, 7-8, 12) ; copies Markdown dans `docs/dossier/livrables/` (seul le 7-8 porte déjà la mention de validation).
 - **Spécifications** : `SPEC-MODELE-CIBLE-v2.md` (= `docs/specs/modele-cible-v2.md`), `ALIGNEMENT-CAHIER-EXTENSION.md` (à remplacer par le livrable 1).

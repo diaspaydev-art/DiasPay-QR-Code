@@ -1,6 +1,6 @@
 # 04 — Décisions du projet
 
-**Version du 26 novembre 2026** (lots A à F fusionnés : périmètre du pilote construit). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
+**Version du 27 novembre 2026** (périmètre du pilote construit ; version candidate `pilote-rc2`). Remplace la version du 13 novembre. Changements principaux : (1) il n'y a **pas eu de kickoff**, le Dr étant indisponible ; K1 à K14 sont **nos propositions**, auxquelles le Dr a **répondu par écrit** ; (2) chaque décision porte désormais sa **source** ; (3) l'état réel du dépôt (audit du 16 novembre) est pris en compte ; (4) le **TrustToken est rétabli pour toute demande**, y compris en paiement direct.
 
 ## 1. Hiérarchie des sources
 
@@ -213,6 +213,20 @@ Détail : `docs/decisions.md` du dépôt, décisions D-1 à D-7.
 | Jamais « certifié » : « déclaration d’un témoin, pas une certification officielle » | Critère W-05 |
 | Paiement bloqué (`WITNESS_PENDING`) seulement si le payeur l’a choisi ; levé par toute déclaration, un refus du témoin, un retrait ou « ne plus attendre » | K2, critère W-06 |
 | Le témoin voit l’invitation, puis les pièces non sensibles (jamais Santé), chaque ouverture journalisée ; seul le payeur lit la déclaration | Critère W-07 |
+
+### 5.5 sexies Finition et sécurité des droits (`pilote-rc1`, `pilote-rc2`)
+
+Détail : `docs/decisions.md`, décisions FIN-1 à FIN-9 et SEC-1.
+
+| Décision | Source |
+|---|---|
+| Onglet Transactions à trois filtres (Toutes, À payer, Envoyées), lignes conformes à la maquette ; une ligne par opération avec son échéance en cours (accepté pour le pilote) | Maquette F3-02 |
+| Réponse d’un témoin signalée en haut de l’espace de vérification (déclaration ou refus) | Relecture du lot F |
+| Empreinte obligatoire pour toute pièce (`require_content_hash = true` par défaut) | `[CAHIER 5.3]` |
+| Écran des signalements : activité suspecte (classer seulement) et pièce réutilisée (suspendre, lever la suspension, classer), motif obligatoire, décisions en ajout seul, tout validateur non partie | Critère B-04 |
+| Vocabulaire unique : « demande », « échéance », « contestation » (« Litiges » au bureau), « l’équipe DiasPay », libellé du Dr « Informations complémentaires demandées » ; espaces insécables automatiques en français | Relecture de cohérence |
+| Mouvement réduit respecté ; clés de traduction mortes interdites par un test | Accessibilité |
+| `TRUNCATE`, `TRIGGER`, `REFERENCES` retirés à `anon` et `authenticated` sur tout le schéma et pour les futures tables ; purge de `audit_log` et `ledger_entries` refusée quel que soit le rôle | SEC-1 |
 
 ### 5.6 Identité visuelle
 
