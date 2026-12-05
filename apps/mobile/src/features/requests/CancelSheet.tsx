@@ -4,7 +4,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
-import { Banner, Button } from '@/ui';
+import { Banner, Button, IconTile, Lead, Title } from '@/ui';
 import { showToast } from '@/ui/Toast';
 import { Text } from '@/ui/text';
 import { sheetAnimation, useReducedMotion } from '@/ui/motion';
@@ -38,11 +38,13 @@ export function CancelSheet({ visible, txId, payerName, mode, onClose, onDone }:
     <Modal visible={visible} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={st.backdrop} onPress={busy ? undefined : onClose} accessibilityLabel={t('keepRequest')} />
       <View style={st.sheet} accessibilityViewIsModal>
-        <Text style={st.title} accessibilityRole="header">{t(mode === 'request' ? 'cancelTitle' : 'cancelRemainingTitle')}</Text>
-        <Text style={st.text}>{t(mode === 'request' ? 'cancelText' : 'cancelRemainingText', { name: payerName })}</Text>
+        <View style={st.handle} />
+        <View style={{ alignItems: 'center' }}><IconTile name="warn" size={64} iconSize={30} color={palette.redText} bg={palette.errorTint} /></View>
+        <Title center size={24}>{t(mode === 'request' ? 'cancelTitle' : 'cancelRemainingTitle')}</Title>
+        <Lead center>{t(mode === 'request' ? 'cancelText' : 'cancelRemainingText', { name: payerName })}</Lead>
         {error ? <Banner tone="error" text={error} /> : null}
-        <Button tone="destructive" label={busy ? t('loading') : t(mode === 'request' ? 'cancelRequest' : 'cancelRemaining')} onPress={() => void cancel()} disabled={busy} />
-        <Button tone="text" label={t('keepRequest')} onPress={onClose} disabled={busy} />
+        <Button tone="danger" label={busy ? t('loading') : t(mode === 'request' ? 'cancelRequest' : 'cancelRemaining')} onPress={() => void cancel()} disabled={busy} />
+        <Button tone="text" small label={t('keepRequest')} onPress={onClose} disabled={busy} />
       </View>
     </Modal>
   );
@@ -50,7 +52,6 @@ export function CancelSheet({ visible, txId, payerName, mode, onClose, onDone }:
 
 const st = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: semantic.overlay },
-  sheet: { backgroundColor: palette.card, borderTopLeftRadius: radius.xl + 8, borderTopRightRadius: radius.xl + 8, padding: spacing.xl, paddingBottom: spacing.xxl + 8, gap: spacing.md },
-  title: { fontSize: fontSize.headline + 2, fontWeight: '800', color: palette.ink },
-  text: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
+  sheet: { backgroundColor: palette.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: 34, gap: spacing.lg },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: palette.fieldLine },
 });

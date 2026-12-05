@@ -714,7 +714,7 @@ export const fr = {
   cancelRemaining: 'Annuler les échéances restantes', cancelRemainingDone: 'Échéances restantes annulées.',
   tl_REQUEST_CANCELLED: 'Demande annulée par {who}',
   // Lot D (T6) : échéancier consolidé (F6-03).
-  seePlan: 'Voir l’échéancier ({n} échéances)', planTotal: 'Total', planPaid: 'Payé', planRemaining: 'Restant', planRefunded: 'Dont remboursé : {amount}',
+  seePlan: 'Voir l’échéancier ({n} échéances)', planPaid: 'Payé', planRemaining: 'Restant', planRefunded: 'Dont remboursé : {amount}',
   paidOnShort: 'Payée le {date}', scheduledFor: 'Programmée, soumise le {date}',
   planOverdueNote: 'Une échéance impayée après sa date est signalée « En retard ».',
   // Lot D (T7) : demande d’un prestataire (F7-01 à F7-03).
@@ -1609,7 +1609,7 @@ export const en: Record<Key, string> = {
   cancelRemaining: 'Cancel the remaining instalments', cancelRemainingDone: 'Remaining instalments cancelled.',
   tl_REQUEST_CANCELLED: 'Request cancelled by {who}',
   // Lot D (T6): consolidated plan (F6-03).
-  seePlan: 'See the plan ({n} instalments)', planTotal: 'Total', planPaid: 'Paid', planRemaining: 'Remaining', planRefunded: 'Of which refunded: {amount}',
+  seePlan: 'See the plan ({n} instalments)', planPaid: 'Paid', planRemaining: 'Remaining', planRefunded: 'Of which refunded: {amount}',
   paidOnShort: 'Paid on {date}', scheduledFor: 'Scheduled, submitted on {date}',
   planOverdueNote: 'An instalment unpaid after its date is flagged “Overdue”.',
   // Lot D (T7): provider request (F7-01 to F7-03).

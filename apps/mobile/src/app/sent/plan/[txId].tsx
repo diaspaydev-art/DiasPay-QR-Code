@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { planSummary, trackingLabel } from '@diaspay/domain';
 import type { RequesterRequest, RequesterTranche } from '@diaspay/api-client';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, semantic } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n/messages';
 import { useMyRequestsQuery } from '@/state/queries';
@@ -12,8 +12,8 @@ import { cancelOptions, firstName } from '@/features/requests/model';
 import { CancelSheet } from '@/features/requests/CancelSheet';
 import { verticalIcon } from '@/features/requests/RequestRow';
 import { QueryGate } from '@/ui/states';
-import { Button, Icon, Screen, StatusLabel, TopBar } from '@/ui';
-import { Text } from '@/ui/text';
+import { Button, Chip, Group, Hero, ListItem, Screen, Small, TopBar } from '@/ui';
+import { Text, tabularNums } from '@/ui/text';
 
 /**
  * F6-03 (lot D, T6) — Échéancier consolidé : total, payé, restant (et remboursé s’il y a lieu), barre de progression, état
@@ -33,32 +33,25 @@ export default function PlanView() {
     <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()}
       footer={cancelOptions(r).remaining ? <Button tone="danger" label={t('cancelRemaining')} onPress={() => setCancelling(true)} /> : undefined}>
       <TopBar title={r.purpose} />
-      <View style={st.tiles}>
-        <Tile label={t('planTotal')} value={m(s.totalMinor)} />
-        <Tile label={t('planPaid')} value={m(s.paidMinor)} tone="paid" />
-        <Tile label={t('planRemaining')} value={m(s.remainingMinor)} />
-      </View>
-      {s.refundedMinor > 0 ? <Text style={st.muted}>{t('planRefunded', { amount: m(s.refundedMinor) })}</Text> : null}
-      <View style={st.bar} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(s.progress * 100) }}>
-        <View style={[st.barFill, { width: `${Math.round(s.progress * 100)}%` }]} />
-      </View>
-      <View>{r.tranches.map((tr) => <Instalment key={tr.id} r={r} tr={tr} />)}</View>
-      <Text style={st.muted}>{t('planOverdueNote')}</Text>
+      <Hero>
+        <Text style={st.heroLabel}>{t('planPaid')}</Text>
+        <Text style={[st.heroValue, tabularNums]} accessibilityRole="header">
+          {m(s.paidMinor)} <Text style={st.heroTotal}>/ {m(s.totalMinor)}</Text>
+        </Text>
+        <View style={st.bar} accessibilityRole="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.progress * 100)}>
+          <View style={[st.barFill, { width: `${Math.round(s.progress * 100)}%` }]} />
+        </View>
+        <Text style={st.heroSub}>{t('planRemaining')} : {m(s.remainingMinor)}</Text>
+      </Hero>
+      {s.refundedMinor > 0 ? <Small>{t('planRefunded', { amount: m(s.refundedMinor) })}</Small> : null}
+      <Group>{r.tranches.map((tr, i) => <Instalment key={tr.id} r={r} tr={tr} last={i === r.tranches.length - 1} />)}</Group>
+      <Small>{t('planOverdueNote')}</Small>
       <CancelSheet visible={cancelling} txId={r.txId} payerName={firstName(r.payer?.name) || t('actorCap_PAYER')} mode="remaining" onClose={() => setCancelling(false)} />
     </Screen>
   );
 }
 
-function Tile({ label, value, tone }: { label: string; value: string; tone?: 'paid' }) {
-  return (
-    <View style={[st.tile, tone === 'paid' ? st.tilePaid : null]}>
-      <Text style={st.tileLabel}>{label}</Text>
-      <Text style={st.tileValue} adjustsFontSizeToFit numberOfLines={1}>{value}</Text>
-    </View>
-  );
-}
-
-function Instalment({ r, tr }: { r: RequesterRequest; tr: RequesterTranche }) {
+function Instalment({ r, tr, last }: { r: RequesterRequest; tr: RequesterTranche; last?: boolean }) {
   const { t, money, shortDate } = useI18n();
   const tracking = trackingLabel({
     status: tr.status, txStatus: r.status, amountMinor: tr.amountMinor, refundedMinor: tr.refundedMinor, dueDate: tr.dueDate,
@@ -67,33 +60,27 @@ function Instalment({ r, tr }: { r: RequesterRequest; tr: RequesterTranche }) {
   const sub = tr.paidAt ? t('paidOnShort', { date: shortDate(tr.paidAt) })
     : tracking.label === 'SCHEDULED' && tr.scheduledFor ? t('scheduledFor', { date: shortDate(tr.scheduledFor) })
     : tr.dueDate ? shortDate(tr.dueDate) : '';
+  const paid = !!tr.paidAt;
   return (
-    <View style={st.row}>
-      <View style={st.icon}><Icon name={verticalIcon(r.vertical)} size={22} color={palette.navy} /></View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={st.rowTitle}>{t('instalmentShort', { n: tr.seq })}</Text>
-        {sub ? <Text style={st.muted}>{sub}</Text> : null}
-        <View style={{ flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' }}>
-          <StatusLabel kind={trackingKind({ ...tracking, overdue: false })} label={t(trackingKey(tracking) as Key)} />
-          {tracking.overdue ? <StatusLabel kind="error" label={t('overdue')} /> : null}
+    <ListItem icon={paid ? 'check' : 'cal'} iconColor={paid ? palette.green : palette.navy} iconBg={paid ? palette.successTint : palette.sky}
+      title={t('instalmentShort', { n: tr.seq })} sub={sub || undefined} last={last}
+      chip={(
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+          <Chip kind={trackingKind({ ...tracking, overdue: false })} icon={paid ? 'check' : undefined} label={t(trackingKey(tracking) as Key)} />
+          {tracking.overdue ? <Chip kind="error" icon="warn" label={t('overdue')} /> : null}
         </View>
-      </View>
-      <Text style={st.amount}>{money({ amountMinor: tr.amountMinor, currency: r.currency })}</Text>
-    </View>
+      )}
+      right={<Text style={[st.amount, tabularNums]}>{money({ amountMinor: tr.amountMinor, currency: r.currency })}</Text>} />
   );
 }
 
 const st = StyleSheet.create({
-  tiles: { flexDirection: 'row', gap: spacing.sm },
-  tile: { flex: 1, borderRadius: radius.lg, backgroundColor: palette.neutralTint, padding: spacing.md, gap: 4 },
-  tilePaid: { backgroundColor: palette.sky },
-  tileLabel: { fontSize: fontSize.small, color: palette.muted },
-  tileValue: { fontSize: fontSize.title, fontWeight: '800', color: palette.ink },
-  bar: { height: 10, borderRadius: 5, backgroundColor: palette.line, overflow: 'hidden' },
-  barFill: { height: 10, borderRadius: 5, backgroundColor: palette.navy },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.line },
-  icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.neutralTint, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
-  amount: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
-  muted: { fontSize: fontSize.small, color: palette.muted, lineHeight: 19 },
+  heroLabel: { fontSize: 14, color: semantic.onPrimaryMuted },
+  heroValue: { fontSize: 30, lineHeight: 36, fontWeight: '700', color: palette.card },
+  heroTotal: { fontSize: 18, fontWeight: '600', color: semantic.onPrimaryMuted },
+  heroSub: { fontSize: fontSize.small, color: palette.reviewTint },
+  // Barre de paiement (F6-03) : jaune sur fond translucide, dans la carte bleu nuit.
+  bar: { height: 8, borderRadius: 4, backgroundColor: semantic.scrimButton, overflow: 'hidden' },
+  barFill: { height: 8, backgroundColor: palette.yellow },
+  amount: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
 });

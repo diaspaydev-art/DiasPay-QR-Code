@@ -186,7 +186,7 @@ export function EndMark({ kind = 'success', icon = 'check' }: { kind?: EndMarkKi
   );
 }
 
-export type StepState = 'done' | 'ok' | 'now' | 'todo';
+export type StepState = 'done' | 'ok' | 'now' | 'todo' | 'stopped';
 export interface StepItem { title: string; sub?: string; state: StepState }
 
 /**
@@ -215,6 +215,8 @@ export function Steps({ items }: { items: ReadonlyArray<StepItem> }) {
                   {!reduced ? <Animated.View style={[b.stepPulse, { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }] }]} /> : null}
                   <View style={b.stepNow} />
                 </View>
+              ) : it.state === 'stopped' ? (
+                <View style={[b.stepDot, { backgroundColor: palette.redText }]}><Icon name="close" size={12} color={palette.card} strokeWidth={2.6} /></View>
               ) : filled ? (
                 <View style={[b.stepDot, { backgroundColor: it.state === 'ok' ? palette.green : palette.navy }]}><Icon name="check" size={13} color={palette.card} strokeWidth={2.6} /></View>
               ) : <View style={b.stepTodo} />}
