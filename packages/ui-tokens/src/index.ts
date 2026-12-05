@@ -1,3 +1,6 @@
+export { iconPaths } from './icons';
+export type { IconName } from './icons';
+
 // Charte DiasPayQR v2 (identité visuelle validée le 4 décembre 2026, planche S2-Charte-v2 ;
 // valeurs exactes : docs/maquette/charte-v2/generateur/ui.py). Seule source des couleurs de l’application,
 // du bureau de contrôle et du reçu PDF : aucune couleur n’est écrite ailleurs.

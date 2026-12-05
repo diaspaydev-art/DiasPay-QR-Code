@@ -1,9 +1,11 @@
 'use client';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { ErrorState, LoadingRows } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { errorMessage, t, tMaybe } from '@/i18n';
+import { PageHeader } from '@/components/PageHeader';
 import { actorLabel, eventLabel, trancheLabel } from '@/lib/audit';
 import { auditRows, auditVerify, findTransactions, logAuditExport } from '@/lib/bo';
 import type { AuditCheck, AuditRow, FoundTransaction } from '@/lib/bo';
@@ -18,9 +20,11 @@ interface Loaded { rows: AuditRow[]; check: AuditCheck }
  * état de la chaîne vérifié par la base (bo_audit_verify), export CSV complet, lui-même journalisé.
  */
 export function JournalScreen() {
-  const [query, setQuery] = useState('');
+  // Charte v2 : la recherche de la barre du haut arrive ici (?q=…) et ouvre la liste des opérations trouvées.
+  const initial = useSearchParams().get('q') ?? '';
+  const [query, setQuery] = useState(initial);
   const [results, setResults] = useState<FoundTransaction[] | null>(null);
-  const [listOpen, setListOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(initial.length > 0);
   const [active, setActive] = useState(-1);
   const [tx, setTx] = useState<FoundTransaction | null>(null);
   const [data, setData] = useState<Loaded | null>(null);
@@ -100,12 +104,10 @@ export function JournalScreen() {
 
   const showList = listOpen && results !== null;
   return (
+    <>
+    <PageHeader title={t('journal.title')} sub={t('page.journal.sub')} />
     <div className="workspace no-panel">
       <main className="main" aria-labelledby="page-title">
-        <div className="page-head">
-          <h1 id="page-title">{t('journal.title')}</h1>
-          <p className="page-meta">{t('journal.subtitle')}</p>
-        </div>
         {data ? (
           <p className={`banner ${data.check.valid ? 'ok' : 'err'}`} role={data.check.valid ? 'status' : 'alert'} data-chain={data.check.valid ? 'valid' : 'broken'}>
             {t(data.check.valid ? 'journal.valid' : 'journal.broken', { n: data.check.count })}
@@ -163,5 +165,6 @@ export function JournalScreen() {
       </main>
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </>
   );
 }

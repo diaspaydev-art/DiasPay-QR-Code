@@ -12,6 +12,7 @@ import { Toast } from '@/components/Toast';
 import { useLoad } from '@/hooks/useLoad';
 import { useNow } from '@/hooks/useNow';
 import { errorMessage, t, tMaybe, tn } from '@/i18n';
+import { PageHeader } from '@/components/PageHeader';
 import { claimEnrolment, decideEnrolment, enrolmentDetail, listEnrolments, openEnrolmentDocument, requestEnrolmentDocument } from '@/lib/bo';
 import type { EnrolmentDetail, EnrolmentDocument, EnrolmentRow } from '@/lib/bo';
 import { relativeTime } from '@/lib/format';
@@ -47,12 +48,10 @@ export function EnrolementsScreen() {
   ];
 
   return (
+    <>
+    <PageHeader title={t('enr.title')} sub={`${t('page.enrolements.sub')} · ${tn('enr.count', rows.length)}`} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
-        <div className="page-head">
-          <h1 id="page-title">{t('enr.title')}</h1>
-          <p className="page-meta">{tn('enr.count', rows.length)}</p>
-        </div>
         {list.error && !list.data ? <ErrorState error={list.error} onRetry={() => void list.reload()} />
           : list.loading && !list.data ? <LoadingRows />
           : <DataTable caption={t('enr.table')} rows={rows} columns={columns} rowKey={(r) => r.id} selectedKey={selectedId}
@@ -64,6 +63,7 @@ export function EnrolementsScreen() {
         : <PanelEmpty text={t('common.selectHint')} />}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </>
   );
 }
 

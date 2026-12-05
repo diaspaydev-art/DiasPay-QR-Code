@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect } from 'react';
 import { isSigningOut } from '@/lib/signout';
 import { browserClient } from '@/lib/supabase/browser';
 
-export interface StaffInfo { id: string; name: string; role: 'VALIDATOR' | 'ADMIN' }
+export interface StaffInfo { id: string; name: string; role: 'VALIDATOR' | 'ADMIN'; sandbox: boolean }
 const Ctx = createContext<StaffInfo | null>(null);
 
 /** Membre du personnel connecté, pour les composants du navigateur ; surveille la fin de session. */

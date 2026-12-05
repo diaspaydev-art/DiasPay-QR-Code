@@ -15,6 +15,7 @@ import { Toast } from '@/components/Toast';
 import { useLoad } from '@/hooks/useLoad';
 import { useRealtime } from '@/hooks/useRealtime';
 import { errorMessage, t, tMaybe, tn } from '@/i18n';
+import { PageHeader } from '@/components/PageHeader';
 import type { Key } from '@/i18n';
 import { disputeDocuments, listDisputes, resolveDispute } from '@/lib/bo';
 import type { DisputeRow } from '@/lib/bo';
@@ -64,12 +65,10 @@ export function LitigesScreen() {
   ];
 
   return (
+    <>
+    <PageHeader title={t('litiges.title')} sub={`${t('page.litiges.sub')} · ${tn('litiges.count', openCount)}`} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
-        <div className="page-head">
-          <h1 id="page-title">{t('litiges.title')}</h1>
-          <p className="page-meta">{tn('litiges.count', openCount)}</p>
-        </div>
         <div className="toolbar">
           <div className="field">
             <label className="field-label" htmlFor="f-show">{t('litiges.filter')}</label>
@@ -90,6 +89,7 @@ export function LitigesScreen() {
         : <PanelEmpty text={t('common.selectHint')} />}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </>
   );
 }
 

@@ -12,6 +12,7 @@ import { useLoad } from '@/hooks/useLoad';
 import { useNow } from '@/hooks/useNow';
 import { useRealtime } from '@/hooks/useRealtime';
 import { errorMessage, t, tMaybe, tn } from '@/i18n';
+import { PageHeader } from '@/components/PageHeader';
 import { decideSignal, listSignals } from '@/lib/bo';
 import type { SignalAction, SignalRow } from '@/lib/bo';
 import { formatShortDateTime, relativeTime } from '@/lib/format';
@@ -51,12 +52,10 @@ export function SignalementsScreen() {
   ];
 
   return (
+    <>
+    <PageHeader title={t('sig.title')} sub={`${t('page.signalements.sub')} · ${tn('sig.count', rows.length)}`} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
-        <div className="page-head">
-          <h1 id="page-title">{t('sig.title')}</h1>
-          <p className="page-meta">{t('sig.subtitle')} · {tn('sig.count', rows.length)}</p>
-        </div>
         {list.error && !list.data ? <ErrorState error={list.error} onRetry={() => void list.reload()} />
           : list.loading && !list.data ? <LoadingRows />
           : <DataTable caption={t('sig.table')} rows={rows} columns={columns} rowKey={(r) => r.id} selectedKey={selectedId}
@@ -68,6 +67,7 @@ export function SignalementsScreen() {
         : <PanelEmpty text={t('common.selectHint')} />}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </>
   );
 }
 

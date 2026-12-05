@@ -6,7 +6,7 @@ import { STAFF_PASSWORD } from './env';
 /** Connexion d’un membre du personnel par l’écran de connexion ; renvoie sur la page demandée. */
 export async function signIn(page: Page, email: string, path = '/dossiers'): Promise<void> {
   await page.goto(`/connexion?suite=${encodeURIComponent(path)}`);
-  await page.getByLabel('Adresse e-mail').fill(email);
+  await page.getByLabel('E-mail professionnel').fill(email);
   await page.getByLabel('Mot de passe', { exact: true }).fill(STAFF_PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/connexion'));

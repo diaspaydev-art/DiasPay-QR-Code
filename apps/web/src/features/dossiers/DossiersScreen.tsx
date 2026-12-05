@@ -16,6 +16,7 @@ import { useLoad } from '@/hooks/useLoad';
 import { useNow } from '@/hooks/useNow';
 import { useRealtime } from '@/hooks/useRealtime';
 import { errorMessage, t, tMaybe, tn } from '@/i18n';
+import { PageHeader } from '@/components/PageHeader';
 import { claimDossier, decideDossier, dossierDetail, listDossiers } from '@/lib/bo';
 import type { DossierDetail, DossierRow } from '@/lib/bo';
 import { formatAmount, formatDate, formatTime, relativeTime } from '@/lib/format';
@@ -78,12 +79,10 @@ export function DossiersScreen() {
   ];
 
   return (
+    <>
+    <PageHeader title={t('dossiers.title')} sub={`${t('page.dossiers.sub')} · ${tn('dossiers.count', list.data?.length ?? 0, { d: dualCount })}`} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
-        <div className="page-head">
-          <h1 id="page-title">{t('dossiers.title')}</h1>
-          <p className="page-meta">{tn('dossiers.count', list.data?.length ?? 0, { d: dualCount })}</p>
-        </div>
         <div className="toolbar" role="search">
           <div className="field">
             <label className="field-label" htmlFor="f-vertical">{t('dossiers.filterVertical')}</label>
@@ -121,6 +120,7 @@ export function DossiersScreen() {
         : <PanelEmpty text={t('common.selectHint')} />}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </>
   );
 }
 
