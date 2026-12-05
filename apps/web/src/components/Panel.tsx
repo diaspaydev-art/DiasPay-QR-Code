@@ -17,6 +17,7 @@ export function Panel({ title, onClose, children, actions, openKey }: {
       // Échap ferme le volet, sauf dans une fenêtre de confirmation ou le visionneur (qui gèrent leur Échap).
       if (e.key === 'Escape' && !(e.target as HTMLElement).closest('dialog')) { e.preventDefault(); onClose(); }
     }}>
+      <p className="panel-eyebrow" aria-hidden="true">{t('panel.eyebrow')}</p>
       <h2 id="panel-title" ref={heading} className="panel-title" tabIndex={-1}>{title}</h2>
       <p className="sr-only">{t('panel.escHelp')}</p>
       {children}

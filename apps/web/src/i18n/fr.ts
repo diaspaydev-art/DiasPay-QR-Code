@@ -7,6 +7,22 @@ import type { ErrorCode } from '@diaspay/domain';
  */
 export const fr = {
   // Marque et navigation
+  'stat.label': 'Indicateurs de la file',
+  'stat.dossiers': 'Dossiers en revue',
+  'stat.over24h': 'Au-delà de 24 h',
+  'stat.toDecide': 'En attente de votre décision',
+  'stat.toBeSet': 'à fixer',
+  'stat.target': 'Délai cible',
+  'stat.preuves': 'Preuves à valider',
+  'stat.enrolements': 'Dossiers d’enrôlement',
+  'stat.institutions': 'Institutions (N3)',
+  'stat.litiges': 'Litiges ouverts',
+  'stat.afterPayment': 'Ouverts après paiement',
+  'stat.mediation': 'En médiation',
+  'stat.signalOpen': 'Signalements ouverts',
+  'stat.suspended': 'Opérations suspendues',
+  'stat.reused': 'Pièces réutilisées',
+  'panel.eyebrow': 'Dossier sélectionné',
   'login.note': 'Second facteur demandé selon le réglage du bureau. Un agent ne traite jamais un dossier dont il est partie.',
   'login.solutionBrand': 'COFIDIAS',
   'login.solutionBy': 'Une solution de',

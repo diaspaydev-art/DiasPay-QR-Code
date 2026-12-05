@@ -13,6 +13,7 @@ import { useNow } from '@/hooks/useNow';
 import { useRealtime } from '@/hooks/useRealtime';
 import { errorMessage, t, tMaybe, tn } from '@/i18n';
 import { PageHeader } from '@/components/PageHeader';
+import { StatTiles, older24h } from '@/components/StatTiles';
 import { decideSignal, listSignals } from '@/lib/bo';
 import type { SignalAction, SignalRow } from '@/lib/bo';
 import { formatShortDateTime, relativeTime } from '@/lib/format';
@@ -51,9 +52,16 @@ export function SignalementsScreen() {
     { key: 'since', header: t('sig.col.since'), render: (r) => <span className="muted">{relativeTime(r.since, now)}</span> },
   ];
 
+  const tiles = [
+    { value: list.data ? rows.filter((r) => r.state === 'OPEN').length : null, label: t('stat.signalOpen'), icon: 'warn' as const, tone: 'error' as const },
+    { value: list.data ? rows.filter((r) => r.state === 'SUSPENDED').length : null, label: t('stat.suspended'), icon: 'lock' as const, tone: 'pending' as const },
+    { value: list.data ? rows.filter((r) => r.source === 'DOCUMENT').length : null, label: t('stat.reused'), icon: 'doc' as const },
+    { value: t('stat.toBeSet'), label: t('stat.target'), icon: 'cal' as const, tone: 'neutral' as const },
+  ];
   return (
     <>
     <PageHeader title={t('sig.title')} sub={`${t('page.signalements.sub')} · ${tn('sig.count', rows.length)}`} />
+    <StatTiles items={tiles} label={t('stat.label')} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
         {list.error && !list.data ? <ErrorState error={list.error} onRetry={() => void list.reload()} />
