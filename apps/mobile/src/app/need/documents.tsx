@@ -15,7 +15,9 @@ import { pickFile } from '@/features/need/pickFile';
 import type { PickSource, PickedFile } from '@/features/need/pickFile';
 import { useNeedText } from '@/features/need/text';
 import { WizardFrame } from '@/features/need/WizardFrame';
-import { Banner, Button, Icon } from '@/ui';
+import { Banner, Button, Callout, Chip, Group, Icon, IconTile, Small, Title } from '@/ui';
+import { SectionTitle } from '@/features/profile/rows';
+import { verticalIcon } from '@/features/requests/RequestRow';
 import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 const SOURCES: PickSource[] = ['camera', 'library', 'document'];
@@ -85,26 +87,29 @@ export default function NeedDocuments() {
 
   const footer = missing.length > 0 ? <Banner text={missing.length === 1 ? t('missingDocsOne') : t('missingDocs', { n: missing.length })} /> : null;
 
+  const lastKind = module?.requiredDocuments?.[module.requiredDocuments.length - 1]?.kind;
   return (
-    <WizardFrame detail={t('documentsTitle')} extraFooter={footer}>
-      <View style={st.summary}>
-        <Text style={st.summaryLabel}>{t('typeOfNeed')}</Text>
-        <Text style={st.summaryTitle}>{verticalLabel(vertical, locale)}{draft.purpose ? ` · ${draft.purpose}` : ''}</Text>
-        <Text style={st.summaryLabel}>
-          {[draft.amountMinor ? money({ amountMinor: draft.amountMinor, currency: draft.currency ?? 'XAF' }) : '', draft.provider?.name ?? ''].filter(Boolean).join(' · ')}
-        </Text>
+    <WizardFrame heading={t('needDocsTitle')} detail={t('documentsTitle')} extraFooter={footer}>
+      <View style={st.summary} accessible accessibilityLabel={[t('typeOfNeed'), verticalLabel(vertical, locale), draft.purpose ?? ''].filter(Boolean).join(', ')}>
+        <IconTile name={verticalIcon(vertical)} bg={palette.card} />
+        <View style={{ flex: 1 }}>
+          <Text style={st.summaryTitle}>{verticalLabel(vertical, locale)}{draft.purpose ? ` · ${draft.purpose}` : ''}</Text>
+          <Text style={st.summaryLabel}>
+            {[draft.amountMinor ? money({ amountMinor: draft.amountMinor, currency: draft.currency ?? 'XAF' }) : '', draft.provider?.name ?? ''].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
       </View>
-      <Text style={st.h}>{t('requiredDocs')}</Text>
-      <View>
+      <SectionTitle>{t('requiredDocs')}</SectionTitle>
+      <Group>
         {(module?.requiredDocuments ?? []).map(({ kind, required, maxFiles }) => {
           const files = filesForKind(draft.documents, kind);
           const used = occupiedSlots(draft.documents, kind);
           const label = docLabel(kind);
           const provided = files.some((f) => f.status === 'UPLOADED');
           return (
-            <View key={kind} style={st.kind}>
+            <View key={kind} style={[st.kind, kind !== lastKind ? st.kindSep : null]}>
               <View style={st.kindHead}>
-                <Icon name="doc" size={22} color={palette.navy} />
+                <IconTile name={provided ? 'docok' : 'docadd'} color={provided ? palette.green : palette.navy} bg={provided ? palette.successTint : palette.sky} />
                 <View style={{ flex: 1 }}>
                   <Text style={st.docTitle}>{label}</Text>
                   <Text style={st.docSub}>
@@ -112,9 +117,9 @@ export default function NeedDocuments() {
                     {used > 0 ? ` · ${t('filesCount', { n: used, max: maxFiles })}` : ''}
                   </Text>
                 </View>
-                {provided ? <View style={st.ok} accessibilityLabel={t('verified')}><Icon name="check" size={14} color={palette.navy} /></View> : null}
+                {provided && used >= maxFiles ? <Chip kind="active" icon="check" label={t('fileAdded')} /> : null}
                 {used < maxFiles ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={t('addFrom', { doc: label })} style={st.smallBtn} onPress={() => setSheetFor(kind)}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('addFrom', { doc: label })} style={st.smallBtn} hitSlop={4} onPress={() => setSheetFor(kind)}>
                     <Text style={st.smallBtnText}>{t('add')}</Text>
                   </Pressable>
                 ) : null}
@@ -125,18 +130,19 @@ export default function NeedDocuments() {
             </View>
           );
         })}
-      </View>
-      <Text style={st.formats}>{t('fileFormats')}</Text>
+      </Group>
+      <Callout icon="shieldok" text={t('docsHashNote')} />
+      <Small>{t('fileFormats')}</Small>
       {error ? <Banner tone="error" text={error} /> : null}
 
       <Modal visible={sheetFor !== null} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={() => setSheetFor(null)}>
         <View style={st.backdrop}>
           <SafeAreaView edges={['bottom']} style={st.sheet}>
-            <Text style={st.sheetTitle} accessibilityRole="header">{sheetFor ? t('addFrom', { doc: docLabel(sheetFor) }) : ''}</Text>
+            <Title size={24}>{sheetFor ? t('addFrom', { doc: docLabel(sheetFor) }) : ''}</Title>
             {SOURCES.map((src) => (
               <Button key={src} tone="secondary" label={t(`src_${src}`)} onPress={() => sheetFor && void choose(sheetFor, src)} />
             ))}
-            <Button tone="text" label={t('cancel')} onPress={() => setSheetFor(null)} />
+            <Button tone="text" small label={t('cancel')} onPress={() => setSheetFor(null)} />
           </SafeAreaView>
         </View>
       </Modal>
@@ -180,28 +186,26 @@ function FileRow({ doc, pct, fileSize, onRemove, onRetry }: {
 }
 
 const st = StyleSheet.create({
-  summary: { borderTopWidth: 1, borderTopColor: palette.line, paddingTop: spacing.md },
-  summaryLabel: { fontSize: fontSize.caption, color: palette.muted },
-  summaryTitle: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
-  h: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink, marginTop: spacing.sm },
-  kind: { borderTopWidth: 1, borderTopColor: palette.line, paddingVertical: spacing.md, gap: spacing.sm },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.sky, borderRadius: radius.card, paddingVertical: spacing.md, paddingHorizontal: 14 },
+  summaryLabel: { fontSize: fontSize.caption, color: palette.muted, marginTop: 2 },
+  summaryTitle: { fontSize: 14, fontWeight: '600', color: palette.ink },
+  kind: { paddingVertical: 14, paddingHorizontal: spacing.lg, gap: spacing.sm },
+  kindSep: { borderBottomWidth: 1, borderBottomColor: palette.divider },
   kindHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget },
   docTitle: { fontSize: fontSize.body, fontWeight: '600', color: palette.ink },
-  docSub: { fontSize: fontSize.caption, color: palette.muted, marginTop: 2 },
-  ok: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center' },
-  file: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingLeft: 34 },
-  thumb: { width: 40, height: 40, borderRadius: 8, backgroundColor: palette.line },
-  thumbIcon: { width: 40, height: 40, borderRadius: 8, backgroundColor: semantic.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
-  fileName: { fontSize: fontSize.small + 1, fontWeight: '500', color: palette.ink },
-  bar: { height: 4, borderRadius: 2, backgroundColor: palette.line, marginTop: 6, overflow: 'hidden' },
-  barFill: { height: 4, backgroundColor: palette.navy },
+  docSub: { fontSize: fontSize.small, color: palette.muted, marginTop: 2 },
+  file: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingLeft: 52 },
+  thumb: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: palette.line },
+  thumbIcon: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: palette.background, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  fileName: { fontSize: fontSize.small, fontWeight: '500', color: palette.ink },
+  bar: { height: 5, borderRadius: 3, backgroundColor: palette.line, marginTop: 6, overflow: 'hidden' },
+  barFill: { height: 5, backgroundColor: palette.navy },
   textBtn: { minHeight: touchTarget, minWidth: touchTarget, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.xs },
   removeText: { fontSize: fontSize.small, fontWeight: '700', color: palette.redText },
-  retryText: { fontSize: fontSize.small, fontWeight: '700', color: palette.navy },
-  smallBtn: { minHeight: touchTarget, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.navy, justifyContent: 'center' },
-  smallBtnText: { fontSize: fontSize.small, fontWeight: '700', color: palette.navy },
-  formats: { fontSize: fontSize.caption, color: palette.muted },
+  retryText: { fontSize: fontSize.small, fontWeight: '700', color: palette.blue },
+  // Charte v2 (ui.py, upload) : « Ajouter » en pilule de 36 px, contour bleu nuit (zone tactile complétée par hitSlop).
+  smallBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: palette.navy, justifyContent: 'center' },
+  smallBtnText: { fontSize: fontSize.small, fontWeight: '600', color: palette.navy },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: semantic.overlay },
-  sheet: { backgroundColor: semantic.background, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.xl, gap: spacing.sm },
-  sheetTitle: { fontSize: fontSize.title, fontWeight: '700', color: palette.ink, marginBottom: spacing.sm },
+  sheet: { backgroundColor: palette.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.xl, gap: spacing.sm },
 });

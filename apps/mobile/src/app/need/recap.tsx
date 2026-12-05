@@ -12,7 +12,7 @@ import { api } from '@/state/api';
 import { discardWizard, saveNow, useWizard } from '@/state/needWizard';
 import { useNeedText } from '@/features/need/text';
 import { WizardFrame } from '@/features/need/WizardFrame';
-import { Banner, Button, Divider, Row } from '@/ui';
+import { Banner, Button, Callout, KeyValueCard } from '@/ui';
 import { showToast } from '@/ui/Toast';
 
 /** G6 — Récapitulatif : contrôle complet par le domaine à l’envoi ; brouillon enregistrable. */
@@ -63,46 +63,30 @@ export default function NeedRecap() {
     router.dismissTo('/transactions');
   }
 
+  const rows: Array<[string, string]> = [
+    [t('needType'), verticalLabel(vertical, locale)],
+    [t('purpose'), d.purpose ?? ''],
+    ...(module?.beneficiaryMode === 'REFERENCE_ONLY' ? [[t('beneficiaryReference'), d.beneficiaryReference ?? ''] as [string, string]]
+      : module?.beneficiaryMode === 'NONE' ? [] : [[t('beneficiary'), d.beneficiaryName ?? ''] as [string, string]]),
+    [t('providerLabel'), d.provider?.name ?? ''],
+    [t('amount'), money(total)],
+    ...(d.counterpartyPhone ? [[t('payerPhone'), d.counterpartyPhone] as [string, string]] : []),
+    [t('planTitle'), firstDue ? `${planLine} · ${t('planFirstDue', { date: date(firstDue) })}` : planLine],
+    [t('documentsTitle'), docs === 1 ? t('docsCountOne') : t('docsCount', { n: docs })],
+    [t('releaseRule'), direct ? t('release_IMMEDIATE') : t(`release_${rule.releaseMode}`, { hours: rule.contestHours })],
+  ];
   return (
-    <WizardFrame title={t('recapTitle')} footer={(
+    <WizardFrame heading={t('needRecapTitle')} footer={(
       <>
-        <Button label={t('submitNeed')} onPress={submit} disabled={busy} />
+        <Button icon="arrow" label={t('submitNeed')} onPress={submit} disabled={busy} />
         <Button tone="secondary" label={t('saveDraft')} onPress={saveDraftAndLeave} disabled={busy} />
       </>
     )}>
-      <Divider />
       {d.rejectionReason ? <Banner tone="error" text={t('rejectedBanner', { reason: d.rejectionReason })} /> : null}
-      <View>
-        <Row label={t('needType')} value={verticalLabel(vertical, locale)} />
-        <Row label={t('purpose')} value={d.purpose ?? ''} />
-        {module?.beneficiaryMode === 'REFERENCE_ONLY' ? <Row label={t('beneficiaryReference')} value={d.beneficiaryReference ?? ''} />
-          : module?.beneficiaryMode === 'NONE' ? null : <Row label={t('beneficiary')} value={d.beneficiaryName ?? ''} />}
-        <Row label={t('providerLabel')} value={d.provider?.name ?? ''} />
-        <Row label={t('amount')} value={money(total)} />
-        {d.counterpartyPhone ? <Row label={t('payerPhone')} value={d.counterpartyPhone} /> : null}
-      </View>
-      <View style={st.block}>
-        <Text style={st.blockLabel}>{t('planTitle')}</Text>
-        <Text style={st.blockTitle}>{planLine}</Text>
-        {firstDue ? <Text style={st.blockSub}>{t('planFirstDue', { date: date(firstDue) })}</Text> : null}
-      </View>
-      <View style={st.block}>
-        <Text style={st.blockLabel}>{t('documentsTitle')}</Text>
-        <Text style={st.blockTitle}>{docs === 1 ? t('docsCountOne') : t('docsCount', { n: docs })}</Text>
-      </View>
-      <View style={st.block}>
-        <Text style={st.blockLabel}>{t('releaseRule')}</Text>
-        <Text style={st.blockTitle}>{direct ? t('release_IMMEDIATE') : t(`release_${rule.releaseMode}`, { hours: rule.contestHours })}</Text>
-      </View>
+      <KeyValueCard rows={rows} />
+      <Callout tone="pending" icon="lock" text={t('recapLockNote')} />
       {reviewed ? <Banner tone="active" text={t('reviewNote')} /> : null}
       {error ? <Banner tone="error" text={error} /> : null}
     </WizardFrame>
   );
 }
-
-const st = StyleSheet.create({
-  block: { borderTopWidth: 1, borderTopColor: palette.line, paddingTop: spacing.md, gap: 2 },
-  blockLabel: { fontSize: fontSize.caption, color: palette.muted },
-  blockTitle: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
-  blockSub: { fontSize: fontSize.caption, color: palette.muted },
-});

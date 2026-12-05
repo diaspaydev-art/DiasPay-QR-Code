@@ -5,13 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ProviderSummary } from '@diaspay/api-client';
 import { isNormalizablePhone, normalizePhone } from '@diaspay/domain';
 import type { NeedProvider } from '@diaspay/domain';
-import { fontSize, palette, radius, semantic, spacing, touchTarget } from '@diaspay/ui-tokens';
+import { controls, fontSize, palette, radius, semantic, spacing, touchTarget } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import { api } from '@/state/api';
 import { dispatch, needContext, useWizard } from '@/state/needWizard';
 import { useNeedText } from '@/features/need/text';
 import { WizardFrame } from '@/features/need/WizardFrame';
-import { Button, Card, Field, Icon, Radio, StatusLabel } from '@/ui';
+import { Button, Callout, Card, Chip, Field, Icon, Radio, Title } from '@/ui';
 import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -44,7 +44,7 @@ export default function NeedProvider() {
   const nameOk = name.trim().length >= 2;
 
   return (
-    <WizardFrame detail={t('providerLabel')}>
+    <WizardFrame heading={t('needProviderTitle')} detail={t('providerLabel')}>
       {/* Recherche (maquette G3) : loupe, sans libellé visible ; le libellé reste lu par les lecteurs d’écran. */}
       <View style={st.search}>
         <Icon name="search" size={20} color={palette.muted} />
@@ -72,7 +72,7 @@ export default function NeedProvider() {
                 <Text style={st.name}>{p.name}</Text>
                 <Text style={st.sub}>{city}</Text>
               </View>
-              {p.verified ? <StatusLabel kind="active" label={t('verified')} /> : null}
+              {p.verified ? <Chip kind="active" icon="check" label={t('verified')} /> : null}
             </Card>
           );
         })}
@@ -81,11 +81,12 @@ export default function NeedProvider() {
           <View style={st.inviteRow}><Icon name="plus" size={18} color={palette.navy} /><Text style={st.inviteText}>{t('inviteProvider')}</Text></View>
         </Pressable>
       </View>
+      <Callout tone="success" icon="arrow" text={t('providerDirectNote')} />
 
       <Modal visible={invite} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={() => setInvite(false)}>
         <KeyboardAvoidingView style={st.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <SafeAreaView edges={['bottom']} style={st.sheet}>
-            <Text style={st.sheetTitle} accessibilityRole="header">{t('inviteTitle')}</Text>
+            <Title size={24}>{t('inviteTitle')}</Title>
             <Field label={t('providerName')} value={name} onChangeText={setName} autoCapitalize="words" />
             <Field label={t('phone')} value={phone} onChangeText={setPhone} placeholder={t('phoneIntlPlaceholder')} keyboardType="phone-pad"
               textContentType="telephoneNumber" onBlur={() => setPhoneTouched(true)}
@@ -101,15 +102,14 @@ export default function NeedProvider() {
 }
 
 const st = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 48, borderWidth: 1, borderColor: palette.line, borderRadius: radius.md, paddingHorizontal: 14, backgroundColor: semantic.surface },
-  searchInput: { flex: 1, height: 46, fontSize: 16, color: palette.ink },
+  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: controls.field, borderWidth: 1, borderColor: palette.fieldLine, borderRadius: radius.lg, paddingHorizontal: spacing.lg, backgroundColor: semantic.surface },
+  searchInput: { flex: 1, height: controls.field - 2, fontSize: 16, color: palette.ink, outlineWidth: 0, outlineColor: 'transparent' },
   inviteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.caption, color: palette.muted, marginTop: 2 },
   empty: { fontSize: fontSize.small, color: palette.muted, paddingVertical: spacing.sm },
-  invite: { minHeight: touchTarget + 4, borderWidth: 1.5, borderStyle: 'dashed', borderColor: palette.navy, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  invite: { minHeight: touchTarget + 4, borderWidth: 1.5, borderStyle: 'dashed', borderColor: palette.navy, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   inviteText: { fontSize: fontSize.small + 1, fontWeight: '700', color: palette.navy },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: semantic.overlay },
-  sheet: { backgroundColor: semantic.background, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.xl, gap: spacing.md },
-  sheetTitle: { fontSize: fontSize.title, fontWeight: '700', color: palette.ink },
+  sheet: { backgroundColor: palette.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.xl, gap: spacing.md },
 });

@@ -110,10 +110,10 @@ export const fr = {
   chooseDate: 'Choisir une date',
   clearDate: 'Effacer la date',
   ok: 'OK',
-  newNeedTitle: 'Nouveau besoin',
+  newNeedTitle: 'Nouvelle demande',
   stepOfDetail: 'Étape {n} sur {total} · {detail}',
   draftSaved: 'Brouillon enregistré',
-  whatToFund: 'Que voulez-vous financer ?',
+  whatToFund: 'De quoi s’agit-il ?',
   vdesc_EDUCATION: 'Frais de scolarité, échelonnés si besoin',
   vdesc_HEALTH: 'Soins, hospitalisation, médicaments',
   vdesc_RENT: 'Paiement récurrent au bailleur',
@@ -191,7 +191,6 @@ export const fr = {
   permissionDenied_library: 'L’accès à la galerie est refusé. Autorisez-le dans les réglages du téléphone, ou choisissez un document.',
   sizeMb: '{n} Mo',
   sizeKb: '{n} Ko',
-  recapTitle: 'Récapitulatif',
   needType: 'Type',
   planSummary_SINGLE: 'Paiement unique · {amount}',
   planSummary_PARTIAL: 'Paiement partiel · {n} échéances',
@@ -890,6 +889,15 @@ export const fr = {
   levelName_N3: 'Institution',
   levelToProvide: 'À fournir : {what}',
   levelStart: 'Commencer',
+  // Charte v2, parcours F4 (créer une demande)
+  needDetailsTitle: 'Les détails',
+  needProviderTitle: 'À qui va le paiement ?',
+  needPlanTitle: 'En une fois ou en échéances ?',
+  needDocsTitle: 'Les justificatifs',
+  needRecapTitle: 'Vérifiez votre demande',
+  providerDirectNote: 'Le paiement ira directement à l’établissement, jamais sur votre compte.',
+  docsHashNote: 'Chaque pièce reçoit une empreinte : si la même facture a déjà servi ailleurs, le payeur en est averti.',
+  recapLockNote: 'Après l’envoi, les pièces ne peuvent plus être modifiées. Le payeur verra votre nom vérifié.',
 } as const;
 
 export type Key = keyof typeof fr;
@@ -1002,10 +1010,10 @@ export const en: Record<Key, string> = {
   chooseDate: 'Choose a date',
   clearDate: 'Clear the date',
   ok: 'OK',
-  newNeedTitle: 'New need',
+  newNeedTitle: 'New request',
   stepOfDetail: 'Step {n} of {total} · {detail}',
   draftSaved: 'Draft saved',
-  whatToFund: 'What do you want to fund?',
+  whatToFund: 'What is it for?',
   vdesc_EDUCATION: 'School fees, in instalments if needed',
   vdesc_HEALTH: 'Care, hospital stay, medicines',
   vdesc_RENT: 'Recurring payment to the landlord',
@@ -1083,7 +1091,6 @@ export const en: Record<Key, string> = {
   permissionDenied_library: 'Gallery access is denied. Allow it in the phone settings, or choose a document.',
   sizeMb: '{n} MB',
   sizeKb: '{n} KB',
-  recapTitle: 'Summary',
   needType: 'Type',
   planSummary_SINGLE: 'Single payment · {amount}',
   planSummary_PARTIAL: 'Partial payment · {n} instalments',
@@ -1776,6 +1783,15 @@ export const en: Record<Key, string> = {
   levelName_N3: 'Institution',
   levelToProvide: 'To provide: {what}',
   levelStart: 'Start',
+  // Charte v2, parcours F4 (créer une demande)
+  needDetailsTitle: 'The details',
+  needProviderTitle: 'Who receives the payment?',
+  needPlanTitle: 'In one go or in instalments?',
+  needDocsTitle: 'Supporting documents',
+  needRecapTitle: 'Check your request',
+  providerDirectNote: 'The payment will go straight to the institution, never to your account.',
+  docsHashNote: 'Each document gets a fingerprint: if the same invoice has already been used elsewhere, the payer is warned.',
+  recapLockNote: 'After sending, the documents can no longer be changed. The payer will see your verified name.',
 };
 
 export const dictionaries: Record<Locale, Record<Key, string>> = { fr, en };
