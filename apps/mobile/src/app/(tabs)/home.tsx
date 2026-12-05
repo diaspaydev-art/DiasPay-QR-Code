@@ -1,23 +1,25 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { isToPay, nextPayment } from '@diaspay/api-client';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import type { Key } from '@/i18n/messages';
-import { useEnrolmentQuery, useMyRequestsQuery, useRequestViewQuery, useTransactionsQuery } from '@/state/queries';
+import { useEnrolmentQuery, useMyRequestsQuery, useNotificationsQuery, useRequestViewQuery, useTransactionsQuery } from '@/state/queries';
+import { unreadCount } from '@/features/alerts/alerts';
 import { EmptyState, QueryGate } from '@/ui/states';
 import { useSession } from '@/state/auth';
-import { countryKey } from '@/lib/format';
+import { countryKey, initials } from '@/lib/format';
 import { startNewNeed } from '@/state/needWizard';
-import { trackingKey, trackingKind, trackingOf } from '@/features/tx/tracking';
 import { RequestRow } from '@/features/requests/RequestRow';
 import { ProviderHome } from '@/features/requests/ProviderHome';
 import { sortForDashboard } from '@/features/requests/model';
-import { Button, H2, Icon, Screen, StatusLabel } from '@/ui';
-import { Text } from '@/ui/text';
+import { Avatar, Button, Callout, Group, H2, Hero, Icon, Logo, Screen, TextLink } from '@/ui';
+import type { IconName } from '@/ui';
+import { HEADING_FAMILY, Text, tabularNums } from '@/ui/text';
 
 /**
- * F3-01 (lot D, T3) — Accueil : « À payer par vous » (la prochaine demande dont l’utilisateur est le payeur, ouverte dans
+ * F3-01 (lot D, T3 ; charte v2, planche I3) — Accueil : en-tête (logo, alertes, profil), carte mise en avant (nombre de
+ * demandes à décider, la prochaine, « Examiner la demande »), accès rapides, demandes envoyées. Contenu : « À payer par vous » (la prochaine demande dont l’utilisateur est le payeur, ouverte dans
  * l’espace de vérification) et « Vos demandes envoyées » (dont il est l’initiateur, avec les libellés du Dr), puis
  * « Nouvelle demande ». La place vient de chaque opération, jamais du profil (S-07). Lot E (T4) : « Scanner » ouvre le
  * lecteur d’un QR de présentation en magasin (F9-02b).
@@ -34,9 +36,11 @@ function ConsumerHome() {
   const { t, locale, money } = useI18n();
   const q = useTransactionsQuery();
   const rq = useMyRequestsQuery();
+  const unread = unreadCount(useNotificationsQuery().data ?? []);
   const txs = q.data ?? [];
   const { session } = useSession();
-  const next = nextPayment(txs.filter((tx) => isToPay(tx, session?.userId)));
+  const toPay = txs.filter((tx) => isToPay(tx, session?.userId));
+  const next = nextPayment(toPay);
   const nextView = useRequestViewQuery(next?.tranche.id).data;
   const sent = sortForDashboard(rq.data ?? []).slice(0, 3);
   const fullName = session?.profile?.fullName ?? '';
@@ -56,64 +60,87 @@ function ConsumerHome() {
   const sub = session?.profile
     ? [t(countryKey(session.profile.country)), level !== 'N0' ? t('identityVerifiedLevel', { level }) : t(`role_${session.profile.primaryRole}` as Key)].join(', ')
     : '';
-  const tracking = next ? trackingOf(next.tx, next.tranche, new Date()) : null;
   const loaded = q.data !== undefined && rq.data !== undefined;
+  const count = toPay.length;
+  const nextAmount = next ? money({ amountMinor: next.tranche.amountMinor, currency: next.tx.amount.currency }) : '';
+  const nextTitle = next ? `${verticalLabel(next.tx.vertical, locale)}, ${next.tx.providerName}` : '';
+  const nextSub = next ? [nextView?.requester.name && nextView.requester.role !== 'YOU' ? t('requestedByName', { name: nextView.requester.name }) : '',
+    next.tx.tranches.length > 1 ? t('instalmentOf', { n: next.tranche.seq, total: next.tx.tranches.length }).toLowerCase() : '']
+    .filter(Boolean).join(' · ') : '';
+  const toSent = () => router.push({ pathname: '/transactions', params: { filter: 'SENT' } });
+  const actions: Array<{ icon: IconName; label: string; onPress: () => void }> = [
+    // Lot E (T4) : lecteur d’un QR de présentation en magasin (F9-02b).
+    { icon: 'scan', label: t('scanQrTitle'), onPress: () => router.push('/store/scan') },
+    ...(canCreate ? [{ icon: 'docadd' as const, label: t('newNeed'), onPress: newNeed }] : []),
+    { icon: 'list', label: t('myRequests'), onPress: toSent },
+  ];
 
   return (
-    <Screen refreshing={q.isRefetching || rq.isRefetching} onRefresh={() => { void q.refetch(); void rq.refetch(); }}
-      footer={canCreate && loaded && (next || sent.length > 0) ? <NewRequestButton onPress={newNeed} /> : undefined}>
-      <View style={st.head}>
-        <View style={{ flex: 1 }}>
-          <Text style={st.hello} accessibilityRole="header">{t('helloComma', { name })}</Text>
-          {sub ? <Text style={st.sub}>{sub}</Text> : null}
+    <Screen refreshing={q.isRefetching || rq.isRefetching} onRefresh={() => { void q.refetch(); void rq.refetch(); }}>
+      <View style={st.top}>
+        <Logo variant="full" size={30} accessibilityLabel={`${t('appName')}${t('appNameQr')}`} />
+        <View style={st.topRight}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('openAlerts', { n: unread })} onPress={() => router.push('/alerts')}
+            style={({ pressed }) => [st.bell, pressed ? { opacity: 0.8 } : null]}>
+            <Icon name="bell" size={24} color={palette.navy} />
+            {unread > 0 ? <View style={st.badge}><Text style={st.badgeText}>{unread > 9 ? '9+' : unread}</Text></View> : null}
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('openProfile')} onPress={() => router.push('/profile')}>
+            <Avatar initials={initials(fullName)} size={44} />
+          </Pressable>
         </View>
-        {/* Lot E (T4) : lecteur d’un QR de présentation en magasin (F9-02b). */}
-        <Pressable accessibilityRole="button" accessibilityLabel={t('scanQrTitle')} onPress={() => router.push('/store/scan')}
-          style={({ pressed }) => [st.scanBtn, pressed ? { opacity: 0.85 } : null]}>
-          <Icon name="qr" size={20} color={palette.navy} />
-          <Text style={st.scanText}>{t('scanQr')}</Text>
-        </Pressable>
       </View>
 
+      <Hero>
+        <Text style={st.hello}>{t('helloComma', { name })}</Text>
+        <Text style={st.heroTitle} accessibilityRole="header">
+          {count > 0 ? t(count === 1 ? 'homeToDecide_one' : 'homeToDecide_other', { n: count }) : t('homeNothingToDecide')}
+        </Text>
+        {!next && sub ? <Text style={st.hello}>{sub}</Text> : null}
+        {next ? (
+          <>
+            <View style={st.nextCard} accessible accessibilityLabel={[nextTitle, nextSub, nextAmount].filter(Boolean).join(', ')}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={st.nextTitle} numberOfLines={2}>{nextTitle}</Text>
+                {nextSub ? <Text style={st.nextSub}>{nextSub}</Text> : null}
+              </View>
+              <Text style={[st.nextAmount, tabularNums]}>{nextAmount}</Text>
+            </View>
+            <Button tone="accent" label={t('reviewRequest')} onPress={() => router.push(`/request/${next.tranche.id}`)} />
+          </>
+        ) : null}
+      </Hero>
+
       {banner ? (
-        <Pressable accessibilityRole="button" onPress={() => router.push(banner.to)} style={st.banner}>
-          <Icon name="shield" size={22} color={palette.navy} />
-          <Text style={st.bannerText}>{banner.text}</Text>
-          <Icon name="chevron" size={20} color={palette.navy} />
+        <Pressable accessibilityRole="button" onPress={() => router.push(banner.to)}>
+          <Callout icon="shield" text={banner.text} />
         </Pressable>
       ) : null}
 
-      <QueryGate query={q} rows={3}>
-        {next ? (
-          <>
-            <H2>{t('placeToPay')}</H2>
-            <Pressable accessibilityRole="button" onPress={() => router.push(`/request/${next.tranche.id}`)} style={st.toPay}
-              accessibilityLabel={`${verticalLabel(next.tx.vertical, locale)}, ${next.tx.providerName}, ${money({ amountMinor: next.tranche.amountMinor, currency: next.tx.amount.currency })}`}>
-              <View style={st.toPayHead}>
-                <Text style={st.toPayTitle} numberOfLines={2}>{verticalLabel(next.tx.vertical, locale)}, {next.tx.providerName}</Text>
-                {tracking ? <StatusLabel kind={trackingKind(tracking)} label={t(trackingKey(tracking) as Key)} /> : null}
-              </View>
-              <Text style={st.toPayAmount}>{money({ amountMinor: next.tranche.amountMinor, currency: next.tx.amount.currency })}</Text>
-              <Text style={st.sub}>
-                {[nextView?.requester.name && nextView.requester.role !== 'YOU' ? t('requestedByName', { name: nextView.requester.name }) : '',
-                  next.tx.tranches.length > 1 ? t('instalmentOf', { n: next.tranche.seq, total: next.tx.tranches.length }).toLowerCase() : '']
-                  .filter(Boolean).join(', ')}
-              </Text>
-            </Pressable>
-          </>
-        ) : null}
+      <View style={st.actions}>
+        {actions.map((a) => (
+          <Pressable key={a.label} accessibilityRole="button" onPress={a.onPress} style={({ pressed }) => [st.action, pressed ? { opacity: 0.85 } : null]}>
+            <Icon name={a.icon} size={32} color={palette.blue} />
+            <Text style={st.actionText}>{a.label}</Text>
+          </Pressable>
+        ))}
+      </View>
 
+      <QueryGate query={q} rows={3}>
         {sent.length > 0 ? (
           <>
-            <H2>{t('sentRequests')}</H2>
-            <View>{sent.map((r) => <RequestRow key={r.txId} r={r} />)}</View>
+            <View style={st.sectionHead}>
+              <H2>{t('sentRequests')}</H2>
+              <TextLink label={t('seeAll')} onPress={toSent} />
+            </View>
+            <Group>{sent.map((r, i) => <RequestRow key={r.txId} r={r} last={i === sent.length - 1} />)}</Group>
           </>
         ) : null}
 
-        {/* Lot A (T8b) : rien à payer ni envoyé (données chargées) : état vide, avec « Nouvelle demande » si possible. */}
+        {/* Lot A (T8b) : rien à payer ni envoyé (données chargées) : état vide. */}
         {loaded && !next && sent.length === 0 ? (
           <EmptyState title={t('homeEmptyTitle')} text={t(canCreate ? 'homeEmptyText' : 'homeEmptyTextProvider')}>
-            {canCreate ? <Button tone="accent" label={t('newNeed')} onPress={newNeed} /> : null}
+            {canCreate ? <Button tone="secondary" icon="docadd" label={t('newNeed')} onPress={newNeed} /> : null}
           </EmptyState>
         ) : null}
       </QueryGate>
@@ -121,29 +148,29 @@ function ConsumerHome() {
   );
 }
 
-/** « + Nouvelle demande » (F3-01) : bouton à contour. */
-function NewRequestButton({ onPress }: { onPress: () => void }) {
-  const { t } = useI18n();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t('newNeed')} onPress={onPress} style={({ pressed }) => [st.newBtn, pressed ? { opacity: 0.85 } : null]}>
-      <Icon name="plus" size={22} color={palette.navy} />
-      <Text style={st.newText}>{t('newNeed')}</Text>
-    </Pressable>
-  );
-}
-
 const st = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.sky, borderRadius: 12, padding: spacing.md, minHeight: 44 },
-  bannerText: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.navy, fontWeight: '600' },
-  hello: { fontSize: 30, fontWeight: '800', color: palette.ink, letterSpacing: -0.3 },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  scanBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 44, paddingHorizontal: spacing.lg, borderRadius: 22, borderWidth: 1.5, borderColor: palette.navy },
-  scanText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.navy },
-  sub: { fontSize: fontSize.body, color: palette.muted },
-  toPay: { borderWidth: 1.5, borderColor: palette.navy, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, backgroundColor: palette.card },
-  toPayHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
-  toPayTitle: { flex: 1, fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
-  toPayAmount: { fontSize: 32, fontWeight: '800', color: palette.ink, letterSpacing: -0.5 },
-  newBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.navy },
-  newText: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.navy },
+  top: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: palette.card,
+    marginHorizontal: -spacing.xl, marginTop: -spacing.xl, paddingHorizontal: spacing.xl, paddingVertical: spacing.md,
+  },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  bell: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
+    backgroundColor: palette.red, alignItems: 'center', justifyContent: 'center',
+  },
+  badgeText: { fontSize: 11, fontWeight: '700', color: palette.card },
+  hello: { fontSize: fontSize.body, color: semantic.onPrimaryMuted },
+  heroTitle: { fontFamily: HEADING_FAMILY, fontSize: 24, lineHeight: 30, fontWeight: '700', color: palette.card },
+  nextCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.card, borderRadius: radius.card, padding: spacing.lg },
+  nextTitle: { fontSize: 16, fontWeight: '600', color: palette.ink },
+  nextSub: { marginTop: 2, fontSize: fontSize.small, color: palette.muted },
+  nextAmount: { fontSize: 17, fontWeight: '700', color: palette.ink },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  action: {
+    flex: 1, minHeight: 88, borderRadius: radius.card, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card,
+    alignItems: 'center', justifyContent: 'center', gap: 6, padding: spacing.sm,
+  },
+  actionText: { fontSize: 14, fontWeight: '600', color: palette.ink, textAlign: 'center' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

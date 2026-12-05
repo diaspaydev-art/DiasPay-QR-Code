@@ -78,14 +78,16 @@ export function RoundButton({ icon, accessibilityLabel, onPress, tone = 'light' 
  * En-tête d’écran (ui.py, topbar) : bouton retour rond de 44 px, titre Poppins 17 bleu nuit, étape à droite
  * (« Étape 1 sur 6 »). `onClose` remplace le retour par une croix ; `right` place un élément libre à droite.
  */
-export function TopBar({ title, subtitle, step, onBack, onClose, right }: {
+export function TopBar({ title, subtitle, step, onBack, onClose, right, hideBack }: {
   title: string; subtitle?: string; step?: string; onBack?: () => void; onClose?: () => void; right?: ReactNode;
+  /** Écran d’onglet (accueil, transactions, alertes, profil) : pas de retour. */
+  hideBack?: boolean;
 }) {
   const { t } = useI18n();
   const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/home')));
   return (
     <View style={s.topBar}>
-      {onClose
+      {hideBack ? null : onClose
         ? <RoundButton icon="close" accessibilityLabel={t('close')} onPress={onClose} />
         : <RoundButton icon="back" accessibilityLabel={t('back')} onPress={back} />}
       <View style={s.topTitleBox}>
@@ -328,10 +330,10 @@ export function StepDots({ count, index, accessibilityLabel }: { count: number; 
 }
 
 /** Avatar d’initiales (décoratif : le nom est affiché à côté). */
-export function Avatar({ initials, size = 44 }: { initials: string; size?: number }) {
+export function Avatar({ initials, size = 44, bg = palette.navy, fg = palette.card }: { initials: string; size?: number; bg?: string; fg?: string }) {
   return (
-    <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2 }]} aria-hidden importantForAccessibility="no-hide-descendants">
-      <Text style={[s.avatarText, { fontSize: Math.round(size * 0.34) }]}>{initials}</Text>
+    <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]} aria-hidden importantForAccessibility="no-hide-descendants">
+      <Text style={[s.avatarText, { fontSize: Math.round(size * 0.34), color: fg }]}>{initials}</Text>
     </View>
   );
 }

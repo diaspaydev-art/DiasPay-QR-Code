@@ -8,7 +8,8 @@ import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n/messages';
 import { useMyRequestsQuery } from '@/state/queries';
 import { EmptyState, QueryGate } from '@/ui/states';
-import { Text } from '@/ui/text';
+import { Group } from '@/ui';
+import { HEADING_FAMILY, Text } from '@/ui/text';
 import { focusGroup, groupCounts, sortForDashboard } from './model';
 import { RequestRow } from './RequestRow';
 
@@ -36,7 +37,7 @@ export function RequesterDashboard({ focus }: { focus?: string } = {}): ReactNod
         {DASHBOARD_GROUPS.map((g) => {
           const on = g === group;
           return (
-            <Pressable key={g} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${counts[g]} ${t(`group_${g}` as Key)}`}
+            <Pressable key={g} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${counts[g]} ${t(`group_${g}` as Key)}`}
               onPress={() => setGroup(g)} style={[st.tile, on ? st.tileOn : null]}>
               <Text style={[st.count, on ? st.on : null]}>{counts[g]}</Text>
               <Text style={[st.label, on ? st.on : null]}>{t(`group_${g}` as Key)}</Text>
@@ -46,7 +47,7 @@ export function RequesterDashboard({ focus }: { focus?: string } = {}): ReactNod
       </View>
       <QueryGate query={q} rows={3}>
         {q.data !== undefined && shown.length === 0 ? <EmptyState title={t(`groupEmpty_${group}` as Key)} text={t('groupEmptyText')} /> : null}
-        <View>{shown.map((r) => <RequestRow key={r.txId} r={r} focused={r.txId === focus} />)}</View>
+        {shown.length > 0 ? <Group>{shown.map((r, i) => <RequestRow key={r.txId} r={r} focused={r.txId === focus} last={i === shown.length - 1} />)}</Group> : null}
       </QueryGate>
     </View>
   );
@@ -54,9 +55,9 @@ export function RequesterDashboard({ focus }: { focus?: string } = {}): ReactNod
 
 const st = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: spacing.sm },
-  tile: { flex: 1, borderWidth: 1.5, borderColor: palette.line, borderRadius: radius.lg, padding: spacing.md, minHeight: 72, backgroundColor: palette.card },
-  tileOn: { borderColor: palette.navy, backgroundColor: palette.sky },
-  count: { fontSize: 26, fontWeight: '800', color: palette.ink },
+  tile: { flex: 1, borderWidth: 1, borderColor: palette.line, borderRadius: radius.card, padding: spacing.md, minHeight: 72, backgroundColor: palette.card },
+  tileOn: { borderWidth: 2, borderColor: palette.navy, backgroundColor: palette.sky, padding: spacing.md - 1 },
+  count: { fontFamily: HEADING_FAMILY, fontSize: 26, fontWeight: '700', color: palette.ink },
   label: { fontSize: fontSize.small + 1, fontWeight: '600', color: palette.ink },
   on: { color: palette.navy },
 });

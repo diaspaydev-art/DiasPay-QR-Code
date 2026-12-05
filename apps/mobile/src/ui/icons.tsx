@@ -57,6 +57,7 @@ export const ICONS = {
   shieldok: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM9 12l2 2 4-4',
   arrow: 'M4 12h14M13 6l6 6-6 6',
   sparkle: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+  cart: 'M3 4h2l2 12h12l2-8H7M7.5 20a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M16.5 20a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
 } as const;
 
 export type IconName = keyof typeof ICONS;

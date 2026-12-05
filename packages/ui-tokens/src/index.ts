@@ -54,6 +54,8 @@ export const semantic = {
   primary: palette.navy,
   primaryPressed: palette.navyPressed,
   onPrimary: palette.card,
+  /** Texte secondaire sur bleu nuit (carte mise en avant, menu du bureau). */
+  onPrimaryMuted: '#C9D4F5',
   link: palette.blue,
   success: palette.green,
   accent: palette.yellow,
@@ -116,7 +118,7 @@ export const backoffice = {
   /** Titres de section du menu (Pilotage, Traitement, Traçabilité). */
   sideSection: '#8FA1D9',
   /** Texte secondaire du menu (rôle de l’agent). */
-  sideMuted: '#C9D4F5',
+  sideMuted: semantic.onPrimaryMuted,
   /** Fond de la carte de l’agent. */
   sideCard: 'rgba(255, 255, 255, 0.08)',
   /** Compteur d’une file inactive. */

@@ -544,8 +544,8 @@ try {
 
   // Alertes : celles du serveur (paiement, litige), tout marquer comme lu.
   await tap('Alertes');
-  await see('Tout marquer comme lu', 20_000);
-  await tap('Tout marquer comme lu');
+  await see('Tout marquer lu', 20_000);
+  await tap('Tout marquer lu');
   step('alertes du serveur, tout marquer comme lu');
 
   // Lot C (T4) : demande reçue d’un autre compte : question, puis refus avec un motif stable [P-09].

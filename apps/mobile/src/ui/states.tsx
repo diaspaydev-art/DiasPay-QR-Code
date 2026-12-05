@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { chips, fontSize, neutralTint, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { Banner, Button } from './index';
-import { Text } from './text';
+import { HEADING_FAMILY, Text } from './text';
 import { useReducedMotion } from './motion';
 
 /** Squelette de chargement : blocs gris pulsés, à la place du contenu attendu ; fixes si le mouvement est réduit (finition). */
@@ -72,7 +72,7 @@ export function OfflineBanner() {
 
 const st = StyleSheet.create({
   empty: { alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
-  emptyTitle: { fontSize: 20, fontWeight: '700', color: palette.ink, textAlign: 'center', marginTop: spacing.sm },
+  emptyTitle: { fontFamily: HEADING_FAMILY, fontSize: 22, lineHeight: 28, fontWeight: '700', color: palette.navy, textAlign: 'center', marginTop: spacing.sm },
   emptyText: { fontSize: fontSize.body, lineHeight: 22, color: semantic.textMuted, textAlign: 'center' },
   emptyAction: { alignSelf: 'stretch', alignItems: 'center', marginTop: spacing.sm },
   block: { backgroundColor: neutralTint, borderRadius: radius.lg },

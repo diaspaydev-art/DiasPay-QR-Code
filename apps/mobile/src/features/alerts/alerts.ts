@@ -109,3 +109,20 @@ export const ALERT_TYPES = [
 
 /** Toutes les issues d’un litige portées par une alerte (parité des libellés outcome_*). */
 export const ALERT_OUTCOMES = ['RELEASED', 'REFUNDED', 'NO_ACTION'] as const satisfies ReadonlyArray<DisputeResolvedOutcome>;
+
+/** Charte v2 (F3-03) : pastille de chaque alerte (icône, teinte), selon le type d’événement. Décorative : le titre porte le sens. */
+export type AlertVisual = { icon: 'doc' | 'check' | 'chat' | 'cal' | 'flag' | 'people' | 'shieldok' | 'xcircle' | 'info'; tone: 'info' | 'success' | 'pending' | 'error' };
+export function alertVisual(type: AppNotification['event']['type']): AlertVisual {
+  switch (type) {
+    case 'PAYMENT_REQUEST_RECEIVED': case 'TX_VALIDATED': return { icon: 'doc', tone: 'info' };
+    case 'REQUEST_PAID': case 'TRANCHE_CONFIRMED': case 'TRANCHE_RELEASED': case 'PLAN_ACCEPTED': return { icon: 'check', tone: 'success' };
+    case 'INFO_REQUESTED': case 'INFO_ANSWERED': return { icon: 'chat', tone: 'pending' };
+    case 'PAYMENT_READY': return { icon: 'cal', tone: 'info' };
+    case 'DISPUTE_OPENED': case 'DISPUTE_RESOLVED': return { icon: 'flag', tone: 'error' };
+    case 'TX_REJECTED': case 'REQUEST_REJECTED': case 'ENROLMENT_REJECTED': return { icon: 'xcircle', tone: 'error' };
+    case 'WITNESS_INVITED': case 'WITNESS_ACCEPTED': case 'WITNESS_DECLINED': case 'WITNESS_DECLARED': return { icon: 'people', tone: 'info' };
+    case 'ENROLMENT_APPROVED': return { icon: 'shieldok', tone: 'success' };
+    case 'ENROLMENT_SUBMITTED': case 'ENROLMENT_IN_REVIEW': case 'ENROLMENT_RESUBMIT': return { icon: 'shieldok', tone: 'pending' };
+    default: return { icon: 'info', tone: 'info' };
+  }
+}

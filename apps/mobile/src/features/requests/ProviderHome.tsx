@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n';
 import { useEnrolmentQuery, useMyRequestsQuery } from '@/state/queries';
 import { useSession } from '@/state/auth';
 import { EmptyState, QueryGate } from '@/ui/states';
-import { Button, H2, Icon, Screen } from '@/ui';
+import { Button, Group, H2, Icon, Screen } from '@/ui';
 import { Text } from '@/ui/text';
 import { providerCounts, sortForDashboard } from './model';
 import { RequestRow } from './RequestRow';
@@ -46,7 +46,7 @@ export function ProviderHome(): ReactNode {
       <H2>{t('latestRequests')}</H2>
       <QueryGate query={q} rows={3}>
         {q.data !== undefined && latest.length === 0 ? <EmptyState title={t('providerEmptyTitle')} text={t('providerEmptyText')} /> : null}
-        <View>{latest.map((r) => <RequestRow key={r.txId} r={r} />)}</View>
+        {latest.length > 0 ? <Group>{latest.map((r, i) => <RequestRow key={r.txId} r={r} last={i === latest.length - 1} />)}</Group> : null}
       </QueryGate>
     </Screen>
   );
