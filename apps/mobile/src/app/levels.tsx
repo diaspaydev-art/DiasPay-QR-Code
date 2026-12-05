@@ -2,12 +2,11 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { levelRank } from '@diaspay/domain';
 import type { EnrolmentLevel } from '@diaspay/domain';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { useEnrolmentQuery } from '@/state/queries';
 import { resetEnrolmentDraft } from '@/features/enrolment/store';
-import { Text } from '@/ui/text';
-import { Button, Screen, TopBar } from '@/ui';
+import { Button, Screen, Small, TopBar } from '@/ui';
+import { LevelCard } from '@/features/enrolment/LevelCard';
 
 const LEVELS: readonly EnrolmentLevel[] = ['N0', 'N1', 'N2', 'N3'];
 const OPEN = ['SUBMITTED', 'IN_REVIEW', 'RESUBMIT_REQUESTED'];
@@ -31,48 +30,26 @@ export default function Levels() {
   }
 
   return (
-    <Screen style={st.content} footer={(
-      <>
-        <Text style={st.note}>{t('limitsNote')}</Text>
-        {open ? <Button label={t('seeVerification')} onPress={go} />
-          : actionable ? <Button label={t('goLevel', { level: next })} onPress={go} /> : null}
-      </>
-    )}>
+    <Screen style={st.content}>
       <TopBar title={t('levelsTitle')} />
-      <Text style={st.current}>{t('levelCurrent')} <Text style={st.bold}>{t(`level_${level}`)}</Text></Text>
       {LEVELS.map((l) => {
         const done = levelRank(l) <= levelRank(level);
         const isNext = l === next;
-        const tag = done ? t('levelDone') : isNext ? (open && open.requestedLevel === l ? t('levelInProgress') : t('levelTodo'))
-          : l === 'N2' ? t('levelAfter', { level: 'N1' }) : null;
+        const inProgress = isNext && open && open.requestedLevel === l;
+        const state = done ? 'active' as const : isNext ? (inProgress ? 'pending' as const : 'review' as const) : l === 'N2' ? 'draft' as const : undefined;
+        const label = done ? t('levelDone') : isNext ? (inProgress ? t('levelInProgress') : t('levelTodo')) : l === 'N2' ? t('levelAfter', { level: 'N1' }) : undefined;
         return (
-          <View key={l} style={[st.card, isNext ? st.cardNext : null]} accessible accessibilityLabel={`${t(`level_${l}`)}. ${t(`levelText_${l}`)}${tag ? `. ${tag}` : ''}`}>
-            <View style={st.row}>
-              <Text style={st.levelName}>{t(`level_${l}`)}</Text>
-              {tag ? <Text style={[st.tag, done ? st.tagDone : isNext ? st.tagTodo : st.tagLater]}>{tag}</Text> : null}
-            </View>
-            <Text style={st.text}>{t(`levelText_${l}`)}</Text>
-            {l === 'N1' || l === 'N2' ? <Text style={st.need}>{t(`levelNeed_${l}`)}</Text> : null}
-          </View>
+          <LevelCard key={l} level={l} next={isNext} state={state} stateLabel={label}>
+            {isNext && open ? <Button small label={t('seeVerification')} onPress={go} />
+              : isNext && actionable ? <Button small label={t('levelStart')} accessibilityLabel={t('goLevel', { level: next })} onPress={go} /> : null}
+          </LevelCard>
         );
       })}
+      <Small>{t('limitsNote')}</Small>
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  content: { gap: spacing.md },
-  current: { fontSize: fontSize.body + 1, color: palette.muted },
-  bold: { fontWeight: '700', color: palette.ink },
-  card: { borderWidth: 1, borderColor: palette.line, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs, backgroundColor: palette.card },
-  cardNext: { borderColor: palette.navy, borderWidth: 1.5 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  levelName: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink, flexShrink: 1 },
-  tag: { fontSize: fontSize.small + 1, fontWeight: '600', paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
-  tagDone: { backgroundColor: palette.sky, color: palette.navy },
-  tagTodo: { backgroundColor: palette.pendingTint, color: palette.navy },
-  tagLater: { color: palette.muted },
-  text: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
-  need: { fontSize: fontSize.body, color: palette.muted },
-  note: { fontSize: fontSize.small + 1, lineHeight: 20, color: palette.muted },
+  content: { gap: 10 },
 });

@@ -11,7 +11,7 @@ import { pieceComplete, resetEnrolmentDraft, useEnrolmentDraft } from '@/feature
 import type { PickedFile } from '@/features/need/pickFile';
 import { VerifyFrame } from '@/features/enrolment/VerifyFrame';
 import { Text } from '@/ui/text';
-import { Banner, Button, Icon, Row } from '@/ui';
+import { Banner, Button, Callout, Icon, KeyValueCard, Title } from '@/ui';
 
 /**
  * F2-04 — Récapitulatif : pièce, selfie, nom affiché aux payeurs (figé après la vérification), consentement versionné
@@ -51,17 +51,14 @@ export default function RecapStep() {
 
   return (
     <VerifyFrame step={3} footer={<Button label={busy ? t('sendingPhotos') : t('sendRequest')} onPress={() => void send()} disabled={!ready || busy} />}>
-      <Text style={st.title} accessibilityRole="header">{t('verifyRecapTitle')}</Text>
-      <View>
-        <Row label={t('recapPiece')} value={t('recapPieceValue', { type: t(`idType_${d.documentType}`), sides: sides.map((s) => t(`side_${s}`).toLowerCase()).join(` ${t('and')} `) })} />
-        <Row label={t('selfieLabel')} value={t('onePhoto')} />
-        <Row label={t('recapName')} value={session?.profile?.fullName ?? ''} />
-      </View>
-      <View style={st.warn}>
-        <Icon name="alert" size={18} color={palette.navy} />
-        <Text style={st.warnText}>{t('nameWarning')}</Text>
-      </View>
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} onPress={() => setAgreed((v) => !v)} style={st.consent}>
+      <Title>{t('verifyRecapTitle')}</Title>
+      <KeyValueCard rows={[
+        [t('recapPiece'), t('recapPieceValue', { type: t(`idType_${d.documentType}`), sides: sides.map((s) => t(`side_${s}`).toLowerCase()).join(` ${t('and')} `) })],
+        [t('selfieLabel'), t('onePhoto')],
+        [t('recapName'), session?.profile?.fullName ?? ''],
+      ]} />
+      <Callout tone="pending" icon="lock" text={t('nameWarning')} />
+      <Pressable accessibilityRole="checkbox" aria-checked={agreed} onPress={() => setAgreed((v) => !v)} style={st.consent}>
         <View style={[st.box, agreed ? st.boxOn : null]}>{agreed ? <Icon name="check" size={18} color={palette.card} /> : null}</View>
         <Text style={st.consentText}>{IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']}</Text>
       </Pressable>
@@ -71,11 +68,8 @@ export default function RecapStep() {
 }
 
 const st = StyleSheet.create({
-  title: { fontSize: 28, fontWeight: '700', color: palette.ink },
-  warn: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.pendingTint, borderRadius: radius.md, padding: spacing.md },
-  warnText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.navy },
-  consent: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: 44 },
-  box: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  consent: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: 44, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card },
+  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   boxOn: { backgroundColor: palette.navy, borderColor: palette.navy },
-  consentText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
+  consentText: { flex: 1, fontSize: 14, lineHeight: 20, color: palette.ink },
 });

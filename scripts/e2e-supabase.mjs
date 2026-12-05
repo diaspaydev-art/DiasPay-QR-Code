@@ -935,8 +935,8 @@ try {
     await passBiometricsIfShown('Votre compte est prêt');
     await see('Votre compte est prêt', 20_000);
     await tap('Vérifier mon identité');
-    await see('N1, particulier', 15_000);
-    await tap('Passer au niveau N1');
+    await see('Particulier', 15_000);
+    await click(page.getByRole('button', { name: 'Passer au niveau N1' }));
     await see('Votre pièce d’identité', 15_000);
     for (const side of ['Recto', 'Verso']) {
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click(page.getByRole('button', { name: new RegExp(`^${side} :`) }))]);
@@ -950,7 +950,7 @@ try {
     await see('Vérifiez avant d’envoyer', 15_000);
     await see('Awa Ndongo (test e2e)', 5_000);
     await click(page.getByRole('checkbox'));
-    await tap('Envoyer ma demande');
+    await tap('Envoyer pour vérification');
     await see('Votre identité est vérifiée', 30_000);
     step('vérification N1 : pièce recto et verso, selfie, consentement ; KYC simulé ; « Identité vérifiée »');
   }

@@ -11,7 +11,7 @@ import { SIMULATED_PHOTO, pieceComplete, setDocumentType, setSide, useEnrolmentD
 import { VerifyFrame } from '@/features/enrolment/VerifyFrame';
 import { API_MODE } from '@/state/backend';
 import { Text } from '@/ui/text';
-import { Banner, Button, Icon } from '@/ui';
+import { Banner, Button, Callout, Icon, Title } from '@/ui';
 
 /** F2-02 — Pièce d’identité : type (carte, passeport, titre de séjour), puis recto et verso, ou la page avec photo. */
 export default function DocumentStep() {
@@ -37,12 +37,12 @@ export default function DocumentStep() {
           : null}
       </>
     )}>
-      <Text style={st.title} accessibilityRole="header">{t('idDocTitle')}</Text>
+      <Title>{t('idDocTitle')}</Title>
       <View style={st.chips} accessibilityRole="radiogroup" accessibilityLabel={t('idDocType')}>
         {ID_DOCUMENT_TYPES.map((type: IdDocumentType) => {
           const on = d.documentType === type;
           return (
-            <Pressable key={type} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setDocumentType(type)}
+            <Pressable key={type} accessibilityRole="radio" aria-checked={on} onPress={() => setDocumentType(type)}
               style={[st.chip, on ? st.chipOn : null]}>
               <Text style={[st.chipText, on ? { color: palette.card } : null]}>{t(`idType_${type}`)}</Text>
             </Pressable>
@@ -56,33 +56,31 @@ export default function DocumentStep() {
             <Pressable key={side} accessibilityRole="button" accessibilityLabel={`${t(`side_${side}`)} : ${done ? t('photoTaken') : t('takePhoto')}`}
               onPress={() => void take(side, 'camera')} style={[st.tile, done ? st.tileDone : st.tileTodo]}>
               {done
-                ? <View style={st.check}><Icon name="check" color={palette.card} /></View>
-                : <Icon name="scan" color={palette.navy} size={28} />}
+                ? <Icon name="check" color={palette.green} size={28} strokeWidth={2.4} />
+                : <Icon name="camera" color={palette.navy} size={28} strokeWidth={1.6} />}
               <Text style={st.tileTitle}>{t(`side_${side}`)}</Text>
-              <Text style={[st.tileSub, done ? { color: palette.navy } : null]}>{done ? t('photoTaken') : t('takePhoto')}</Text>
+              <Text style={[st.tileSub, done ? { color: palette.greenDark } : null]}>{done ? t('photoTaken') : t('takePhoto')}</Text>
             </Pressable>
           );
         })}
       </View>
       {missing ? <Button tone="text" label={t('fromLibrary')} onPress={() => void take(missing, 'library')} /> : null}
-      <Text style={st.hint}>{t('idDocHint')}</Text>
+      <Callout text={t('idDocHint')} />
       {error ? <Banner tone="error" text={error} /> : null}
     </VerifyFrame>
   );
 }
 
 const st = StyleSheet.create({
-  title: { fontSize: 28, fontWeight: '700', color: palette.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: 999, borderWidth: 1, borderColor: palette.line, justifyContent: 'center' },
+  chip: { flexGrow: 1, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card, alignItems: 'center', justifyContent: 'center' },
   chipOn: { backgroundColor: palette.navy, borderColor: palette.navy },
-  chipText: { fontSize: fontSize.body + 1, fontWeight: '600', color: palette.ink },
+  chipText: { fontSize: fontSize.small, fontWeight: '600', color: palette.navy },
   tiles: { flexDirection: 'row', gap: spacing.md },
-  tile: { flex: 1, minHeight: 150, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.md },
-  tileDone: { borderWidth: 1.5, borderColor: palette.navy, backgroundColor: palette.sky },
-  tileTodo: { borderWidth: 1.5, borderColor: palette.line, borderStyle: 'dashed' },
-  check: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center' },
-  tileTitle: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink },
-  tileSub: { fontSize: fontSize.body, color: palette.muted },
-  hint: { fontSize: fontSize.small + 1, lineHeight: 20, color: palette.muted },
+  // Charte v2 (F2-02) : photo prise : contour vert et fond vert pâle ; à prendre : pointillés bleu nuit.
+  tile: { flex: 1, height: 132, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center', gap: 6, padding: spacing.md },
+  tileDone: { borderWidth: 2, borderColor: palette.green, backgroundColor: palette.successTint },
+  tileTodo: { borderWidth: 1.5, borderColor: palette.navy, borderStyle: 'dashed', backgroundColor: palette.card },
+  tileTitle: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
+  tileSub: { fontSize: fontSize.small, color: palette.muted },
 });
