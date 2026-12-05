@@ -4,7 +4,7 @@ import type { RequestView } from '@diaspay/api-client';
 import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n/messages';
-import { Icon } from '@/ui';
+import { Icon, IconTile } from '@/ui';
 import { Text } from '@/ui/text';
 import { noticeTone, witnessNotices, witnessStatusKey } from './model';
 
@@ -30,7 +30,7 @@ export function WitnessNotice({ v, onOpen }: { v: RequestView; onOpen: () => voi
     <Pressable accessibilityRole="button" onPress={onOpen}
       accessibilityLabel={[title, ...lines.flatMap((l) => [l.text, l.link]), action].filter(Boolean).join('. ')}
       style={({ pressed }) => [st.box, tone === 'alert' ? st.alert : tone === 'ok' ? st.ok : st.wait, pressed ? { opacity: 0.85 } : null]}>
-      <Icon name={tone === 'ok' ? 'shield' : 'alert'} size={20} color={tone === 'alert' ? palette.redText : tone === 'ok' ? palette.navy : palette.navy} />
+      <IconTile name={tone === 'ok' ? 'shieldok' : 'warn'} size={36} iconSize={18} bg={palette.card} color={tone === 'alert' ? palette.redText : tone === 'ok' ? palette.green : palette.navy} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={st.title}>{title}</Text>
         {lines.map((l) => (
@@ -47,8 +47,8 @@ export function WitnessNotice({ v, onOpen }: { v: RequestView; onOpen: () => voi
 }
 
 const st = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, minHeight: 44 },
-  ok: { backgroundColor: palette.sky },
+  box: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: 14, borderRadius: radius.lg, minHeight: 44 },
+  ok: { backgroundColor: palette.successTint },
   wait: { backgroundColor: palette.pendingTint },
   alert: { backgroundColor: palette.errorTint },
   title: { fontSize: fontSize.small, fontWeight: '700', color: palette.ink },

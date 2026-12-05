@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { WITNESS_CONSENT_TEXT, WITNESS_CONSENT_VERSION, witnessAcceptError } from '@diaspay/domain';
 import type { WitnessView } from '@diaspay/api-client';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import type { Key } from '@/i18n/messages';
 import { api } from '@/state/api';
@@ -11,7 +11,8 @@ import { invalidateAll, useEnrolmentQuery, useWitnessQuery } from '@/state/queri
 import { initialsOf } from '@/features/request/model';
 import { invitationStage, witnessVerified } from '@/features/witness/model';
 import { QueryGate } from '@/ui/states';
-import { Avatar, Banner, Button, Field, Icon, Row, Screen, TopBar } from '@/ui';
+import { Avatar, Banner, Button, Chip, Field, Group, Hero, KeyValueCard, ListItem, Screen, TopBar } from '@/ui';
+import { SectionTitle } from '@/features/profile/rows';
 import { Checkbox } from '@/ui/Checkbox';
 import { Text } from '@/ui/text';
 
@@ -73,7 +74,7 @@ function Invitation({ w }: { w: WitnessView }) {
     needsIdentity ? <Button label={t('verifyIdentity')} onPress={() => router.push('/levels')} /> : (
       <View style={{ gap: spacing.sm }}>
         <Button label={busy ? t('loading') : t('witnessAcceptDeclare')} onPress={() => void accept()} disabled={busy || !!missing} />
-        <Button tone="text" label={t('witnessDecline')} onPress={() => void decline()} disabled={busy} />
+        <Button tone="text" small label={t('witnessDecline')} onPress={() => void decline()} disabled={busy} />
       </View>
     )
   ) : stage === 'DECLARE' ? <Button label={t('witnessDeclare')} onPress={() => router.push(`/witness/declare/${w.id}`)} />
@@ -82,24 +83,22 @@ function Invitation({ w }: { w: WitnessView }) {
   return (
     <Screen footer={footer}>
       <TopBar title={t('witnessInvitationTitle')} />
-      <View style={st.who}>
-        <Avatar initials={initialsOf(w.payer.name)} size={56} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={st.name}>{w.payer.name ?? t('actorCap_PAYER')}</Text>
-          <Text style={st.sub}>{t('witnessAsksYou')}</Text>
-          {verifiedPayer ? (
-            <View style={st.verified}>
-              <Icon name="shield" size={16} color={palette.navy} />
-              <Text style={st.verifiedText}>{t('identityVerified')}</Text>
-            </View>
-          ) : null}
+      <Hero>
+        <View style={st.who}>
+          <Avatar initials={initialsOf(w.payer.name)} size={44} bg={palette.card} fg={palette.navy} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={st.name}>{w.payer.name ?? t('actorCap_PAYER')}</Text>
+            <Text style={st.onNavy}>{t('witnessAsksYou')}</Text>
+          </View>
+          {verifiedPayer ? <Chip kind="active" icon="shieldok" label={t('identityVerified')} /> : null}
         </View>
-      </View>
-      <View style={st.rule} />
-      <Row label={t('witnessRequest')} value={`${verticalLabel(w.request.vertical, locale)}, ${money({ amountMinor: w.request.amountMinor, currency: w.request.currency })}`} />
-      <Row label={t('witnessToConfirm')} value={w.subject} />
-      {w.request.requesterName ? <Row label={t('actorCap_REQUESTER')} value={w.request.requesterName} /> : null}
-      {w.request.providerName ? <Row label={t('witnessProvider')} value={w.request.providerName} /> : null}
+      </Hero>
+      <KeyValueCard rows={[
+        [t('witnessRequest'), `${verticalLabel(w.request.vertical, locale)}, ${money({ amountMinor: w.request.amountMinor, currency: w.request.currency })}`],
+        [t('witnessToConfirm'), w.subject],
+        ...(w.request.requesterName ? [[t('actorCap_REQUESTER'), w.request.requesterName] as [string, string]] : []),
+        ...(w.request.providerName ? [[t('witnessProvider'), w.request.providerName] as [string, string]] : []),
+      ]} />
 
       {stage === 'ANSWER' ? (
         needsIdentity ? <Banner tone="pending" text={t('witnessIdentityRequired')} /> : (
@@ -117,22 +116,20 @@ function Invitation({ w }: { w: WitnessView }) {
         <View style={{ gap: spacing.md }}>
           <Banner tone={stage === 'CLOSED' || w.status === 'DECLINED' ? 'pending' : 'active'}
             text={stage === 'CLOSED' ? t('witnessClosed') : t(`witnessMy_${w.status}` as Key)} />
-          {w.statement ? <Text style={st.quote}>« {w.statement} »</Text> : null}
+          {w.statement ? <Group style={st.quoteCard}><Text style={st.quote}>« {w.statement} »</Text></Group> : null}
           {w.declaredAt ? <Text style={st.sub}>{t('witnessNotCertification')}</Text> : null}
         </View>
       )}
 
       {w.documents && w.documents.length > 0 ? (
         <View style={{ gap: spacing.sm }}>
-          <Text style={st.h3} accessibilityRole="header">{t('witnessUsefulDocs')}</Text>
-          {w.documents.map((d) => (
-            <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/document/[id]', params: { id: d.id } })}
-              style={({ pressed }) => [st.doc, pressed ? { opacity: 0.85 } : null]}>
-              <Icon name="doc" size={22} color={palette.navy} />
-              <Text style={st.docText}>{t(`doc_${d.kind}` as Key) ?? d.name}</Text>
-              <Icon name="chevron" size={18} color={palette.muted} />
-            </Pressable>
-          ))}
+          <SectionTitle>{t('witnessUsefulDocs')}</SectionTitle>
+          <Group>
+            {w.documents.map((d, i) => (
+              <ListItem key={d.id} icon="doc" title={t(`doc_${d.kind}` as Key) ?? d.name} chevron last={i === w.documents!.length - 1}
+                onPress={() => router.push({ pathname: '/document/[id]', params: { id: d.id } })} />
+            ))}
+          </Group>
           <Text style={st.sub}>{t('docLogged')}</Text>
         </View>
       ) : null}
@@ -143,13 +140,9 @@ function Invitation({ w }: { w: WitnessView }) {
 
 const st = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  name: { fontSize: fontSize.body + 4, fontWeight: '700', color: palette.ink },
-  sub: { fontSize: fontSize.body, color: palette.muted, lineHeight: 21 },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.navy },
-  rule: { height: 1, backgroundColor: palette.line },
-  quote: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
-  h3: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink },
-  doc: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: palette.line },
-  docText: { flex: 1, fontSize: fontSize.body, color: palette.ink },
+  name: { fontSize: fontSize.body, fontWeight: '700', color: palette.card },
+  onNavy: { fontSize: fontSize.small, color: semantic.onPrimaryMuted, marginTop: 2 },
+  sub: { fontSize: fontSize.small, color: palette.muted, lineHeight: 19 },
+  quoteCard: { padding: spacing.lg },
+  quote: { fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
 });
