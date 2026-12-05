@@ -4,16 +4,16 @@ import { isToPay, nextPayment } from '@diaspay/api-client';
 import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import type { Key } from '@/i18n/messages';
-import { useEnrolmentQuery, useMyRequestsQuery, useNotificationsQuery, useRequestViewQuery, useTransactionsQuery } from '@/state/queries';
-import { unreadCount } from '@/features/alerts/alerts';
+import { useEnrolmentQuery, useMyRequestsQuery, useRequestViewQuery, useTransactionsQuery } from '@/state/queries';
+import { HomeHeader } from '@/features/requests/HomeHeader';
 import { EmptyState, QueryGate } from '@/ui/states';
 import { useSession } from '@/state/auth';
-import { countryKey, initials } from '@/lib/format';
+import { countryKey } from '@/lib/format';
 import { startNewNeed } from '@/state/needWizard';
 import { RequestRow } from '@/features/requests/RequestRow';
 import { ProviderHome } from '@/features/requests/ProviderHome';
 import { sortForDashboard } from '@/features/requests/model';
-import { Avatar, Button, Callout, Group, H2, Hero, Icon, Logo, Screen, TextLink } from '@/ui';
+import { Button, Callout, Group, H2, Hero, Icon, Screen, TextLink } from '@/ui';
 import type { IconName } from '@/ui';
 import { HEADING_FAMILY, Text, tabularNums } from '@/ui/text';
 
@@ -36,7 +36,6 @@ function ConsumerHome() {
   const { t, locale, money } = useI18n();
   const q = useTransactionsQuery();
   const rq = useMyRequestsQuery();
-  const unread = unreadCount(useNotificationsQuery().data ?? []);
   const txs = q.data ?? [];
   const { session } = useSession();
   const toPay = txs.filter((tx) => isToPay(tx, session?.userId));
@@ -77,19 +76,7 @@ function ConsumerHome() {
 
   return (
     <Screen refreshing={q.isRefetching || rq.isRefetching} onRefresh={() => { void q.refetch(); void rq.refetch(); }}>
-      <View style={st.top}>
-        <Logo variant="full" size={30} accessibilityLabel={`${t('appName')}${t('appNameQr')}`} />
-        <View style={st.topRight}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('openAlerts', { n: unread })} onPress={() => router.push('/alerts')}
-            style={({ pressed }) => [st.bell, pressed ? { opacity: 0.8 } : null]}>
-            <Icon name="bell" size={24} color={palette.navy} />
-            {unread > 0 ? <View style={st.badge}><Text style={st.badgeText}>{unread > 9 ? '9+' : unread}</Text></View> : null}
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('openProfile')} onPress={() => router.push('/profile')}>
-            <Avatar initials={initials(fullName)} size={44} />
-          </Pressable>
-        </View>
-      </View>
+      <HomeHeader />
 
       <Hero>
         <Text style={st.hello}>{t('helloComma', { name })}</Text>
@@ -149,17 +136,6 @@ function ConsumerHome() {
 }
 
 const st = StyleSheet.create({
-  top: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: palette.card,
-    marginHorizontal: -spacing.xl, marginTop: -spacing.xl, paddingHorizontal: spacing.xl, paddingVertical: spacing.md,
-  },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  bell: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center' },
-  badge: {
-    position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
-    backgroundColor: palette.red, alignItems: 'center', justifyContent: 'center',
-  },
-  badgeText: { fontSize: 11, fontWeight: '700', color: palette.card },
   hello: { fontSize: fontSize.body, color: semantic.onPrimaryMuted },
   heroTitle: { fontFamily: HEADING_FAMILY, fontSize: 24, lineHeight: 30, fontWeight: '700', color: palette.card },
   nextCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.card, borderRadius: radius.card, padding: spacing.lg },

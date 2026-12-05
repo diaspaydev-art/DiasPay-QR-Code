@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import type { ModuleCode, NeedDraft } from '@diaspay/domain';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import type { Key } from '@/i18n/messages';
 import { api } from '@/state/api';
@@ -10,7 +10,7 @@ import { useModuleList } from '@/state/modules';
 import { useEnrolmentQuery } from '@/state/queries';
 import { AmountField } from '@/features/need/AmountField';
 import { pickFile } from '@/features/need/pickFile';
-import { Banner, Button, Field, Icon, Screen, Segmented, StatusLabel, TopBar } from '@/ui';
+import { Banner, Button, Chip, Field, Group, ListItem, Screen, Segmented, TopBar } from '@/ui';
 import { Text } from '@/ui/text';
 
 interface Attached { id: string; name: string }
@@ -85,7 +85,7 @@ export default function ProviderNewRequest() {
   }
 
   return (
-    <Screen footer={<Button label={busy ? t('loading') : t('sendToPayer')} onPress={() => void send()} disabled={!ready || busy} />}>
+    <Screen footer={<Button icon="arrow" label={busy ? t('loading') : t('sendToPayer')} onPress={() => void send()} disabled={!ready || busy} />}>
       <TopBar title={t('newNeed')} />
       {!allowed ? (
         <View style={{ gap: spacing.sm }}>
@@ -104,13 +104,14 @@ export default function ProviderNewRequest() {
       <Field label={t('subject')} value={purpose} onChangeText={setPurpose} maxLength={500} />
       <AmountField label={t('amountFcfa')} value={amount} currency="XAF" onChange={setAmount} />
       <Field label={t('payerPhone')} value={phone} onChangeText={setPhone} placeholder={t('phoneIntlPlaceholder')} keyboardType="phone-pad" textContentType="telephoneNumber" />
-      {files.map((f) => (
-        <View key={f.id} style={st.piece}>
-          <Icon name="doc" size={22} color={palette.navy} />
-          <Text style={st.pieceName} numberOfLines={1}>{f.name}</Text>
-          <StatusLabel kind="active" label={t('pieceAdded')} />
-        </View>
-      ))}
+      {files.length > 0 ? (
+        <Group>
+          {files.map((f, i) => (
+            <ListItem key={f.id} icon="docok" iconColor={palette.green} iconBg={palette.successTint} title={f.name} last={i === files.length - 1}
+              right={<Chip kind="active" icon="check" label={t('pieceAdded')} />} />
+          ))}
+        </Group>
+      ) : null}
       {docKind && files.length < 3 ? (
         <Button tone="secondary" label={busy ? t('loading') : t('attachDoc', { doc: t(`doc_${docKind}` as Key) ?? docKind })} onPress={() => void attach()} disabled={busy || !allowed} />
       ) : null}
@@ -119,7 +120,3 @@ export default function ProviderNewRequest() {
   );
 }
 
-const st = StyleSheet.create({
-  piece: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card },
-  pieceName: { flex: 1, fontSize: fontSize.body + 1, color: palette.ink },
-});
