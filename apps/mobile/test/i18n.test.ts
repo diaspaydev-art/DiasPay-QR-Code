@@ -73,3 +73,12 @@ describe('typographie française', () => {
     expect(typed.payerAsks).not.toBe(fr.payerAsks);   // le texte de traduction, lui, est corrigé
   });
 });
+
+describe('paramètres des textes (T5b)', () => {
+  it('un paramètre présent deux fois est remplacé aux deux endroits', async () => {
+    const { fillParams } = await import('../src/i18n/params');
+    expect(fillParams('Au moins {min} caractères ({n} sur {min}).', { min: 10, n: 3 })).toBe('Au moins 10 caractères (3 sur 10).');
+    expect(fillParams(fr.passwordShort, { min: 10, n: 0 })).not.toContain('{min}');
+    expect(fillParams('Sans paramètre')).toBe('Sans paramètre');
+  });
+});

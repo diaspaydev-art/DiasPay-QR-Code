@@ -530,8 +530,8 @@ try {
   // Contestation après paiement : ouverture, libellé « Contestée », suivi.
   await click(page.locator('[aria-label="Retour"]'));
   await tap('Voir l’opération');
-  await tap('Ouvrir une contestation');
-  await fill('Décrivez le problème', 'Les soins prévus n’ont pas eu lieu (test de bout en bout).');
+  await tap('Contester la demande');
+  await fill('Expliquez', 'Les soins prévus n’ont pas eu lieu (test de bout en bout).');
   await tap('Ouvrir la contestation');
   await see('Contestée', 20_000, false);
   await tap('Voir la contestation');
@@ -740,10 +740,10 @@ try {
   await tap('Valider');
   await passBiometricsIfShown('Nouvelle demande');
   await click(page.locator('[aria-label="Scanner un QR"]'));
-  await see('Seuls les QR DiasPay sont reconnus', 20_000, false);
+  await see('Seuls les QR DiasPayQR sont reconnus', 20_000, false);
   if (await topmost(page.locator('input'))) throw new Error('le lecteur affiche un champ de saisie');
   await injectScan('https://exemple.com/payer?montant=25000');
-  await see('Ce QR n’est pas un QR DiasPay de paiement en magasin.', 10_000);
+  await see('Ce QR n’est pas un QR DiasPayQR de paiement en magasin.', 10_000);
   await tap('Scanner de nouveau');
   step('client : lecteur ouvert depuis l’accueil, aucun champ ; QR étranger : message neutre, rien envoyé');
   const ref1 = await merchantQr(saleTr);
@@ -751,7 +751,7 @@ try {
   await see('Paiement en magasin', 20_000);
   await see(saleDetail, 10_000);
   if (merchant) await see(merchant, 5_000, false);
-  await see('ils viennent du serveur DiasPay, pas du QR', 5_000, false);
+  await see('ils viennent du serveur DiasPayQR, pas du QR', 5_000, false);
   step('client : QR pris en charge ; commerçant, montant et détail lus auprès du serveur [M-02]');
 
   page = merchantPage;
