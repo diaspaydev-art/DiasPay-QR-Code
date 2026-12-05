@@ -35,7 +35,7 @@ export function WitnessSection({ v }: { v: RequestView }) {
       {/* F10-04 : le titre seul au-dessus des déclarations ; un autre témoin s’ajoute sous les cartes. */}
       {add && list.length > 0 ? (
         <Pressable accessibilityRole="button" onPress={() => router.push(`/witness/new/${v.trancheId}`)} style={st.addMore}>
-          <Icon name="plus" size={20} color={palette.green} />
+          <Icon name="plus" size={20} color={palette.navy} />
           <Text style={st.addMoreText}>{t('witnessAdd')}</Text>
         </Pressable>
       ) : null}
@@ -66,19 +66,19 @@ function WitnessCard({ w, v }: { w: PayerWitness; v: RequestView }) {
           <Text style={st.sub}>{!w.name ? t('witnessInvitedNoAccount') : verified ? t('witnessRoleVerified') : t('witnessRole')}</Text>
           {verified ? (
             <View style={st.verified}>
-              <Icon name="shield" size={16} color={palette.green} />
+              <Icon name="shield" size={16} color={palette.navy} />
               <Text style={st.verifiedText}>{t('identityVerified')}</Text>
             </View>
           ) : null}
         </View>
       </View>
       <View style={[st.pill, tone === 'ok' ? st.pillOk : tone === 'alert' ? st.pillAlert : tone === 'wait' ? st.pillWait : st.pillNeutral]}>
-        <Text style={[st.pillText, tone === 'alert' ? { color: palette.red } : null]}>{t(witnessStatusKey(w.status) as Key)}</Text>
+        <Text style={[st.pillText, tone === 'alert' ? { color: palette.redText } : null]}>{t(witnessStatusKey(w.status) as Key)}</Text>
       </View>
       <Text style={st.subject}>{t('witnessToConfirm')} : {w.subject}</Text>
       {w.hasLink ? (
         <View style={st.link} accessibilityRole="alert">
-          <Icon name="alert" size={18} color={palette.yellowDark} />
+          <Icon name="alert" size={18} color={palette.navy} />
           <Text style={st.linkText}>{w.linkDetail ? t('witnessLinkDeclaredDetail', { detail: w.linkDetail }) : t('witnessLinkDeclared')}</Text>
         </View>
       ) : w.hasLink === false ? <Text style={st.sub}>{t('witnessNoLink')}</Text> : null}
@@ -86,7 +86,7 @@ function WitnessCard({ w, v }: { w: PayerWitness; v: RequestView }) {
       {(w.documents ?? []).map((d) => (
         <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/document/[id]', params: { id: d.id } })}
           style={({ pressed }) => [st.doc, pressed ? { opacity: 0.85 } : null]}>
-          <Icon name="doc" size={22} color={palette.green} />
+          <Icon name="doc" size={22} color={palette.navy} />
           <Text style={st.docText}>{d.name}</Text>
           <Icon name="chevron" size={18} color={palette.muted} />
         </Pressable>
@@ -114,21 +114,21 @@ const st = StyleSheet.create({
   name: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.small, color: palette.muted },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedText: { fontSize: fontSize.small, fontWeight: '700', color: palette.green },
+  verifiedText: { fontSize: fontSize.small, fontWeight: '700', color: palette.navy },
   pill: { alignSelf: 'stretch', paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: 999 },
-  pillOk: { backgroundColor: palette.greenTint },
-  pillWait: { backgroundColor: palette.yellowTint },
-  pillAlert: { backgroundColor: '#FBE3E6' },
-  pillNeutral: { backgroundColor: '#ECEDEA' },
+  pillOk: { backgroundColor: palette.sky },
+  pillWait: { backgroundColor: palette.pendingTint },
+  pillAlert: { backgroundColor: palette.errorTint },
+  pillNeutral: { backgroundColor: palette.neutralTint },
   pillText: { fontSize: fontSize.small, fontWeight: '700', color: palette.ink },
   subject: { fontSize: fontSize.small, color: palette.muted },
-  link: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: palette.yellowTint },
-  linkText: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.yellowDark, fontWeight: '600' },
+  link: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: palette.pendingTint },
+  linkText: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.navy, fontWeight: '600' },
   quote: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
   doc: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
   docText: { flex: 1, fontSize: fontSize.body, color: palette.ink },
   note: { fontSize: fontSize.small, lineHeight: 19, color: palette.muted },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   addMore: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-  addMoreText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.green },
+  addMoreText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.navy },
 });

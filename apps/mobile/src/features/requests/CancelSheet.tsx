@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { Banner, Button } from '@/ui';
@@ -49,8 +49,8 @@ export function CancelSheet({ visible, txId, payerName, mode, onClose, onDone }:
 }
 
 const st = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(20, 35, 26, 0.45)' },
-  sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: radius.xl + 8, borderTopRightRadius: radius.xl + 8, padding: spacing.xl, paddingBottom: spacing.xxl + 8, gap: spacing.md },
+  backdrop: { flex: 1, backgroundColor: semantic.overlay },
+  sheet: { backgroundColor: palette.card, borderTopLeftRadius: radius.xl + 8, borderTopRightRadius: radius.xl + 8, padding: spacing.xl, paddingBottom: spacing.xxl + 8, gap: spacing.md },
   title: { fontSize: fontSize.headline + 2, fontWeight: '800', color: palette.ink },
   text: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
 });

@@ -66,7 +66,7 @@ export default function BusinessStep() {
       <Screen style={st.content} footer={<Button label={busy ? t('sendingPhotos') : t('sendN2')} onPress={() => void send()} disabled={!ready || busy} />}>
         <TopBar title={t('businessTitle')} subtitle="N2" />
         <View style={st.rep}>
-          <Icon name="check" size={20} color={palette.green} />
+          <Icon name="check" size={20} color={palette.navy} />
           <Text style={st.repText}>{t('representative', { name: session?.profile?.fullName ?? '' })}</Text>
         </View>
         <Field label={t('legalName')} value={legalName} onChangeText={setLegalName} placeholder={t('legalNamePlaceholder')} autoCapitalize="words" />
@@ -89,7 +89,7 @@ export default function BusinessStep() {
           ))}
         </View>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} onPress={() => setAgreed((v) => !v)} style={st.consent}>
-          <View style={[st.box, agreed ? st.boxOn : null]}>{agreed ? <Icon name="check" size={18} color="#FFFFFF" /> : null}</View>
+          <View style={[st.box, agreed ? st.boxOn : null]}>{agreed ? <Icon name="check" size={18} color={palette.card} /> : null}</View>
           <Text style={st.consentText}>{IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']}</Text>
         </Pressable>
         {error ? <Banner tone="error" text={error} /> : null}
@@ -100,16 +100,16 @@ export default function BusinessStep() {
 
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
-  rep: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.greenTint, borderRadius: radius.md, padding: spacing.md },
+  rep: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.sky, borderRadius: radius.md, padding: spacing.md },
   repText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
   row: { flexDirection: 'row', gap: spacing.md },
   files: { borderTopWidth: 1, borderTopColor: palette.line, paddingTop: spacing.sm },
   fileRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   fileLabel: { fontSize: fontSize.body + 1, color: palette.muted },
   fileBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
-  fileAction: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.green },
+  fileAction: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.navy },
   consent: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: 44 },
   box: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  boxOn: { backgroundColor: palette.green, borderColor: palette.green },
+  boxOn: { backgroundColor: palette.navy, borderColor: palette.navy },
   consentText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
 });

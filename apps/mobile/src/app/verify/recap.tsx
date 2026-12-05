@@ -58,11 +58,11 @@ export default function RecapStep() {
         <Row label={t('recapName')} value={session?.profile?.fullName ?? ''} />
       </View>
       <View style={st.warn}>
-        <Icon name="alert" size={18} color={palette.yellowDark} />
+        <Icon name="alert" size={18} color={palette.navy} />
         <Text style={st.warnText}>{t('nameWarning')}</Text>
       </View>
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} onPress={() => setAgreed((v) => !v)} style={st.consent}>
-        <View style={[st.box, agreed ? st.boxOn : null]}>{agreed ? <Icon name="check" size={18} color="#FFFFFF" /> : null}</View>
+        <View style={[st.box, agreed ? st.boxOn : null]}>{agreed ? <Icon name="check" size={18} color={palette.card} /> : null}</View>
         <Text style={st.consentText}>{IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']}</Text>
       </Pressable>
       {error ? <Banner tone="error" text={error} /> : null}
@@ -72,10 +72,10 @@ export default function RecapStep() {
 
 const st = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '700', color: palette.ink },
-  warn: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.yellowTint, borderRadius: radius.md, padding: spacing.md },
-  warnText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.yellowDark },
+  warn: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.pendingTint, borderRadius: radius.md, padding: spacing.md },
+  warnText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.navy },
   consent: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: 44 },
   box: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  boxOn: { backgroundColor: palette.green, borderColor: palette.green },
+  boxOn: { backgroundColor: palette.navy, borderColor: palette.navy },
   consentText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
 });

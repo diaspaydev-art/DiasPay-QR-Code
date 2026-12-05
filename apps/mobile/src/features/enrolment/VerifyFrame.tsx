@@ -22,5 +22,5 @@ const st = StyleSheet.create({
   content: { gap: spacing.lg },
   bar: { flexDirection: 'row', gap: spacing.xs, marginTop: -spacing.sm },
   seg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: palette.line },
-  segOn: { backgroundColor: palette.green },
+  segOn: { backgroundColor: palette.navy },
 });

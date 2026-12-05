@@ -49,7 +49,7 @@ export default function Profile() {
           <Text style={st.name} accessibilityRole="header">{profile?.fullName ?? ''}</Text>
           <Text style={st.sub}>{profile ? t(countryKey(profile.country)) : ''}</Text>
           {verified ? (
-            <View style={st.badge}><Icon name="shield" size={16} color={palette.green} /><Text style={st.badgeText}>{t('identityVerified')}</Text></View>
+            <View style={st.badge}><Icon name="shield" size={16} color={palette.navy} /><Text style={st.badgeText}>{t('identityVerified')}</Text></View>
           ) : null}
         </View>
       </View>
@@ -115,7 +115,7 @@ const st = StyleSheet.create({
   name: { fontSize: fontSize.headline, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.body, color: palette.muted, marginTop: 2 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  badgeText: { fontSize: fontSize.body, fontWeight: '700', color: palette.green },
+  badgeText: { fontSize: fontSize.body, fontWeight: '700', color: palette.navy },
   lockNote: { fontSize: fontSize.small + 1, lineHeight: 19, color: palette.muted, paddingVertical: spacing.sm },
   demo: { gap: spacing.md, marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.line },
   note: { fontSize: fontSize.caption, color: palette.muted },

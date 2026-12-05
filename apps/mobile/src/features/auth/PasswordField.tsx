@@ -28,12 +28,12 @@ export function PasswordField({ label, value, onChangeText, meter = false, onSub
         />
         <Pressable accessibilityRole="button" accessibilityLabel={shown ? t('hidePassword') : t('showPassword')}
           onPress={() => setShown((v) => !v)} style={st.eye} hitSlop={8}>
-          <Icon name="eye" size={22} color={shown ? palette.green : palette.muted} />
+          <Icon name="eye" size={22} color={shown ? palette.navy : palette.muted} />
         </Pressable>
       </View>
       {meter ? (
         <>
-          <View style={st.track}><View style={[st.bar, { width: `${Math.min(1, value.length / PASSWORD_MIN_LENGTH) * 100}%`, backgroundColor: ok ? palette.green : palette.yellow }]} /></View>
+          <View style={st.track}><View style={[st.bar, { width: `${Math.min(1, value.length / PASSWORD_MIN_LENGTH) * 100}%`, backgroundColor: ok ? palette.navy : palette.yellow }]} /></View>
           <Text style={st.hint} accessibilityLiveRegion="polite">
             {ok ? t('passwordLong') : t('passwordShort', { min: PASSWORD_MIN_LENGTH, n: value.length })}
           </Text>
@@ -47,9 +47,9 @@ const st = StyleSheet.create({
   label: { fontSize: fontSize.small + 1, color: palette.muted },
   field: {
     minHeight: 52, borderWidth: 1, borderColor: palette.line, borderRadius: radius.md, paddingHorizontal: spacing.md,
-    paddingRight: 52, fontSize: fontSize.body + 1, color: palette.ink, backgroundColor: '#FFFFFF',
+    paddingRight: 52, fontSize: fontSize.body + 1, color: palette.ink, backgroundColor: palette.card,
   },
-  fieldOn: { borderColor: palette.green },
+  fieldOn: { borderColor: palette.navy },
   eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
   track: { height: 4, borderRadius: 2, backgroundColor: palette.line, overflow: 'hidden', marginTop: spacing.xs },
   bar: { height: 4, borderRadius: 2 },

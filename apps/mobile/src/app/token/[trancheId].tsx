@@ -112,7 +112,7 @@ export default function TokenScreen() {
       <TopBar title={t('tokenReadyTitle')} subtitle={t('tokenSubtitle', { type: verticalLabel(tx.vertical, locale), n: tranche.seq })} />
       <Divider />
       <View style={st.issued}>
-        <View style={[st.dot, { backgroundColor: usable ? palette.green : palette.disabled }]} />
+        <View style={[st.dot, { backgroundColor: usable ? palette.navy : palette.disabled }]} />
         <Text style={st.issuedText}>{t('tokenIssued')}</Text>
       </View>
 
@@ -139,7 +139,7 @@ const st = StyleSheet.create({
   muted: { color: palette.muted, fontSize: fontSize.body },
   issued: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
-  issuedText: { fontSize: fontSize.caption, fontWeight: '700', color: palette.greenDark },
+  issuedText: { fontSize: fontSize.caption, fontWeight: '700', color: palette.navy },
   qrBox: { alignItems: 'center', paddingVertical: spacing.sm },
   ref: { textAlign: 'center', fontSize: 17, fontWeight: '600', letterSpacing: 1, color: palette.ink, fontVariant: ['tabular-nums'] },
   valid: { textAlign: 'center', fontSize: fontSize.small, color: palette.muted },

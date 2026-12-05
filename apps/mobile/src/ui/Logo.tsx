@@ -1,30 +1,28 @@
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
-import { palette } from '@diaspay/ui-tokens';
-import { svgA11y } from './svgA11y';
+import { Image } from 'react-native';
 
 /**
- * Logo DiasPayQR, repris de assets/logo.svg (et logo-inverse.svg avec `inverse`).
- * Normal : fond vert, repères jaunes. Inversé : fond ivoire, repères verts (pour fond vert).
+ * Logo DiasPayQR v2 (4 décembre 2026). Images dérivées du logo reçu (docs/maquette/charte-v2/logo) :
+ * valables pour l’application de test, remplacées par le SVG du client avant toute soumission aux boutiques.
+ *
+ * - `full` : logo complet, sur fond blanc ou très clair uniquement ;
+ * - `inverse` : logo complet sur fond bleu nuit (« Dias » en blanc) ;
+ * - `symbol` : symbole « P » seul.
+ *
+ * `size` est la hauteur affichée ; la largeur suit les proportions de l’image.
+ * Sans `accessibilityLabel`, le logo est décoratif (caché aux lecteurs d’écran).
  */
-export function Logo({ size = 72, inverse = false, accessibilityLabel }: { size?: number; inverse?: boolean; accessibilityLabel?: string }) {
-  const bg = inverse ? palette.ivory : palette.green;
-  const stroke = inverse ? palette.green : palette.yellow;
-  const fill = inverse ? palette.green : '#FFFFFF';
-  return (
-    <Svg width={size} height={size} viewBox="0 0 160 160" {...svgA11y(accessibilityLabel)}>
-      <Rect width={160} height={160} rx={36} fill={bg} />
-      <G fill="none" stroke={stroke} strokeWidth={7}>
-        <Rect x={24} y={24} width={36} height={36} rx={6} />
-        <Rect x={100} y={24} width={36} height={36} rx={6} />
-        <Rect x={24} y={100} width={36} height={36} rx={6} />
-      </G>
-      <G fill={fill}>
-        <Rect x={36} y={36} width={12} height={12} />
-        <Rect x={112} y={36} width={12} height={12} />
-        <Rect x={36} y={112} width={12} height={12} />
-      </G>
-      <Circle cx={118} cy={118} r={24} fill={palette.red} />
-      <Path d="M106 118l9 9 16-18" fill="none" stroke="#FFFFFF" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
+const SOURCES = {
+  full: { src: require('../../assets/brand/logo.png'), ratio: 2126 / 689 },
+  inverse: { src: require('../../assets/brand/logo-inverse.png'), ratio: 2126 / 689 },
+  symbol: { src: require('../../assets/brand/symbol.png'), ratio: 667 / 628 },
+} as const;
+
+export type LogoVariant = keyof typeof SOURCES;
+
+export function Logo({ size = 72, variant = 'symbol', accessibilityLabel }: { size?: number; variant?: LogoVariant; accessibilityLabel?: string }) {
+  const { src, ratio } = SOURCES[variant];
+  const a11y = accessibilityLabel
+    ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel }
+    : { accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const };
+  return <Image source={src} style={{ height: size, width: Math.round(size * ratio) }} resizeMode="contain" {...a11y} />;
 }

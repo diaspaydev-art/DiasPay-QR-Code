@@ -70,16 +70,16 @@ function ConsumerHome() {
         {/* Lot E (T4) : lecteur d’un QR de présentation en magasin (F9-02b). */}
         <Pressable accessibilityRole="button" accessibilityLabel={t('scanQrTitle')} onPress={() => router.push('/store/scan')}
           style={({ pressed }) => [st.scanBtn, pressed ? { opacity: 0.85 } : null]}>
-          <Icon name="qr" size={20} color={palette.green} />
+          <Icon name="qr" size={20} color={palette.navy} />
           <Text style={st.scanText}>{t('scanQr')}</Text>
         </Pressable>
       </View>
 
       {banner ? (
         <Pressable accessibilityRole="button" onPress={() => router.push(banner.to)} style={st.banner}>
-          <Icon name="shield" size={22} color={palette.greenDark} />
+          <Icon name="shield" size={22} color={palette.navy} />
           <Text style={st.bannerText}>{banner.text}</Text>
-          <Icon name="chevron" size={20} color={palette.greenDark} />
+          <Icon name="chevron" size={20} color={palette.navy} />
         </Pressable>
       ) : null}
 
@@ -126,24 +126,24 @@ function NewRequestButton({ onPress }: { onPress: () => void }) {
   const { t } = useI18n();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={t('newNeed')} onPress={onPress} style={({ pressed }) => [st.newBtn, pressed ? { opacity: 0.85 } : null]}>
-      <Icon name="plus" size={22} color={palette.green} />
+      <Icon name="plus" size={22} color={palette.navy} />
       <Text style={st.newText}>{t('newNeed')}</Text>
     </Pressable>
   );
 }
 
 const st = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.greenTint, borderRadius: 12, padding: spacing.md, minHeight: 44 },
-  bannerText: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.greenDark, fontWeight: '600' },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.sky, borderRadius: 12, padding: spacing.md, minHeight: 44 },
+  bannerText: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.navy, fontWeight: '600' },
   hello: { fontSize: 30, fontWeight: '800', color: palette.ink, letterSpacing: -0.3 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  scanBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 44, paddingHorizontal: spacing.lg, borderRadius: 22, borderWidth: 1.5, borderColor: palette.green },
-  scanText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.green },
+  scanBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 44, paddingHorizontal: spacing.lg, borderRadius: 22, borderWidth: 1.5, borderColor: palette.navy },
+  scanText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.navy },
   sub: { fontSize: fontSize.body, color: palette.muted },
-  toPay: { borderWidth: 1.5, borderColor: palette.green, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, backgroundColor: '#FFFFFF' },
+  toPay: { borderWidth: 1.5, borderColor: palette.navy, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, backgroundColor: palette.card },
   toPayHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
   toPayTitle: { flex: 1, fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   toPayAmount: { fontSize: 32, fontWeight: '800', color: palette.ink, letterSpacing: -0.5 },
-  newBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.green },
-  newText: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.green },
+  newBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.navy },
+  newText: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.navy },
 });

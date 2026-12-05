@@ -54,7 +54,7 @@ export function DateField({ label, value, onChange, minimumDate, error, placehol
         <Modal visible={open} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={() => setOpen(false)}>
           <View style={st.backdrop}>
             <View style={st.sheet}>
-              <DateTimePicker mode="date" display="inline" value={temp} minimumDate={min} onChange={onPicked} locale={locale === 'fr' ? 'fr-FR' : 'en-GB'} accentColor={palette.green} />
+              <DateTimePicker mode="date" display="inline" value={temp} minimumDate={min} onChange={onPicked} locale={locale === 'fr' ? 'fr-FR' : 'en-GB'} accentColor={palette.navy} />
               <Pressable accessibilityRole="button" style={st.done} onPress={() => { onChange(toIso(temp)); setOpen(false); }}>
                 <Text style={st.doneText}>{t('ok')}</Text>
               </Pressable>

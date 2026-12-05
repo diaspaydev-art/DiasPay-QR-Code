@@ -1,0 +1,11 @@
+DiasPayQR - maquettes v2 (identité visuelle validée le 4 décembre 2026)
+
+00  Planche d'ensemble des 63 écrans mobiles
+01  Identité visuelle v2 : charte, lancement, connexion, accueil
+02  Écrans mobiles, par parcours (F01 démarrage ... F10 témoins), image en double résolution
+03  Prototypes cliquables, état initial seulement (les autres états se voient dans le canevas)
+04  Bureau de contrôle : tableau de bord et écrans de traitement
+05  Schémas de parcours
+
+Les chiffres et les noms affichés sont fictifs, pour la démonstration.
+Les logos sont dérivés de l'image reçue ; le logo vectoriel du client les remplacera.

@@ -29,7 +29,7 @@ export function ProviderHome(): ReactNode {
       <View style={{ gap: spacing.sm }}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('newSale')} onPress={() => router.push(allowed ? '/sale/new' : '/levels')}
           style={({ pressed }) => [st.newBtn, pressed ? { opacity: 0.85 } : null]}>
-          <Icon name="qr" size={22} color="#FFFFFF" />
+          <Icon name="qr" size={22} color={palette.card} />
           <Text style={st.newText}>{t('newSale')}</Text>
         </Pressable>
         <Button tone="secondary" label={t('newPaymentRequest')} onPress={() => router.push(allowed ? '/provider/new' : '/levels')} />
@@ -56,10 +56,10 @@ const st = StyleSheet.create({
   name: { fontSize: 30, fontWeight: '800', color: palette.ink, letterSpacing: -0.3 },
   sub: { fontSize: fontSize.body, color: palette.muted },
   tiles: { flexDirection: 'row', gap: spacing.sm },
-  tile: { flex: 1, borderRadius: radius.lg, backgroundColor: '#F1F2EF', padding: spacing.lg, gap: 4 },
-  tileOn: { backgroundColor: palette.greenTint },
+  tile: { flex: 1, borderRadius: radius.lg, backgroundColor: palette.neutralTint, padding: spacing.lg, gap: 4 },
+  tileOn: { backgroundColor: palette.sky },
   tileLabel: { fontSize: fontSize.small + 1, color: palette.muted },
   tileValue: { fontSize: 26, fontWeight: '800', color: palette.ink },
-  newBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 52, borderRadius: radius.md, backgroundColor: palette.green },
-  newText: { fontSize: fontSize.body + 2, fontWeight: '700', color: '#FFFFFF' },
+  newBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 52, borderRadius: radius.md, backgroundColor: palette.navy },
+  newText: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.card },
 });

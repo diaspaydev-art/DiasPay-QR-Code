@@ -113,7 +113,7 @@ export default function Scan() {
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={torch ? t('torchOff') : t('torchOn')} accessibilityState={{ selected: torch }}
               onPress={() => setTorch((v) => !v)} style={[st.torch, { top: insets.top + spacing.sm }, torch ? { backgroundColor: palette.yellow } : null]}>
-              <Icon name="bolt" size={22} color={torch ? palette.ink : '#FFFFFF'} />
+              <Icon name="bolt" size={22} color={torch ? palette.ink : palette.card} />
             </Pressable>
           </>
         ) : (
@@ -193,17 +193,17 @@ const st = StyleSheet.create({
   top: { backgroundColor: palette.ink, justifyContent: 'center' },
   frameWrap: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   frame: { width: FRAME, height: FRAME },
-  hint: { color: '#FFFFFF', fontSize: fontSize.small, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
-  torch: { position: 'absolute', right: spacing.lg, width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  hint: { color: palette.card, fontSize: fontSize.small, textShadowColor: semantic.scrim, textShadowRadius: 4 },
+  torch: { position: 'absolute', right: spacing.lg, width: touchTarget, height: touchTarget, borderRadius: touchTarget / 2, backgroundColor: semantic.scrimButton, alignItems: 'center', justifyContent: 'center' },
   notice: { padding: spacing.xl, gap: spacing.md },
-  noticeTitle: { color: '#FFFFFF', fontSize: fontSize.title, fontWeight: '700' },
-  noticeText: { color: '#FFFFFF', fontSize: fontSize.body, lineHeight: 22 },
+  noticeTitle: { color: palette.card, fontSize: fontSize.title, fontWeight: '700' },
+  noticeText: { color: palette.card, fontSize: fontSize.body, lineHeight: 22 },
   bottom: { padding: spacing.xl, gap: spacing.md },
   manualToggle: { minHeight: touchTarget, justifyContent: 'center' },
-  manualToggleText: { color: palette.green, fontSize: fontSize.body, fontWeight: '600' },
+  manualToggleText: { color: palette.navy, fontSize: fontSize.body, fontWeight: '600' },
   sheet: {
-    position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20,
-    padding: spacing.xl, gap: spacing.md, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: -4 }, elevation: 12,
+    position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: palette.card, borderTopLeftRadius: 20, borderTopRightRadius: 20,
+    padding: spacing.xl, gap: spacing.md, shadowColor: palette.black, shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: -4 }, elevation: 12,
   },
   sheetTitle: { fontSize: 22, fontWeight: '700', color: palette.ink },
   sheetMuted: { fontSize: fontSize.small, color: palette.muted, lineHeight: 18 },

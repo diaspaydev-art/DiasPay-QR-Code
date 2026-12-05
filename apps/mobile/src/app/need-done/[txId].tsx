@@ -26,7 +26,7 @@ export default function NeedDone() {
   return (
     <Screen scroll={false} footer={<Button label={t('goToList')} onPress={goToList} />}>
       <View style={st.center}>
-        <View style={st.check}><Icon name="check" size={40} color="#fff" /></View>
+        <View style={st.check}><Icon name="check" size={40} color={palette.card} /></View>
         <Text style={st.title} accessibilityRole="header">{t('submittedTitle')}</Text>
         <Text style={st.text}>{active ? t('submittedActiveText') : t('submittedText')}</Text>
       </View>
@@ -36,7 +36,7 @@ export default function NeedDone() {
 
 const st = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  check: { width: 80, height: 80, borderRadius: 40, backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 80, height: 80, borderRadius: 40, backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '700', color: palette.ink },
   text: { fontSize: fontSize.body, color: palette.muted, textAlign: 'center', lineHeight: 22 },
 });

@@ -54,9 +54,9 @@ export function RequesterDashboard({ focus }: { focus?: string } = {}): ReactNod
 
 const st = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: spacing.sm },
-  tile: { flex: 1, borderWidth: 1.5, borderColor: palette.line, borderRadius: radius.lg, padding: spacing.md, minHeight: 72, backgroundColor: '#FFFFFF' },
-  tileOn: { borderColor: palette.green, backgroundColor: '#F2F7F2' },
+  tile: { flex: 1, borderWidth: 1.5, borderColor: palette.line, borderRadius: radius.lg, padding: spacing.md, minHeight: 72, backgroundColor: palette.card },
+  tileOn: { borderColor: palette.navy, backgroundColor: palette.sky },
   count: { fontSize: 26, fontWeight: '800', color: palette.ink },
   label: { fontSize: fontSize.small + 1, fontWeight: '600', color: palette.ink },
-  on: { color: palette.green },
+  on: { color: palette.navy },
 });

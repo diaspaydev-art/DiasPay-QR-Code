@@ -124,10 +124,10 @@ export default function NeedPlan() {
       </View>
 
       <View style={st.sum} accessibilityLiveRegion="polite">
-        <View style={[st.sumIcon, { backgroundColor: gap === 0 ? palette.greenTint : semantic.errorTint }]}>
-          <Icon name={gap === 0 ? 'check' : 'alert'} size={14} color={gap === 0 ? palette.green : semantic.error} />
+        <View style={[st.sumIcon, { backgroundColor: gap === 0 ? palette.sky : semantic.errorTint }]}>
+          <Icon name={gap === 0 ? 'check' : 'alert'} size={14} color={gap === 0 ? palette.navy : semantic.error} />
         </View>
-        <Text style={[st.sumText, { color: gap === 0 ? palette.greenDark : semantic.error }]}>
+        <Text style={[st.sumText, { color: gap === 0 ? palette.navy : semantic.error }]}>
           {t('plan_sum_ok', { sum: n(total - gap), total: m(total) })}
           {gap > 0 ? ` ${t('plan_sum_under', { gap: m(gap) })}` : gap < 0 ? ` ${t('plan_sum_over', { gap: m(-gap) })}` : ''}
         </Text>
@@ -175,8 +175,8 @@ const st = StyleSheet.create({
   fieldLabel: { fontSize: fontSize.small, fontWeight: '700', color: palette.ink },
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  stepBtn: { width: touchTarget, height: touchTarget, borderRadius: 22, borderWidth: 1.5, borderColor: palette.green, alignItems: 'center', justifyContent: 'center' },
-  stepTxt: { fontSize: 22, color: palette.green, fontWeight: '600' },
+  stepBtn: { width: touchTarget, height: touchTarget, borderRadius: 22, borderWidth: 1.5, borderColor: palette.navy, alignItems: 'center', justifyContent: 'center' },
+  stepTxt: { fontSize: 22, color: palette.navy, fontWeight: '600' },
   stepValue: { minWidth: 32, textAlign: 'center', fontSize: fontSize.title, fontWeight: '700', color: palette.ink },
   trRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 64, paddingVertical: spacing.md, borderTopWidth: 1, borderTopColor: palette.line },
   trTitle: { fontSize: fontSize.body, fontWeight: '600', color: palette.ink },
@@ -188,7 +188,7 @@ const st = StyleSheet.create({
   sumText: { flex: 1, fontSize: fontSize.small, fontWeight: '700' },
   error: { fontSize: fontSize.caption, color: semantic.error },
   note: { fontSize: fontSize.small, color: palette.muted, lineHeight: 19 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,35,26,0.4)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: semantic.overlay },
   sheet: { backgroundColor: semantic.background, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.xl, gap: spacing.md },
   sheetTitle: { fontSize: fontSize.title, fontWeight: '700', color: palette.ink },
 });

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { useRequestViewQuery } from '@/state/queries';
 import { payPhase } from '@/features/request/payment';
@@ -32,7 +32,7 @@ export default function PaymentStatus() {
         <TopBar title={t('paymentTitle')} onBack={() => router.replace(`/request/${v.trancheId}`)} />
         <View style={st.hero} accessibilityLiveRegion="polite">
           <Logo size={88} accessibilityLabel={t('appName')} />
-          <View style={st.check}><Icon name="check" size={36} color="#FFFFFF" /></View>
+          <View style={st.check}><Icon name="check" size={36} color={palette.card} /></View>
           <Text style={st.heroTitle} accessibilityRole="header">{t(v.trancheCount > 1 ? 'instalmentPaid' : 'requestPaid')}</Text>
           <Text style={st.heroAmount}>{amount}</Text>
           {paidAt ? <Text style={st.muted}>{t('paidOn', { date: dateTime(paidAt) })}</Text> : null}
@@ -46,7 +46,7 @@ export default function PaymentStatus() {
     return (
       <Screen footer={<Button label={t('retryPayment')} onPress={() => router.replace(`/pay/${v.trancheId}`)} />}>
         <TopBar title={t('paymentTitle')} onBack={() => router.replace(`/request/${v.trancheId}`)} />
-        <View style={st.failIcon}><Icon name="alert" size={40} color="#9B1C1C" /></View>
+        <View style={st.failIcon}><Icon name="alert" size={40} color={semantic.errorIcon} /></View>
         <Text style={st.title} accessibilityRole="header">{t('paymentFailedTitle')}</Text>
         <Banner tone="error" text={t('paymentFailedText')} />
       </Screen>
@@ -87,7 +87,7 @@ function Step({ label, sub, done, current, last }: { label: string; sub?: string
 
 const st = StyleSheet.create({
   hero: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.xl },
-  check: { width: 64, height: 64, borderRadius: 32, backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 64, height: 64, borderRadius: 32, backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontSize: fontSize.headline + 2, fontWeight: '800', color: palette.ink },
   heroAmount: { fontSize: 34, fontWeight: '800', color: palette.ink },
   failIcon: { paddingTop: spacing.lg },
@@ -96,11 +96,11 @@ const st = StyleSheet.create({
   steps: { marginTop: spacing.md },
   step: { flexDirection: 'row', gap: spacing.md },
   rail: { alignItems: 'center', width: 22 },
-  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: palette.disabled, backgroundColor: '#FFFFFF', marginTop: 3 },
-  dotDone: { backgroundColor: palette.green, borderColor: palette.green },
-  dotCurrent: { borderColor: palette.green, borderWidth: 4 },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: palette.disabled, backgroundColor: palette.card, marginTop: 3 },
+  dotDone: { backgroundColor: palette.navy, borderColor: palette.navy },
+  dotCurrent: { borderColor: palette.navy, borderWidth: 4 },
   line: { flex: 1, width: 2, backgroundColor: palette.line, marginTop: 2 },
-  lineDone: { backgroundColor: palette.green },
+  lineDone: { backgroundColor: palette.navy },
   stepLabel: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   stepFuture: { fontWeight: '400', color: palette.muted },
   muted: { fontSize: fontSize.small, color: palette.muted },

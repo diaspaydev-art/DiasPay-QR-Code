@@ -1,74 +1,76 @@
 import { describe, expect, it } from 'vitest';
-import { backoffice, chips, statusDot, contrastRatio, disabledSurface, neutralTint, palette, semantic } from '../src';
+import { backoffice, callouts, chart, chips, contrastRatio, neutralTint, palette, semantic, statusDot } from '../src';
 
+// Charte v2 (4 décembre 2026). Texte courant : 4,5:1 au moins ; éléments graphiques : 3:1 au moins.
 describe('contraste WCAG AA (4,5 minimum pour le texte courant)', () => {
   const pairs: Array<[string, string, string]> = [
-    ['texte sur fond', semantic.text, semantic.background],
-    ['texte atténué sur fond', semantic.textMuted, semantic.background],
-    ['texte atténué sur carte', semantic.textMuted, semantic.surface],
-    ['blanc sur vert', semantic.onPrimary, semantic.primary],
-    ['encre sur jaune', semantic.onAccent, semantic.accent],
-    ['vert sur ivoire', palette.green, palette.ivory],
-    ['rouge de marque sur ivoire', palette.red, palette.ivory],
-    ['puce active', chips.active.fg, chips.active.bg],
-    ['puce en attente', chips.pending.fg, chips.pending.bg],
-    ['puce brouillon', chips.draft.fg, chips.draft.bg],
-    ['puce erreur', chips.error.fg, chips.error.bg],
-    ['ivoire sur encre (scan)', palette.ivory, palette.ink],
-    // Lot 1 : libellés de statut sans pastille (texte sur le fond de l’écran ou d’une ligne blanche).
-    ['statut actif sur ivoire', chips.active.fg, palette.ivory],
-    ['statut en attente sur ivoire', chips.pending.fg, palette.ivory],
-    ['statut brouillon sur ivoire', chips.draft.fg, palette.ivory],
-    ['statut erreur sur ivoire', chips.error.fg, palette.ivory],
-    ['statut en attente sur blanc', chips.pending.fg, palette.card],
-    // Lot 1 : contrôle segmenté, champs, lancement.
-    ['segment inactif (encre sur beige)', semantic.text, neutralTint],
-    ['segment actif (blanc sur vert)', '#FFFFFF', palette.green],
-    ['saisie (encre sur blanc)', semantic.text, semantic.surface],
-    ['message d’erreur de champ sur ivoire', semantic.error, palette.ivory],
-    ['bouton désactivé (atténué sur beige)', palette.muted, neutralTint],
-    // Lot 3 : création d’un besoin.
-    ['choix indisponible (atténué sur beige clair)', palette.muted, disabledSurface],
-    ['somme exacte (vert foncé sur ivoire)', palette.greenDark, palette.ivory],
-    ['écart de somme (erreur sur ivoire)', semantic.error, palette.ivory],
-    ['bandeau d’envoi (vert foncé sur vert pâle)', chips.active.fg, chips.active.bg],
-    ['message bref (ivoire sur encre)', palette.ivory, palette.ink],
-    ['retirer une pièce (rouge de marque sur ivoire)', palette.red, palette.ivory],
-    // Lot 5 : bureau de contrôle (web).
+    ['texte sur fond d’écran', semantic.text, semantic.background],
+    ['texte sur carte', semantic.text, semantic.surface],
+    ['texte secondaire sur fond d’écran', semantic.textMuted, semantic.background],
+    ['texte secondaire sur carte', semantic.textMuted, semantic.surface],
+    ['texte secondaire sur ciel', semantic.textMuted, palette.sky],
+    ['blanc sur bleu nuit (bouton principal)', semantic.onPrimary, semantic.primary],
+    ['blanc sur bleu nuit appuyé', semantic.onPrimary, semantic.primaryPressed],
+    ['bleu nuit sur jaune (bouton d’appel)', semantic.onAccent, semantic.accent],
+    ['bleu nuit sur blanc (titres, bouton secondaire)', palette.navy, palette.card],
+    ['bleu nuit sur fond d’écran', palette.navy, palette.background],
+    ['bleu nuit sur ciel (choix sélectionné)', palette.navy, palette.sky],
+    ['lien bleu action sur blanc', semantic.link, palette.card],
+    ['lien bleu action sur fond d’écran', semantic.link, palette.background],
+    ['vert « payée » sur blanc', semantic.success, palette.card],
+    ['erreur sur blanc', semantic.error, palette.card],
+    ['erreur sur fond d’écran', semantic.error, palette.background],
+    ['blanc sur rouge de refus (bouton)', palette.card, palette.redText],
+    ['jaune sur bleu nuit (« QR », compteurs, bouton jaune)', palette.yellow, palette.navy],
+    ['segment inactif (bleu nuit sur gris clair)', palette.navy, neutralTint],
+    ...Object.entries(chips).map(([k, c]): [string, string, string] => [`pastille de statut ${k}`, c.fg, c.bg]),
+    ...Object.entries(callouts).map(([k, c]): [string, string, string] => [`encadré ${k}`, c.fg, c.bg]),
+    // Bureau de contrôle.
     ['tableau : texte sur ligne choisie', semantic.text, backoffice.rowSelected],
-    ['tableau : texte atténué sur ligne choisie', semantic.textMuted, backoffice.rowSelected],
-    ['lien « Voir » (vert sur blanc)', palette.green, palette.card],
-    ['bouton Rejeter (rouge de marque sur blanc)', palette.red, palette.card],
-    ['validations en attente sur blanc', chips.pending.fg, palette.card],
-    ['contrôle en attention sur blanc', chips.pending.fg, palette.card],
-    ['contrôle en échec sur blanc', semantic.error, palette.card],
-    ['bandeau chaîne vérifiée (vert foncé sur vert pâle)', chips.active.fg, chips.active.bg],
-    ['bandeau chaîne rompue (erreur sur rose)', chips.error.fg, chips.error.bg],
-    ['navigation active (vert foncé sur vert pâle)', palette.greenDark, palette.greenTint],
-    ['empreinte (chasse fixe sur ivoire)', backoffice.hashText, palette.ivory],
-    ['empreinte (chasse fixe sur blanc)', backoffice.hashText, palette.card],
+    ['tableau : texte secondaire sur ligne choisie', semantic.textMuted, backoffice.rowSelected],
+    ['empreinte sur blanc', backoffice.hashText, palette.card],
+    ['empreinte sur fond d’écran', backoffice.hashText, palette.background],
     ['légende du visionneur', semantic.textMuted, backoffice.viewerBg],
-    ['bouton désactivé (blanc sur gris)', semantic.text, neutralTint],
+    ['menu : blanc sur bleu nuit', palette.card, backoffice.sideBg],
+    ['menu : titre de section sur bleu nuit', backoffice.sideSection, backoffice.sideBg],
+    ['menu : texte secondaire sur bleu nuit', backoffice.sideMuted, backoffice.sideBg],
   ];
   it.each(pairs)('%s', (_name, fg, bg) => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
-describe('contraste WCAG AA (3 minimum pour le texte de grande taille et les éléments graphiques)', () => {
+describe('contraste WCAG AA (3 minimum pour les éléments graphiques)', () => {
   const pairs: Array<[string, string, string]> = [
-    ['« QR » jaune sur vert (34 px gras, lancement)', palette.yellow, palette.green],
-    ['icône biométrie verte sur vert pâle', palette.green, palette.greenTint],
-    ['point actif du StepDots sur ivoire', palette.green, palette.ivory],
-    // Lot 5 : éléments graphiques du bureau de contrôle.
-    ['anneau de focus sur ivoire', backoffice.focusRing, palette.ivory],
-    ['anneau de focus sur blanc', backoffice.focusRing, palette.card],
-    ['anneau de focus sur vert pâle (navigation active)', backoffice.focusRing, palette.greenTint],
-    ['filet des champs sur blanc (bordure de saisie)', palette.muted, palette.card],
-    // Le point jaune « en attente » est décoratif (le mot porte l’information) : pas d’exigence de contraste.
-    ['point actif sur blanc', statusDot.active, palette.card],
+    ['icône d’erreur sur blanc', semantic.errorIcon, palette.card],
+    ['icône d’erreur sur rouge clair', semantic.errorIcon, palette.errorTint],
+    ['point « vérifié » sur blanc', statusDot.active, palette.card],
+    ['point « à examiner » sur blanc', statusDot.review, palette.card],
+    ['point « erreur » sur blanc', statusDot.error, palette.card],
+    ['point désactivé sur blanc', statusDot.draft, palette.card],
+    ['icône bleu nuit sur pastille ciel', palette.navy, palette.sky],
+    ['segment actif de la barre de progression', palette.navy, palette.background],
+    ['contour bleu nuit du focus sur fond clair', palette.navy, palette.background],
+    ['anneau de focus clair sur bleu nuit', palette.focus, palette.navy],
+    ['trait jaune de l’onglet actif sur bleu nuit', palette.yellow, palette.navy],
   ];
   it.each(pairs)('%s', (_name, fg, bg) => {
     expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('règles de la charte', () => {
+  it('jamais de texte jaune sur fond clair : le jaune est sous 3:1 sur blanc, décor seulement', () => {
+    expect(contrastRatio(palette.yellow, palette.card)).toBeLessThan(3);
+  });
+
+  it('anneau de focus #8FB0F0 : sous 3:1 sur fond clair, il est doublé d’un contour bleu nuit (voir le test ci-dessus)', () => {
+    expect(contrastRatio(palette.focus, palette.card)).toBeLessThan(3);
+  });
+
+  it('graphiques : quatre couleurs dans l’ordre validé ; seule la première atteint 3:1, les valeurs sont donc toujours écrites', () => {
+    expect(chart).toEqual(['#257DE0', '#F47230', '#00B894', '#F2A600']);
+    expect(contrastRatio(chart[0], palette.card)).toBeGreaterThanOrEqual(3);
+    expect(chart.slice(1).every((c) => contrastRatio(c, palette.card) < 3)).toBe(true);
   });
 });

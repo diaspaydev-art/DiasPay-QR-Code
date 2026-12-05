@@ -78,7 +78,7 @@ export default function NeedProvider() {
         })}
         {results && results.length === 0 ? <Text style={st.empty}>{t('noProviderFound')}</Text> : null}
         <Pressable accessibilityRole="button" onPress={() => { setName(query); setInvite(true); }} style={st.invite}>
-          <View style={st.inviteRow}><Icon name="plus" size={18} color={palette.green} /><Text style={st.inviteText}>{t('inviteProvider')}</Text></View>
+          <View style={st.inviteRow}><Icon name="plus" size={18} color={palette.navy} /><Text style={st.inviteText}>{t('inviteProvider')}</Text></View>
         </Pressable>
       </View>
 
@@ -107,9 +107,9 @@ const st = StyleSheet.create({
   name: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.caption, color: palette.muted, marginTop: 2 },
   empty: { fontSize: fontSize.small, color: palette.muted, paddingVertical: spacing.sm },
-  invite: { minHeight: touchTarget + 4, borderWidth: 1.5, borderStyle: 'dashed', borderColor: palette.green, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  inviteText: { fontSize: fontSize.small + 1, fontWeight: '700', color: palette.green },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,35,26,0.4)' },
+  invite: { minHeight: touchTarget + 4, borderWidth: 1.5, borderStyle: 'dashed', borderColor: palette.navy, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  inviteText: { fontSize: fontSize.small + 1, fontWeight: '700', color: palette.navy },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: semantic.overlay },
   sheet: { backgroundColor: semantic.background, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.xl, gap: spacing.md },
   sheetTitle: { fontSize: fontSize.title, fontWeight: '700', color: palette.ink },
 });

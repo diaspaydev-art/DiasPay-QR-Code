@@ -84,7 +84,7 @@ export default function StoreScan() {
       <View style={st.head}>
         <Text style={st.title} accessibilityRole="header">{t('scanQrTitle')}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('scanClose')} hitSlop={12} onPress={() => router.back()}>
-          <Icon name="close" size={26} color="#FFFFFF" />
+          <Icon name="close" size={26} color={palette.card} />
         </Pressable>
       </View>
       <View style={st.body}>
@@ -114,7 +114,7 @@ export default function StoreScan() {
           </View>
         ) : (
           <View style={st.noteRow}>
-            <Icon name="shield" size={16} color="#CFE3D6" />
+            <Icon name="shield" size={16} color={palette.sky} />
             <Text style={st.note}>{t('storeScanNote')}</Text>
           </View>
         )}
@@ -122,7 +122,7 @@ export default function StoreScan() {
       {cameraOn ? (
         <Pressable accessibilityRole="button" accessibilityLabel={torch ? t('torchOff') : t('torchOn')} accessibilityState={{ selected: torch }}
           onPress={() => setTorch((v) => !v)} style={[st.torch, torch ? { backgroundColor: palette.yellow } : null]}>
-          <Icon name="bolt" size={26} color={torch ? palette.ink : '#FFFFFF'} />
+          <Icon name="bolt" size={26} color={torch ? palette.ink : palette.card} />
         </Pressable>
       ) : null}
     </View>
@@ -130,16 +130,16 @@ export default function StoreScan() {
 }
 
 const st = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#101412' },
+  screen: { flex: 1, backgroundColor: palette.ink },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },
-  title: { fontSize: 22, fontWeight: '700', color: '#FFFFFF' },
+  title: { fontSize: 22, fontWeight: '700', color: palette.card },
   body: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.xl, paddingHorizontal: spacing.xl },
-  lead: { fontSize: fontSize.body + 3, lineHeight: 26, color: '#FFFFFF', textAlign: 'center' },
+  lead: { fontSize: fontSize.body + 3, lineHeight: 26, color: palette.card, textAlign: 'center' },
   frame: { width: FRAME, height: FRAME },
-  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: '#FFFFFF' },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: palette.card },
   line: { position: 'absolute', left: 16, right: 16, bottom: 26, height: 3, borderRadius: 2, backgroundColor: palette.yellow },
   noteRow: { flexDirection: 'row', gap: spacing.sm, maxWidth: 320 },
-  note: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: '#E3E7E4' },
-  message: { fontSize: fontSize.body + 1, lineHeight: 23, color: '#FFFFFF', textAlign: 'center', maxWidth: 320 },
-  torch: { alignSelf: 'center', marginBottom: spacing.xl, width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#2A2F2C' },
+  note: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: palette.neutralTint },
+  message: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.card, textAlign: 'center', maxWidth: 320 },
+  torch: { alignSelf: 'center', marginBottom: spacing.xl, width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.ink },
 });

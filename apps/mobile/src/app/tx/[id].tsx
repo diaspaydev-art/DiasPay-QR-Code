@@ -79,8 +79,8 @@ const settled = (tx: Transaction, tr: Tranche) =>
   (tr.status === 'PAID' || tr.status === 'REFUNDED') && (tx.settlementMode === 'DIRECT' || tr.fundsState !== 'HELD');
 
 const dotColor = (tx: Transaction, tr: Tranche) =>
-  tr.onHold ? palette.red
-  : settled(tx, tr) || tr.status === 'PAID' ? palette.green
+  tr.onHold ? palette.redText
+  : settled(tx, tr) || tr.status === 'PAID' ? palette.navy
   : tr.status === 'SUBMITTED' || tr.status === 'INFO_REQUESTED' || tr.status === 'ACCEPTED' ? palette.yellow
   : palette.disabled;
 
@@ -117,7 +117,7 @@ function TrancheItem({ tx, tr, last }: { tx: Transaction; tr: Tranche; last: boo
     <View style={st.item}>
       <View style={st.rail}>
         <View style={[st.dot, { backgroundColor: dotColor(tx, tr) }]}>
-          {settled(tx, tr) ? <Icon name="check" size={16} color="#fff" /> : <Text style={[st.dotText, { color: dotColor(tx, tr) === palette.yellow ? palette.ink : '#fff' }]}>{tr.seq}</Text>}
+          {settled(tx, tr) ? <Icon name="check" size={16} color={palette.card} /> : <Text style={[st.dotText, { color: dotColor(tx, tr) === palette.yellow ? palette.ink : palette.card }]}>{tr.seq}</Text>}
         </View>
         {last ? null : <View style={st.line} />}
       </View>

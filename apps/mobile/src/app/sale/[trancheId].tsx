@@ -89,7 +89,7 @@ export default function SaleScreen() {
     return (
       <Screen footer={<Button label={t('newSale')} onPress={again} />}>
         <View style={st.done}>
-          <View style={[st.badge, { backgroundColor: palette.green }]}><Icon name="check" size={40} color="#FFFFFF" /></View>
+          <View style={[st.badge, { backgroundColor: palette.navy }]}><Icon name="check" size={40} color={palette.card} /></View>
           <Text style={st.title} accessibilityRole="header">{t('salePaid')}</Text>
           <Text style={st.amount}>{amount}</Text>
           {tr?.paidAt ? <Text style={st.sub}>{t('salePaidAt', { time: formatClock(tr.paidAt, locale) })}</Text> : null}
@@ -107,7 +107,7 @@ export default function SaleScreen() {
         </View>
       }>
         <View style={st.done}>
-          <View style={[st.badge, { backgroundColor: palette.muted }]}><Icon name="close" size={36} color="#FFFFFF" /></View>
+          <View style={[st.badge, { backgroundColor: palette.muted }]}><Icon name="close" size={36} color={palette.card} /></View>
           <Text style={st.title} accessibilityRole="header">{rejected ? t('saleRejected') : t('saleCancelled')}</Text>
           <Text style={st.amount}>{amount}</Text>
           <Text style={st.sub}>{rejected ? t('saleRejectedText') : t('saleClosedText')}</Text>
@@ -140,7 +140,7 @@ export default function SaleScreen() {
             <Text style={st.sub}>{qr && left > 0 ? t('qrRenewIn', { s: left }) : t('qrRenewing')}</Text>
           </View>
           <View style={st.note}>
-            <Icon name="shield" size={18} color={palette.green} />
+            <Icon name="shield" size={18} color={palette.navy} />
             <Text style={st.noteText}>{t('qrNoLink')}</Text>
           </View>
         </>
@@ -153,9 +153,9 @@ export default function SaleScreen() {
 const st = StyleSheet.create({
   amount: { fontSize: 40, fontWeight: '800', color: palette.ink, letterSpacing: -0.5 },
   sub: { fontSize: fontSize.body, color: palette.muted },
-  qrBox: { alignSelf: 'center', padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: '#FFFFFF' },
+  qrBox: { alignSelf: 'center', padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card },
   renew: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
-  note: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.greenTint },
+  note: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.sky },
   noteText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
   done: { flex: 1, justifyContent: 'center', gap: spacing.md, paddingTop: 120 },
   badge: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },

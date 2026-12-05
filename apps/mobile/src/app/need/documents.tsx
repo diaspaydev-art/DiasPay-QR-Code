@@ -104,7 +104,7 @@ export default function NeedDocuments() {
           return (
             <View key={kind} style={st.kind}>
               <View style={st.kindHead}>
-                <Icon name="doc" size={22} color={palette.green} />
+                <Icon name="doc" size={22} color={palette.navy} />
                 <View style={{ flex: 1 }}>
                   <Text style={st.docTitle}>{label}</Text>
                   <Text style={st.docSub}>
@@ -112,7 +112,7 @@ export default function NeedDocuments() {
                     {used > 0 ? ` · ${t('filesCount', { n: used, max: maxFiles })}` : ''}
                   </Text>
                 </View>
-                {provided ? <View style={st.ok} accessibilityLabel={t('verified')}><Icon name="check" size={14} color={palette.green} /></View> : null}
+                {provided ? <View style={st.ok} accessibilityLabel={t('verified')}><Icon name="check" size={14} color={palette.navy} /></View> : null}
                 {used < maxFiles ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={t('addFrom', { doc: label })} style={st.smallBtn} onPress={() => setSheetFor(kind)}>
                     <Text style={st.smallBtnText}>{t('add')}</Text>
@@ -188,20 +188,20 @@ const st = StyleSheet.create({
   kindHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget },
   docTitle: { fontSize: fontSize.body, fontWeight: '600', color: palette.ink },
   docSub: { fontSize: fontSize.caption, color: palette.muted, marginTop: 2 },
-  ok: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.greenTint, alignItems: 'center', justifyContent: 'center' },
+  ok: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center' },
   file: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingLeft: 34 },
   thumb: { width: 40, height: 40, borderRadius: 8, backgroundColor: palette.line },
   thumbIcon: { width: 40, height: 40, borderRadius: 8, backgroundColor: semantic.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
   fileName: { fontSize: fontSize.small + 1, fontWeight: '500', color: palette.ink },
   bar: { height: 4, borderRadius: 2, backgroundColor: palette.line, marginTop: 6, overflow: 'hidden' },
-  barFill: { height: 4, backgroundColor: palette.green },
+  barFill: { height: 4, backgroundColor: palette.navy },
   textBtn: { minHeight: touchTarget, minWidth: touchTarget, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.xs },
-  removeText: { fontSize: fontSize.small, fontWeight: '700', color: palette.red },
-  retryText: { fontSize: fontSize.small, fontWeight: '700', color: palette.green },
-  smallBtn: { minHeight: touchTarget, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.green, justifyContent: 'center' },
-  smallBtnText: { fontSize: fontSize.small, fontWeight: '700', color: palette.green },
+  removeText: { fontSize: fontSize.small, fontWeight: '700', color: palette.redText },
+  retryText: { fontSize: fontSize.small, fontWeight: '700', color: palette.navy },
+  smallBtn: { minHeight: touchTarget, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.navy, justifyContent: 'center' },
+  smallBtnText: { fontSize: fontSize.small, fontWeight: '700', color: palette.navy },
   formats: { fontSize: fontSize.caption, color: palette.muted },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,35,26,0.4)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: semantic.overlay },
   sheet: { backgroundColor: semantic.background, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.xl, gap: spacing.sm },
   sheetTitle: { fontSize: fontSize.title, fontWeight: '700', color: palette.ink, marginBottom: spacing.sm },
 });

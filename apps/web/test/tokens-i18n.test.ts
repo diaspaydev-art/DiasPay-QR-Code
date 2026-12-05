@@ -17,12 +17,26 @@ describe('charte', () => {
   it('chaque couleur de la palette devient une variable CSS', () => {
     const vars = tokenVariables();
     for (const [k, v] of Object.entries(palette)) expect(Object.values(vars)).toContain(v), expect(Object.keys(vars).some((x) => x.includes(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)))).toBe(true);
-    expect(tokensCss()).toMatch(/^:root\{--c-green:#0A7C3E;/);
+    expect(tokensCss()).toMatch(/^:root\{--c-navy:#0B1A63;/);
   });
 
   it('aucune couleur recopiée dans les feuilles de style ni dans les composants', () => {
     const offenders = walk(src).filter((f) => /\.(css|tsx)$/.test(f)).filter((f) => /#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
+  });
+
+  it('charte v2 : graphiques (4 séries dans l’ordre validé), encadrés, Poppins embarquée avec sa licence, logo PNG', () => {
+    const vars = tokenVariables();
+    expect([1, 2, 3, 4].map((i) => vars[`--chart-${i}`])).toEqual(['#257DE0', '#F47230', '#00B894', '#F2A600']);
+    expect(vars['--callout-info-bg']).toBe(palette.sky);
+    const fonts = join(src, 'app', 'fonts');
+    for (const f of ['Poppins-SemiBold.woff2', 'Poppins-Bold.woff2', 'OFL.txt']) expect(readdirSync(fonts)).toContain(f);
+    expect(readFileSync(join(fonts, 'OFL.txt'), 'utf8')).toContain('SIL Open Font License, Version 1.1');
+    const layout = readFileSync(join(src, 'app', 'layout.tsx'), 'utf8');
+    expect(layout).toContain("variable: '--font-poppins'");
+    expect(layout).not.toMatch(/Poppins.*next\/font\/google/);
+    expect(readFileSync(join(src, 'components', 'Logo.tsx'), 'utf8')).toContain('@/assets/brand/logo.png');
+    expect(readdirSync(join(src, 'app'))).toEqual(expect.arrayContaining(['icon.png', 'apple-icon.png']));
   });
 
   it('aucun attribut style en ligne (bloqué par la CSP stricte)', () => {

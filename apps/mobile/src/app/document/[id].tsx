@@ -73,7 +73,7 @@ export default function DocumentViewer() {
 }
 
 const st = StyleSheet.create({
-  preview: { minHeight: 360, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: '#F1F2EF', overflow: 'hidden' },
+  preview: { minHeight: 360, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.neutralTint, overflow: 'hidden' },
   image: { width: '100%', height: 420 },
   placeholder: { flex: 1, minHeight: 360, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
   placeholderText: { fontSize: fontSize.body, color: palette.muted, textAlign: 'center', lineHeight: 21 },

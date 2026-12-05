@@ -88,6 +88,6 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   wait: { fontSize: fontSize.small + 1, color: palette.muted },
   link: { minHeight: 44, justifyContent: 'center' },
-  linkText: { fontSize: fontSize.small + 1, color: palette.green, fontWeight: '700' },
+  linkText: { fontSize: fontSize.small + 1, color: palette.navy, fontWeight: '700' },
   demo: { fontSize: fontSize.caption, color: palette.muted, textAlign: 'center' },
 });

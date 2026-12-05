@@ -67,14 +67,14 @@ export default function Reply() {
       <TopBar title={t('replyTitle')} />
       {question ? (
         <View style={st.question}>
-          <Icon name="message" size={18} color={palette.yellowDark} />
+          <Icon name="message" size={18} color={palette.navy} />
           <Text style={st.questionText}>{t('payerAsks', { name: firstName(r?.payer?.name) || t('actorCap_PAYER'), question: question.body })}</Text>
         </View>
       ) : <Banner text={t('noQuestion')} />}
       <Field label={t('answerLabel')} value={text} onChangeText={setText} multiline maxLength={2000} style={st.area} autoFocus />
       {pieces.map((p) => (
         <View key={p.id} style={st.piece}>
-          <Icon name="doc" size={22} color={palette.green} />
+          <Icon name="doc" size={22} color={palette.navy} />
           <Text style={st.pieceName} numberOfLines={1}>{p.name}</Text>
           <StatusLabel kind="active" label={t('pieceAdded')} />
         </View>
@@ -90,10 +90,10 @@ export default function Reply() {
 }
 
 const st = StyleSheet.create({
-  question: { flexDirection: 'row', gap: spacing.sm, backgroundColor: '#FFF6DD', borderRadius: radius.lg, padding: spacing.lg },
-  questionText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.yellowDark },
+  question: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.pendingTint, borderRadius: radius.lg, padding: spacing.lg },
+  questionText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.navy },
   area: { height: 130, textAlignVertical: 'top', paddingTop: 12 },
-  piece: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: '#FFFFFF' },
+  piece: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card },
   pieceName: { flex: 1, fontSize: fontSize.body + 1, color: palette.ink },
   note: { fontSize: fontSize.small, color: palette.muted, lineHeight: 19 },
 });

@@ -78,7 +78,7 @@ export default function Biometrics() {
     <Screen footer={footer} scroll={false}>
       <TopBar title={t('security')} subtitle={t('stepOf', { n: setupSteps(session).biometrics, total: setupSteps(session).total })} onBack={() => router.replace('/profile-setup')} />
       <View style={st.hero}>
-        <Icon name={bioIcon(kind)} size={72} color={palette.green} />
+        <Icon name={bioIcon(kind)} size={72} color={palette.navy} />
         <Text style={st.heading}>{t('secureTitle')}</Text>
         <Text style={st.text}>{t('secureText', { method: capitalize(method) })}</Text>
       </View>
@@ -92,7 +92,7 @@ const st = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '700', color: palette.ink },
   step: { fontSize: fontSize.small, color: palette.muted, marginTop: 2 },
   hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.md },
-  iconWrap: { width: 112, height: 112, borderRadius: 56, backgroundColor: palette.greenTint, alignItems: 'center', justifyContent: 'center' },
+  iconWrap: { width: 112, height: 112, borderRadius: 56, backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: 22, fontWeight: '700', color: palette.ink, textAlign: 'center', marginTop: spacing.sm },
   text: { fontSize: fontSize.body, lineHeight: 22, color: palette.muted, textAlign: 'center' },
 });

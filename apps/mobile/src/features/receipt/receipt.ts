@@ -1,6 +1,6 @@
 import type { Receipt, Tranche, Transaction } from '@diaspay/api-client';
 import { shortHash } from '@diaspay/domain';
-import { palette, semantic } from '@diaspay/ui-tokens';
+import { palette, semantic, tricolor } from '@diaspay/ui-tokens';
 
 // Reçu (H7) : lignes affichées, texte de partage et modèle HTML du PDF. Logique pure, testée.
 
@@ -30,8 +30,11 @@ export interface ReceiptFormat {
   dateTime: (iso: string) => string;
 }
 
-/** Lot C (T6) : nom vérifié du demandeur, quand l’écran le connaît (lecture du payeur, ou l’initiateur lui-même). */
-export interface ReceiptExtra { requesterName?: string }
+/**
+ * Lot C (T6) : nom vérifié du demandeur, quand l’écran le connaît (lecture du payeur, ou l’initiateur lui-même).
+ * Charte v2 : `logoSrc`, logo DiasPayQR (data URI ou adresse) ; sans lui, la marque est écrite en texte.
+ */
+export interface ReceiptExtra { requesterName?: string; logoSrc?: string }
 
 export function receiptRows(r: Receipt, l: ReceiptLabels, f: ReceiptFormat, extra: ReceiptExtra = {}): Array<[string, string]> {
   return [
@@ -54,7 +57,7 @@ export function receiptShareText(r: Receipt, l: ReceiptLabels, f: ReceiptFormat,
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Modèle HTML du PDF, aux couleurs de la charte (expo-print). */
+/** Modèle HTML du PDF, aux couleurs de la charte v2 (expo-print). */
 export function receiptHtml(r: Receipt, l: ReceiptLabels, f: ReceiptFormat, lang: string, extra: ReceiptExtra = {}): string {
   const rows = receiptRows(r, l, f, extra).map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td class="v">${esc(v)}</td></tr>`).join('');
   const check = r.chainValid
@@ -63,23 +66,27 @@ export function receiptHtml(r: Receipt, l: ReceiptLabels, f: ReceiptFormat, lang
   return `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><title>${esc(l.heading)}</title>
 <style>
   @page { margin: 24mm 18mm; }
-  body { font-family: Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: ${palette.ink}; background: #fff; }
-  .brand { color: ${palette.green}; font-weight: 700; font-size: 20px; }
-  .brand span { color: ${palette.yellow}; }
-  h1 { font-size: 22px; margin: 24px 0 4px; }
+  body { font-family: Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: ${palette.ink}; background: ${palette.card}; }
+  .brand { color: ${palette.navy}; font-weight: 700; font-size: 20px; }
+  .brand span { color: ${palette.redText}; }
+  .logo { display: block; height: 44px; width: auto; }
+  .stripe { display: flex; width: 96px; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 10px; }
+  .stripe i { flex: 1; }
+  h1 { font-family: Poppins, Inter, sans-serif; color: ${palette.navy}; font-size: 22px; margin: 24px 0 4px; }
   .sub { color: ${palette.muted}; font-size: 13px; margin: 0 0 24px; }
-  .badge { width: 56px; height: 56px; border-radius: 28px; background: ${palette.green}; color: #fff; font-size: 30px; line-height: 56px; text-align: center; margin: 0 auto 12px; }
+  .badge { width: 56px; height: 56px; border-radius: 28px; background: ${palette.green}; color: ${palette.card}; font-size: 30px; line-height: 56px; text-align: center; margin: 0 auto 12px; }
   .title { text-align: center; font-size: 17px; font-weight: 600; margin: 0; }
-  .amount { text-align: center; font-size: 30px; font-weight: 700; margin: 4px 0 20px; }
+  .amount { text-align: center; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 20px; }
   table { width: 100%; border-collapse: collapse; border-top: 1px solid ${palette.line}; }
-  td { padding: 10px 0; font-size: 14px; border-bottom: 1px solid ${palette.line}; }
+  td { padding: 10px 0; font-size: 14px; border-bottom: 1px solid ${palette.divider}; }
   .k { color: ${palette.muted}; } .v { text-align: right; }
-  .ok { color: ${palette.greenDark}; font-weight: 700; font-size: 14px; margin-top: 16px; }
+  .ok { color: ${palette.green}; font-weight: 700; font-size: 14px; margin-top: 16px; }
   .bad { color: ${semantic.error}; background: ${semantic.errorTint}; padding: 10px; border-radius: 8px; font-weight: 700; font-size: 14px; }
   .hash { font-family: Menlo, Consolas, monospace; font-size: 10px; color: ${palette.muted}; word-break: break-all; margin-top: 20px; }
   footer { margin-top: 28px; color: ${palette.muted}; font-size: 11px; }
 </style></head><body>
-<div class="brand">DiasPay<span>QR</span></div>
+${extra.logoSrc ? `<img class="logo" src="${esc(extra.logoSrc)}" alt="DiasPayQR">` : '<div class="brand">DiasPay<span>QR</span></div>'}
+<div class="stripe">${tricolor.map((c) => `<i style="background: ${c}"></i>`).join('')}</div>
 <h1>${esc(l.heading)}</h1><p class="sub">${esc(l.subtitle)}</p>
 <div class="badge">&#10003;</div>
 <p class="title">${esc(l.title)}</p>

@@ -33,5 +33,5 @@ export function ToastHost() {
 const st = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   toast: { backgroundColor: palette.ink, borderRadius: radius.md, paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.lg, maxWidth: '90%' },
-  text: { color: palette.ivory, fontSize: fontSize.small + 1, fontWeight: '600' },
+  text: { color: palette.background, fontSize: fontSize.small + 1, fontWeight: '600' },
 });

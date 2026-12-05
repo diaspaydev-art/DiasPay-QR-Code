@@ -14,7 +14,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0A7C3E",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain"
@@ -43,7 +43,7 @@
     "android": {
       "package": "com.diaspay.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0A7C3E",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

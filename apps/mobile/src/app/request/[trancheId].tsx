@@ -68,7 +68,7 @@ export default function RequestSpace() {
       {v.trancheCount > 1 ? (
         <Pressable accessibilityRole="link" onPress={() => router.push(`/request/plan/${v.trancheId}`)} style={st.planLink}>
           <Text style={st.planText}>{t(d.acceptPlan ? 'planAccept' : 'planView', { n: v.trancheCount })}</Text>
-          <Icon name="chevron" size={20} color={palette.green} />
+          <Icon name="chevron" size={20} color={palette.navy} />
         </Pressable>
       ) : null}
       {v.onHold || v.disputeOpen ? <Banner tone="error" text={t('reqOnHold')} /> : null}
@@ -91,8 +91,8 @@ function Header({ v }: { v: RequestView }) {
         <Text style={st.name}>{v.requester.name ?? t('reqUnnamed')}</Text>
         <Text style={st.role}>{t(`reqRole_${v.requester.role}` as Key)}</Text>
         <View style={st.verified}>
-          <Icon name="shield" size={16} color={verified ? palette.green : palette.muted} />
-          <Text style={[st.verifiedText, { color: verified ? palette.green : palette.muted }]}>
+          <Icon name="shield" size={16} color={verified ? palette.navy : palette.muted} />
+          <Text style={[st.verifiedText, { color: verified ? palette.navy : palette.muted }]}>
             {verified ? t('reqVerified', { level: v.requester.level! }) : t('reqNotVerified')}
           </Text>
         </View>
@@ -136,13 +136,13 @@ function Documents({ v }: { v: RequestView }) {
       {v.documents.map((d) => (
         <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/document/[id]', params: { id: d.id, tr: v.trancheId } })}
           style={({ pressed }) => [st.doc, pressed ? { opacity: 0.85 } : null]}>
-          <Icon name="doc" size={24} color={palette.green} />
+          <Icon name="doc" size={24} color={palette.navy} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={st.docTitle}>{t(`doc_${d.kind}` as Key) ?? d.name}</Text>
             <Text style={st.docSub}>{d.viewedAt ? t('docViewed', { date: shortDate(d.viewedAt) }) : t('docNotViewed')}</Text>
             {d.reuseCount > 0 ? (
               <View style={st.reuse}>
-                <Icon name="alert" size={16} color={palette.yellowDark} />
+                <Icon name="alert" size={16} color={palette.navy} />
                 <Text style={st.reuseText}>{t('docReused', { n: d.reuseCount })}</Text>
               </View>
             ) : null}
@@ -195,9 +195,9 @@ const st = StyleSheet.create({
   docTitle: { fontSize: fontSize.body + 1, fontWeight: '600', color: palette.ink },
   docSub: { fontSize: fontSize.small, color: palette.muted },
   reuse: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', marginTop: 4 },
-  reuseText: { flex: 1, fontSize: fontSize.small, color: palette.yellowDark, lineHeight: 18 },
+  reuseText: { flex: 1, fontSize: fontSize.small, color: palette.navy, lineHeight: 18 },
   planLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-  planText: { flex: 1, fontSize: fontSize.body + 1, fontWeight: '700', color: palette.green },
+  planText: { flex: 1, fontSize: fontSize.body + 1, fontWeight: '700', color: palette.navy },
   muted: { fontSize: fontSize.small, color: palette.muted },
   row3: { flexDirection: 'row', gap: spacing.sm },
 });

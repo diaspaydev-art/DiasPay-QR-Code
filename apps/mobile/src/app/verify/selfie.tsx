@@ -36,10 +36,10 @@ export default function SelfieStep() {
       <Text style={st.title} accessibilityRole="header">{t('selfieTitle')}</Text>
       <View style={st.oval}>
         {d.selfie ? <Image source={{ uri: d.selfie.uri }} style={st.photo} accessibilityIgnoresInvertColors accessibilityLabel={t('selfieLabel')} />
-          : <Icon name="user" size={64} color={palette.green} />}
+          : <Icon name="user" size={64} color={palette.navy} />}
       </View>
       {[t('selfieTip1'), t('selfieTip2')].map((tip) => (
-        <View key={tip} style={st.tip}><Icon name="check" size={20} color={palette.green} /><Text style={st.tipText}>{tip}</Text></View>
+        <View key={tip} style={st.tip}><Icon name="check" size={20} color={palette.navy} /><Text style={st.tipText}>{tip}</Text></View>
       ))}
       <Text style={st.note}>{t('selfieNote')}</Text>
       {error ? <Banner tone="error" text={error} /> : null}
@@ -49,8 +49,8 @@ export default function SelfieStep() {
 
 const st = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '700', color: palette.ink, lineHeight: 34 },
-  oval: { alignSelf: 'center', width: 200, height: 250, borderRadius: 100, borderWidth: 2, borderStyle: 'dashed', borderColor: palette.green,
-    backgroundColor: palette.greenTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  oval: { alignSelf: 'center', width: 200, height: 250, borderRadius: 100, borderWidth: 2, borderStyle: 'dashed', borderColor: palette.navy,
+    backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   photo: { width: '100%', height: '100%' },
   tip: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   tipText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },

@@ -127,6 +127,14 @@ export default function RootLayout() {
       { path: Inter_600SemiBold, weight: 600 },
       { path: Inter_700Bold, weight: 700 },
     ],
+  }, {
+    // Titres (charte v2) : Poppins, SIL OFL 1.1, fichiers embarqués dans assets/fonts (licence à côté).
+    fontFamily: 'Poppins',
+    fontDefinitions: [
+      { path: require('../../assets/fonts/Poppins-SemiBold.ttf'), weight: 600 },
+      { path: require('../../assets/fonts/Poppins-Bold.ttf'), weight: 700 },
+      { path: require('../../assets/fonts/Poppins-BoldItalic.ttf'), weight: 700, style: 'italic' },
+    ],
   }]);
   const fontsReady = fontsLoaded || !!fontError;
 

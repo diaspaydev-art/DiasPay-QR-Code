@@ -23,7 +23,7 @@ export function Nav() {
   const staff = useStaff();
   return (
     <nav className="shell-nav" aria-label={t('nav.label')}>
-      <div className="brand"><Logo size={30} /><span className="brand-name">{t('app.title')}</span></div>
+      <div className="brand"><Logo height={28} /><span className="brand-name">{t('app.title')}</span></div>
       <ul className="nav-list">
         {ITEMS.filter((i) => !i.adminOnly || staff.role === 'ADMIN').map((i) => (
           <li key={i.href}>

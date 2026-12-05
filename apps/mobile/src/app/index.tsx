@@ -30,7 +30,7 @@ export default function Launch() {
     <SafeAreaView style={st.screen}>
       <StatusBar style="light" />
       <View style={st.center}>
-        <Logo inverse size={96} />
+        <Logo variant="inverse" size={48} />
         <Text style={st.name} accessibilityRole="header">
           {t('appName')}<Text style={{ color: palette.yellow }}>{t('appNameQr')}</Text>
         </Text>
@@ -45,10 +45,10 @@ export default function Launch() {
 }
 
 const st = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.green },
+  screen: { flex: 1, backgroundColor: palette.navy },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  name: { color: '#FFFFFF', fontSize: 34, fontWeight: '700', letterSpacing: -0.5, marginTop: spacing.sm },
-  tagline: { color: '#FFFFFF', fontSize: fontSize.body + 1 },
+  name: { color: palette.card, fontSize: 34, fontWeight: '700', letterSpacing: -0.5, marginTop: spacing.sm },
+  tagline: { color: palette.card, fontSize: fontSize.body + 1 },
   bottom: { alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.xxl },
-  hub: { color: '#FFFFFF', fontSize: fontSize.caption },
+  hub: { color: palette.card, fontSize: fontSize.caption },
 });

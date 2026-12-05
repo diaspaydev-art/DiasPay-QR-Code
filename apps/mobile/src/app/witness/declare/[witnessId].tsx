@@ -76,7 +76,7 @@ export default function WitnessStatement() {
               <Field label={t('witnessSeen')} value={text} onChangeText={setText} multiline maxLength={2000} style={st.area} />
               {files.map((f, i) => (
                 <View key={`${f.uri}-${i}`} style={st.file}>
-                  <Icon name="doc" size={22} color={palette.green} />
+                  <Icon name="doc" size={22} color={palette.navy} />
                   <Text style={st.fileName} numberOfLines={1}>{f.name}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel={t('witnessRemoveFile', { name: f.name })} onPress={() => setFiles((x) => x.filter((_, j) => j !== i))} style={st.remove}>
                     <Icon name="close" size={18} color={palette.muted} />

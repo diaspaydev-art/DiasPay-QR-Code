@@ -63,6 +63,6 @@ const st = StyleSheet.create({
     flex: 1, maxWidth: 52, height: 56, borderWidth: 1, borderColor: palette.line, borderRadius: radius.md,
     backgroundColor: semantic.surface, textAlign: 'center', fontSize: 22, fontWeight: '700', color: palette.ink,
   },
-  boxFilled: { borderColor: palette.green, borderWidth: 1.5, backgroundColor: palette.greenTint },
+  boxFilled: { borderColor: palette.navy, borderWidth: 1.5, backgroundColor: palette.sky },
   boxError: { borderColor: semantic.error, borderWidth: 1.5 },
 });

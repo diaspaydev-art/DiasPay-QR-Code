@@ -56,7 +56,7 @@ export default function NewSale() {
       <TopBar title={session?.profile?.fullName || t('newSale')} />
       {allowed ? (
         <View style={st.verified}>
-          <Icon name="shield" size={18} color={palette.green} />
+          <Icon name="shield" size={18} color={palette.navy} />
           <Text style={st.verifiedText}>{t('merchantVerified', { level })}</Text>
         </View>
       ) : (
@@ -75,6 +75,6 @@ export default function NewSale() {
 
 const st = StyleSheet.create({
   verified: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.green },
+  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.navy },
   hint: { fontSize: fontSize.body, lineHeight: 22, color: palette.muted },
 });

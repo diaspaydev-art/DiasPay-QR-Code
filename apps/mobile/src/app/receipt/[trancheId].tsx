@@ -11,6 +11,7 @@ import { getCurrentUser } from '@/state/api';
 import { useSession } from '@/state/auth';
 import { placeIn } from '@diaspay/api-client';
 import { receiptHtml, receiptRows, receiptShareText } from '@/features/receipt/receipt';
+import { receiptLogoSrc } from '@/features/receipt/logo';
 import type { ReceiptExtra, ReceiptFormat, ReceiptLabels } from '@/features/receipt/receipt';
 import { Banner, Button, Icon, Row, Screen, TopBar } from '@/ui';
 import { Text } from '@/ui/text';
@@ -48,7 +49,7 @@ export default function ReceiptScreen() {
   async function exportPdf() {
     if (!receipt) return;
     setError(null);
-    const html = receiptHtml(receipt, labels, fmt, locale, extra);
+    const html = receiptHtml(receipt, labels, fmt, locale, { ...extra, logoSrc: await receiptLogoSrc() });
     try {
       if (Platform.OS === 'web') {
         // Web : expo-print imprime la page courante ; on ouvre le reçu seul et on lance l’impression (« Enregistrer en PDF »).
@@ -84,7 +85,7 @@ export default function ReceiptScreen() {
       {receipt ? (
         <>
           <View style={st.hero}>
-            <View style={st.badge}><Icon name="check" size={34} color="#fff" /></View>
+            <View style={st.badge}><Icon name="check" size={34} color={palette.card} /></View>
             <Text style={st.title}>{t('trancheReleased')}</Text>
             <Text style={st.amount}>{money({ amountMinor: receipt.amountMinor, currency: receipt.currency })}</Text>
           </View>
@@ -93,7 +94,7 @@ export default function ReceiptScreen() {
           </View>
           {receipt.chainValid ? (
             <View style={st.verified} accessibilityRole="text">
-              <View style={st.verifiedIcon}><Icon name="check" size={14} color={palette.green} /></View>
+              <View style={st.verifiedIcon}><Icon name="check" size={14} color={palette.navy} /></View>
               <Text style={st.verifiedText}>{t('auditVerified')}</Text>
             </View>
           ) : <Banner tone="error" text={t('auditNotVerified')} />}
@@ -106,10 +107,10 @@ export default function ReceiptScreen() {
 
 const st = StyleSheet.create({
   hero: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.lg, borderBottomWidth: 1, borderBottomColor: palette.line },
-  badge: { width: 64, height: 64, borderRadius: 32, backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
+  badge: { width: 64, height: 64, borderRadius: 32, backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   title: { fontSize: fontSize.title, fontWeight: '600', color: palette.ink },
   amount: { fontSize: 30, fontWeight: '700', color: palette.ink, letterSpacing: -0.5 },
   verified: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
-  verifiedIcon: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.greenTint, alignItems: 'center', justifyContent: 'center' },
+  verifiedIcon: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center' },
   verifiedText: { fontSize: fontSize.body, fontWeight: '600', color: semantic.primary },
 });

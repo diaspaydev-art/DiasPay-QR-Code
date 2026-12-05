@@ -69,7 +69,7 @@ function Instalment({ r, tr }: { r: RequesterRequest; tr: RequesterTranche }) {
     : tr.dueDate ? shortDate(tr.dueDate) : '';
   return (
     <View style={st.row}>
-      <View style={st.icon}><Icon name={verticalIcon(r.vertical)} size={22} color={palette.green} /></View>
+      <View style={st.icon}><Icon name={verticalIcon(r.vertical)} size={22} color={palette.navy} /></View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={st.rowTitle}>{t('instalmentShort', { n: tr.seq })}</Text>
         {sub ? <Text style={st.muted}>{sub}</Text> : null}
@@ -85,14 +85,14 @@ function Instalment({ r, tr }: { r: RequesterRequest; tr: RequesterTranche }) {
 
 const st = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: spacing.sm },
-  tile: { flex: 1, borderRadius: radius.lg, backgroundColor: '#F1F2EF', padding: spacing.md, gap: 4 },
-  tilePaid: { backgroundColor: palette.greenTint },
+  tile: { flex: 1, borderRadius: radius.lg, backgroundColor: palette.neutralTint, padding: spacing.md, gap: 4 },
+  tilePaid: { backgroundColor: palette.sky },
   tileLabel: { fontSize: fontSize.small, color: palette.muted },
   tileValue: { fontSize: fontSize.title, fontWeight: '800', color: palette.ink },
   bar: { height: 10, borderRadius: 5, backgroundColor: palette.line, overflow: 'hidden' },
-  barFill: { height: 10, borderRadius: 5, backgroundColor: palette.green },
+  barFill: { height: 10, borderRadius: 5, backgroundColor: palette.navy },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.line },
-  icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: '#EEF1EC', alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.neutralTint, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   amount: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   muted: { fontSize: fontSize.small, color: palette.muted, lineHeight: 19 },

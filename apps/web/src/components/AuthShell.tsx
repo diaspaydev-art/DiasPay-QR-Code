@@ -7,7 +7,7 @@ export function AuthShell({ title, children }: { title?: string; children: React
     <main className="auth">
       <div className="auth-box">
         <div className="auth-brand">
-          <Logo size={40} />
+          <Logo height={40} />
           <h1>{t('login.title')}</h1>
         </div>
         {title ? <h2>{title}</h2> : null}

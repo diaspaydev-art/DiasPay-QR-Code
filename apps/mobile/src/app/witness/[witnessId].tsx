@@ -89,7 +89,7 @@ function Invitation({ w }: { w: WitnessView }) {
           <Text style={st.sub}>{t('witnessAsksYou')}</Text>
           {verifiedPayer ? (
             <View style={st.verified}>
-              <Icon name="shield" size={16} color={palette.green} />
+              <Icon name="shield" size={16} color={palette.navy} />
               <Text style={st.verifiedText}>{t('identityVerified')}</Text>
             </View>
           ) : null}
@@ -128,7 +128,7 @@ function Invitation({ w }: { w: WitnessView }) {
           {w.documents.map((d) => (
             <Pressable key={d.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/document/[id]', params: { id: d.id } })}
               style={({ pressed }) => [st.doc, pressed ? { opacity: 0.85 } : null]}>
-              <Icon name="doc" size={22} color={palette.green} />
+              <Icon name="doc" size={22} color={palette.navy} />
               <Text style={st.docText}>{t(`doc_${d.kind}` as Key) ?? d.name}</Text>
               <Icon name="chevron" size={18} color={palette.muted} />
             </Pressable>
@@ -146,7 +146,7 @@ const st = StyleSheet.create({
   name: { fontSize: fontSize.body + 4, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.body, color: palette.muted, lineHeight: 21 },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.green },
+  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.navy },
   rule: { height: 1, backgroundColor: palette.line },
   quote: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
   h3: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink },

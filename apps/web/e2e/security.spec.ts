@@ -20,7 +20,7 @@ test('en-têtes de sécurité sur les pages et les fichiers statiques', async ({
   expect(again).not.toBe(csp);
   // Pages du personnel : jamais en cache partagé.
   expect(h['cache-control']).toContain('no-store');
-  const icon = await request.get('/icon.svg');
+  const icon = await request.get('/icon.png');
   expect(icon.headers()['x-frame-options']).toBe('DENY');
 });
 

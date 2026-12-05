@@ -69,7 +69,7 @@ export default function PlanPrinciple() {
         })}
       </View>
       <View style={st.note}>
-        <Icon name="alert" size={18} color={palette.greenDark} />
+        <Icon name="alert" size={18} color={palette.navy} />
         <Text style={st.noteText}>{t('planNoAdvance')}</Text>
       </View>
       {v.plan.acceptedAt ? <Banner tone="active" text={t('planAcceptedOn', { date: date(v.plan.acceptedAt) })} /> : null}
@@ -82,12 +82,12 @@ const st = StyleSheet.create({
   question: { fontSize: 26, fontWeight: '800', color: palette.ink, lineHeight: 32 },
   item: { flexDirection: 'row', gap: spacing.md },
   rail: { alignItems: 'center', width: 22 },
-  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: palette.disabled, backgroundColor: '#FFFFFF', marginTop: 3 },
-  dotOn: { borderColor: palette.green, borderWidth: 4 },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: palette.disabled, backgroundColor: palette.card, marginTop: 3 },
+  dotOn: { borderColor: palette.navy, borderWidth: 4 },
   line: { flex: 1, width: 2, backgroundColor: palette.line, marginTop: 2 },
   itemTitle: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink },
   itemFuture: { fontWeight: '500', color: palette.muted },
   when: { fontSize: fontSize.small, color: palette.muted, marginTop: 2 },
-  note: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.greenTint, borderRadius: radius.lg, padding: spacing.lg },
-  noteText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.greenDark },
+  note: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.sky, borderRadius: radius.lg, padding: spacing.lg },
+  noteText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.navy },
 });

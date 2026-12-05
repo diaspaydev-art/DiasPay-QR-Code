@@ -14,7 +14,7 @@ export default function TabsLayout() {
   const provider = useSession().session?.profile?.primaryRole === 'PROVIDER';
   return (
     <Tabs screenOptions={{
-      headerShown: false, tabBarActiveTintColor: palette.green, tabBarInactiveTintColor: palette.muted,
+      headerShown: false, tabBarActiveTintColor: palette.navy, tabBarInactiveTintColor: palette.muted,
       tabBarStyle: { height: 64, backgroundColor: palette.card, borderTopColor: palette.line },
       tabBarLabelStyle: { fontSize: 11, fontFamily: 'Inter', fontWeight: '500', letterSpacing: -0.1 },
     }}>

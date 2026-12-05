@@ -81,8 +81,8 @@ export default function DisputeTracking() {
         {disputeSteps(dispute).map((s, i, all) => (
           <View key={s.key} style={st.step}>
             <View style={st.rail}>
-              <View style={[st.dot, { backgroundColor: s.done ? palette.green : palette.line }]}>
-                {s.done ? <Icon name="check" size={14} color="#fff" /> : null}
+              <View style={[st.dot, { backgroundColor: s.done ? palette.navy : palette.line }]}>
+                {s.done ? <Icon name="check" size={14} color={palette.card} /> : null}
               </View>
               {i < all.length - 1 ? <View style={st.line} /> : <View style={[st.line, { flex: 0, height: 24 }]} />}
             </View>

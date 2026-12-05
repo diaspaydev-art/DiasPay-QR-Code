@@ -1,6 +1,6 @@
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, RefreshControl } from 'react-native';
-import { Text, TextInput } from './text';
+import { HEADING_FAMILY, Text, TextInput } from './text';
 import type { StyleProp, TextInputProps, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -23,7 +23,7 @@ export function LangSwitch({ inverse = false }: { inverse?: boolean }) {
         const on = k === locale;
         return (
           <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setLocale(k)} style={s.langItem}>
-            <Text style={[s.langText, { color: inverse ? '#FFFFFF' : on ? palette.green : semantic.textMuted }, on ? s.langOn : null]}>{label}</Text>
+            <Text style={[s.langText, { color: inverse ? palette.card : on ? palette.navy : semantic.textMuted }, on ? s.langOn : null]}>{label}</Text>
             {inverse ? <View style={[s.langBar, on ? { backgroundColor: palette.yellow } : null]} /> : null}
           </Pressable>
         );
@@ -84,7 +84,7 @@ export function Screen({ children, scroll = true, footer, style, refreshing, onR
     <SafeAreaView style={s.screen} edges={['top']}>
       {scroll
         ? <ScrollView ref={scrollRef} contentContainerStyle={[s.scroll, style]} keyboardShouldPersistTaps="handled"
-            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.green} colors={[palette.green]} /> : undefined}>{children}</ScrollView>
+            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.navy} colors={[palette.navy]} /> : undefined}>{children}</ScrollView>
         : <View style={[s.scroll, { flex: 1 }, style]}>{children}</View>}
       {footer ? <View style={s.footer}>{footer}</View> : null}
     </SafeAreaView>
@@ -129,7 +129,7 @@ export function Card({ children, style, variant = 'row', selected, onPress, acce
 
 /** Indicateur de choix exclusif (dans une Card « choice »). */
 export function Radio({ on }: { on: boolean }) {
-  return <View style={[s.radio, on ? { borderColor: palette.green } : null]}>{on ? <View style={s.radioDot} /> : null}</View>;
+  return <View style={[s.radio, on ? { borderColor: palette.navy } : null]}>{on ? <View style={s.radioDot} /> : null}</View>;
 }
 
 type Tone = 'primary' | 'secondary' | 'accent' | 'danger' | 'destructive' | 'neutral' | 'text' | 'disabled';
@@ -145,19 +145,19 @@ export function Button({ label, onPress, tone = 'primary', disabled, small, acce
   );
 }
 const btnBg: Record<Tone, ViewStyle> = {
-  primary: { backgroundColor: palette.green },
-  secondary: { borderWidth: 1.5, borderColor: palette.green },
+  primary: { backgroundColor: palette.navy },
+  secondary: { borderWidth: 1.5, borderColor: palette.navy },
   accent: { backgroundColor: palette.yellow },
-  // Charte : le rouge du drapeau est réservé au logo ; refus et suppressions prennent la teinte d’erreur (#9B1C1C).
+  // Charte : le rouge vif est réservé au logo et aux icônes d’erreur ; refus et suppressions prennent la teinte d’erreur (semantic.error).
   danger: { borderWidth: 1.5, borderColor: semantic.error },
   destructive: { backgroundColor: semantic.error },
   neutral: { borderWidth: 1.5, borderColor: palette.line },
   text: {},
   disabled: { backgroundColor: neutralTint },
 };
-const btnFg: Record<Tone, string> = { primary: '#fff', secondary: palette.green, accent: palette.ink, danger: semantic.error, destructive: '#FFFFFF', neutral: palette.ink, text: palette.green, disabled: palette.muted };
+const btnFg: Record<Tone, string> = { primary: palette.card, secondary: palette.navy, accent: palette.ink, danger: semantic.error, destructive: palette.card, neutral: palette.ink, text: palette.navy, disabled: palette.muted };
 
-export type StatusKind = keyof typeof chips;
+export type StatusKind = keyof typeof statusDot;
 /** Libellé de statut : point de 7 px + texte 12 px gras, sans pastille. */
 export function StatusLabel({ label, kind }: { label: string; kind: StatusKind }) {
   return (
@@ -225,7 +225,7 @@ export function Segmented<K extends string>({ options, value, onChange, accessib
         const on = k === value;
         return (
           <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(k)} style={[s.segItem, on ? s.segItemOn : null]}>
-            <Text style={[s.segText, on ? { color: '#fff' } : null]} numberOfLines={1}>{label}</Text>
+            <Text style={[s.segText, on ? { color: palette.card } : null]} numberOfLines={1}>{label}</Text>
           </Pressable>
         );
       })}
@@ -257,14 +257,14 @@ const s = StyleSheet.create({
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.sm },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -spacing.md },
   backBtn: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { fontSize: fontSize.title, fontWeight: '600', color: semantic.text },
+  topTitle: { fontFamily: HEADING_FAMILY, fontSize: 17, fontWeight: '600', color: palette.navy },
   topSub: { fontSize: fontSize.caption, color: semantic.textMuted },
-  title: { fontSize: fontSize.headline, fontWeight: '700', color: semantic.text },
+  title: { fontFamily: HEADING_FAMILY, fontSize: 26, lineHeight: 32, fontWeight: '700', color: palette.navy },
   rowCard: { borderTopWidth: 1, borderTopColor: palette.line, paddingVertical: spacing.md, borderRadius: 0, minHeight: touchTarget },
   choice: { backgroundColor: semantic.surface, borderWidth: 1, borderColor: semantic.border, borderRadius: 14, paddingHorizontal: 14, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  choiceOn: { borderWidth: 2, borderColor: palette.green },
+  choiceOn: { borderWidth: 2, borderColor: palette.navy },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.green },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.navy },
   btn: { height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg },
   btnSmall: { height: touchTarget, flex: 1 },
   btnText: { fontSize: 16, fontWeight: '600' },
@@ -275,24 +275,24 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingVertical: 7 },
   divider: { height: 1, backgroundColor: palette.line, alignSelf: 'stretch' },
   toggle: { width: 52, height: 32, borderRadius: 16, padding: 3, backgroundColor: palette.line, justifyContent: 'center' },
-  toggleOn: { backgroundColor: palette.green },
-  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF' },
+  toggleOn: { backgroundColor: palette.navy },
+  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: palette.card },
   rowLabel: { fontSize: 14, color: semantic.textMuted },
   rowValue: { fontSize: 14, fontWeight: '500', color: semantic.text, flexShrink: 1, textAlign: 'right' },
-  h2: { fontSize: 16, fontWeight: '600', color: semantic.text, marginTop: spacing.sm },
+  h2: { fontFamily: HEADING_FAMILY, fontSize: 17, fontWeight: '700', color: palette.navy, marginTop: spacing.sm },
   fieldLabel: { fontSize: fontSize.small, fontWeight: '700', color: semantic.text },
   field: { height: 48, borderWidth: 1, borderColor: palette.line, borderRadius: radius.md, paddingHorizontal: 14, fontSize: 16, backgroundColor: semantic.surface, color: semantic.text },
   fieldError: { borderColor: semantic.error, borderWidth: 1.5 },
   fieldErrorText: { fontSize: fontSize.caption, color: semantic.error },
   seg: { flexDirection: 'row', backgroundColor: neutralTint, borderRadius: radius.md, overflow: 'hidden' },
   segItem: { flex: 1, height: touchTarget, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  segItemOn: { backgroundColor: palette.green },
+  segItemOn: { backgroundColor: palette.navy },
   segText: { fontSize: fontSize.small, fontWeight: '600', color: semantic.text },
   dots: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   dotItem: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.line },
-  dotOn: { width: 24, backgroundColor: palette.green },
-  avatar: { backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '700' },
+  dotOn: { width: 24, backgroundColor: palette.navy },
+  avatar: { backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: palette.card, fontWeight: '700' },
   lang: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xl },
   langItem: { minHeight: touchTarget, minWidth: touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
   langText: { fontSize: fontSize.body, fontWeight: '400' },

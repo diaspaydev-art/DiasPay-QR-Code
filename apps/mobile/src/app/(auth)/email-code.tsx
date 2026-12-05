@@ -72,7 +72,7 @@ export default function EmailCode() {
           ? <Text style={st.wait} accessibilityLiveRegion="polite">{t('resendIn', { time: formatCountdown(waitMs) })}</Text>
           : <Button tone="text" label={t('resend')} onPress={resend} />}
         <View style={st.notice} accessibilityRole="text">
-          <Icon name="shield" size={18} color={palette.green} />
+          <Icon name="shield" size={18} color={palette.navy} />
           <Text style={st.noticeText}>{t('emailCodeNotice')}</Text>
         </View>
         <Pressable accessibilityRole="link" onPress={() => router.replace({ pathname: '/email', params: { mode: 'signin', email } })} style={st.link}>
@@ -88,9 +88,9 @@ const st = StyleSheet.create({
   content: { gap: spacing.lg },
   text: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink },
   wait: { fontSize: fontSize.small + 1, color: palette.muted },
-  notice: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.greenTint, borderRadius: radius.md, padding: spacing.md },
+  notice: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.sky, borderRadius: radius.md, padding: spacing.md },
   noticeText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  linkText: { fontSize: fontSize.small + 1, color: palette.green, fontWeight: '600' },
+  linkText: { fontSize: fontSize.small + 1, color: palette.navy, fontWeight: '600' },
   demo: { fontSize: fontSize.caption, color: palette.muted, textAlign: 'center' },
 });

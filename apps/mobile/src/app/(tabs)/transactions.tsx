@@ -57,7 +57,7 @@ export default function Transactions() {
           return (
             <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setFilter(k)} hitSlop={4}
               style={[st.chip, on ? st.chipOn : null]}>
-              <Text style={[st.chipText, on ? { color: '#FFFFFF' } : null]}>{label}</Text>
+              <Text style={[st.chipText, on ? { color: palette.card } : null]}>{label}</Text>
             </Pressable>
           );
         })}
@@ -120,7 +120,7 @@ function TxRow({ tx, uid }: { tx: Transaction; uid: string | undefined }) {
   return (
     <Card style={st.row} onPress={() => router.push(openRoute(tx, uid))}
       accessibilityLabel={[title, place, label, r.tracking?.overdue ? t('overdue') : '', amount].filter(Boolean).join(', ')}>
-      <View style={st.icon}><Icon name={verticalIcon(tx.vertical)} size={22} color={palette.green} /></View>
+      <View style={st.icon}><Icon name={verticalIcon(tx.vertical)} size={22} color={palette.navy} /></View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={st.rowTitle} numberOfLines={2}>{title}</Text>
         {place ? <Text style={st.sub} numberOfLines={1}>{place}</Text> : null}
@@ -136,13 +136,13 @@ function TxRow({ tx, uid }: { tx: Transaction; uid: string | undefined }) {
 
 const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: '#EEF1EC', alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.neutralTint, alignItems: 'center', justifyContent: 'center' },
   pills: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap', marginTop: 2 },
   amount: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   // 36 px visibles + 4 px de hitSlop de chaque côté = 44 px de zone tactile.
   chip: { minHeight: 36, paddingHorizontal: 11, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card, justifyContent: 'center' },
-  chipOn: { backgroundColor: palette.green, borderColor: palette.green },
+  chipOn: { backgroundColor: palette.navy, borderColor: palette.navy },
   chipText: { fontSize: fontSize.small, fontWeight: '600', color: palette.ink },
   draftRow: { flexDirection: 'row', alignItems: 'stretch' },
   trash: { width: touchTarget, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: palette.line },

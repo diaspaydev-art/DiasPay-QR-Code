@@ -77,7 +77,7 @@ export default function VerifyStatus() {
             </>
           ) : home}>
             <TopBar title={t('statusTitle')} />
-            <Icon name="alert" size={64} color={palette.yellowDark} />
+            <Icon name="alert" size={64} color={palette.navy} />
             <Text style={st.title} accessibilityRole="header">{t('resubmitTitle')}</Text>
             <Text style={st.text}>{t('resubmitText')}</Text>
             {todo?.reason ? (
@@ -95,14 +95,14 @@ export default function VerifyStatus() {
           </>
         )}>
           <TopBar title={t('statusTitle')} />
-          <Icon name="alert" size={64} color={palette.red} />
+          <Icon name="alert" size={64} color={palette.redText} />
           <Text style={st.title} accessibilityRole="header">{t('rejectedTitle')}</Text>
           <View style={st.reason}><Text style={st.reasonText}><Text style={{ fontWeight: '700' }}>{t('reasonLabel')} : </Text>{c.rejectionReason ?? ''}</Text></View>
         </Screen>
       ) : (
         <Screen style={st.content} footer={home}>
           <TopBar title={t('statusTitle')} />
-          <Icon name="retry" size={64} color={palette.green} />
+          <Icon name="retry" size={64} color={palette.navy} />
           <Text style={st.title} accessibilityRole="header">{t('sentTitle')}</Text>
           <Text style={st.text}>{t('sentText')}</Text>
           <View style={st.steps}>
@@ -121,7 +121,7 @@ function Step({ label, sub, done, current, last }: { label: string; sub?: string
     <View style={st.step}>
       <View style={st.rail}>
         <View style={[st.dot, done ? st.dotDone : current ? st.dotCurrent : null]} />
-        {!last ? <View style={[st.line, done ? { backgroundColor: palette.green } : null]} /> : null}
+        {!last ? <View style={[st.line, done ? { backgroundColor: palette.navy } : null]} /> : null}
       </View>
       <View style={{ flex: 1, paddingBottom: spacing.md }}>
         <Text style={[st.stepLabel, !done && !current ? { color: palette.muted, fontWeight: '400' } : null]}>{label}</Text>
@@ -137,14 +137,14 @@ const st = StyleSheet.create({
   seal: { width: 136, height: 136, borderRadius: 68, borderWidth: 4, borderColor: palette.yellow, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 32, fontWeight: '700', color: palette.ink, lineHeight: 38 },
   text: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink },
-  reason: { backgroundColor: palette.yellowTint, borderRadius: radius.md, padding: spacing.md },
-  reasonText: { fontSize: fontSize.body, lineHeight: 22, color: palette.yellowDark },
+  reason: { backgroundColor: palette.pendingTint, borderRadius: radius.md, padding: spacing.md },
+  reasonText: { fontSize: fontSize.body, lineHeight: 22, color: palette.navy },
   steps: { marginTop: spacing.sm },
   step: { flexDirection: 'row', gap: spacing.md },
   rail: { alignItems: 'center', width: 20 },
-  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: palette.line, backgroundColor: '#FFFFFF' },
-  dotDone: { backgroundColor: palette.green, borderColor: palette.green },
-  dotCurrent: { borderColor: palette.green, borderWidth: 4 },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: palette.line, backgroundColor: palette.card },
+  dotDone: { backgroundColor: palette.navy, borderColor: palette.navy },
+  dotCurrent: { borderColor: palette.navy, borderWidth: 4 },
   line: { flex: 1, width: 2, backgroundColor: palette.line, minHeight: 28 },
   stepLabel: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
   stepSub: { fontSize: fontSize.body, color: palette.muted },

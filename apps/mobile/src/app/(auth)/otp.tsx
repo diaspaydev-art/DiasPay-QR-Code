@@ -132,10 +132,10 @@ const st = StyleSheet.create({
     flex: 1, maxWidth: 52, height: 56, borderWidth: 1, borderColor: palette.line, borderRadius: radius.md,
     backgroundColor: semantic.surface, textAlign: 'center', fontSize: 22, fontWeight: '700', color: palette.ink,
   },
-  boxFilled: { borderColor: palette.green, borderWidth: 1.5 },
+  boxFilled: { borderColor: palette.navy, borderWidth: 1.5 },
   boxError: { borderColor: semantic.error, borderWidth: 1.5 },
   wait: { fontSize: fontSize.small + 1, color: palette.muted },
   link: { minHeight: 44, alignItems: 'flex-start', justifyContent: 'center', alignSelf: 'flex-start' },
-  linkText: { fontSize: fontSize.small + 1, color: palette.green, fontWeight: '600' },
+  linkText: { fontSize: fontSize.small + 1, color: palette.navy, fontWeight: '600' },
   demo: { fontSize: fontSize.caption, color: palette.muted, textAlign: 'center' },
 });

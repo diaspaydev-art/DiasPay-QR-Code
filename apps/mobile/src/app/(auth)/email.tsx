@@ -75,5 +75,5 @@ export default function EmailScreen() {
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  linkText: { fontSize: fontSize.body, color: palette.green, fontWeight: '700' },
+  linkText: { fontSize: fontSize.body, color: palette.navy, fontWeight: '700' },
 });

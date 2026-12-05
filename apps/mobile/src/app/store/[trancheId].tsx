@@ -76,7 +76,7 @@ export default function StoreDecision() {
                 <Text style={st.sub}>{t('storeMerchant')}</Text>
                 {verified ? (
                   <View style={st.verified}>
-                    <Icon name="shield" size={16} color={palette.green} />
+                    <Icon name="shield" size={16} color={palette.navy} />
                     <Text style={st.verifiedText}>{t('identityVerified')}</Text>
                   </View>
                 ) : null}
@@ -89,7 +89,7 @@ export default function StoreDecision() {
             <Row label={t('storePaidTo')} value={name} />
             {open ? (
               <View style={st.note}>
-                <Icon name="shield" size={18} color={palette.green} />
+                <Icon name="shield" size={18} color={palette.navy} />
                 <Text style={st.noteText}>{t('storeServerNote')}</Text>
               </View>
             ) : state === 'REFUSED' ? <Banner tone="active" text={t('storeRefused')} />
@@ -104,13 +104,13 @@ export default function StoreDecision() {
 
 const st = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#ECEDEA', alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.neutralTint, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink },
   name: { fontSize: fontSize.body + 4, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.body, color: palette.muted },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.green },
+  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.navy },
   amount: { fontSize: 40, fontWeight: '800', color: palette.ink, letterSpacing: -0.5 },
-  note: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderRadius: 14, backgroundColor: palette.greenTint },
+  note: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderRadius: 14, backgroundColor: palette.sky },
   noteText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
 });

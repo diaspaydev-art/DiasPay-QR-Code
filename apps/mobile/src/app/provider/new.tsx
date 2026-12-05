@@ -106,7 +106,7 @@ export default function ProviderNewRequest() {
       <Field label={t('payerPhone')} value={phone} onChangeText={setPhone} placeholder={t('phoneIntlPlaceholder')} keyboardType="phone-pad" textContentType="telephoneNumber" />
       {files.map((f) => (
         <View key={f.id} style={st.piece}>
-          <Icon name="doc" size={22} color={palette.green} />
+          <Icon name="doc" size={22} color={palette.navy} />
           <Text style={st.pieceName} numberOfLines={1}>{f.name}</Text>
           <StatusLabel kind="active" label={t('pieceAdded')} />
         </View>
@@ -120,6 +120,6 @@ export default function ProviderNewRequest() {
 }
 
 const st = StyleSheet.create({
-  piece: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: '#FFFFFF' },
+  piece: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card },
   pieceName: { flex: 1, fontSize: fontSize.body + 1, color: palette.ink },
 });

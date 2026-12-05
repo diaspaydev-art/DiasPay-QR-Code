@@ -44,7 +44,7 @@ export default function DocumentStep() {
           return (
             <Pressable key={type} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setDocumentType(type)}
               style={[st.chip, on ? st.chipOn : null]}>
-              <Text style={[st.chipText, on ? { color: '#FFFFFF' } : null]}>{t(`idType_${type}`)}</Text>
+              <Text style={[st.chipText, on ? { color: palette.card } : null]}>{t(`idType_${type}`)}</Text>
             </Pressable>
           );
         })}
@@ -56,10 +56,10 @@ export default function DocumentStep() {
             <Pressable key={side} accessibilityRole="button" accessibilityLabel={`${t(`side_${side}`)} : ${done ? t('photoTaken') : t('takePhoto')}`}
               onPress={() => void take(side, 'camera')} style={[st.tile, done ? st.tileDone : st.tileTodo]}>
               {done
-                ? <View style={st.check}><Icon name="check" color="#FFFFFF" /></View>
-                : <Icon name="scan" color={palette.green} size={28} />}
+                ? <View style={st.check}><Icon name="check" color={palette.card} /></View>
+                : <Icon name="scan" color={palette.navy} size={28} />}
               <Text style={st.tileTitle}>{t(`side_${side}`)}</Text>
-              <Text style={[st.tileSub, done ? { color: palette.green } : null]}>{done ? t('photoTaken') : t('takePhoto')}</Text>
+              <Text style={[st.tileSub, done ? { color: palette.navy } : null]}>{done ? t('photoTaken') : t('takePhoto')}</Text>
             </Pressable>
           );
         })}
@@ -75,13 +75,13 @@ const st = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '700', color: palette.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: 999, borderWidth: 1, borderColor: palette.line, justifyContent: 'center' },
-  chipOn: { backgroundColor: palette.green, borderColor: palette.green },
+  chipOn: { backgroundColor: palette.navy, borderColor: palette.navy },
   chipText: { fontSize: fontSize.body + 1, fontWeight: '600', color: palette.ink },
   tiles: { flexDirection: 'row', gap: spacing.md },
   tile: { flex: 1, minHeight: 150, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.md },
-  tileDone: { borderWidth: 1.5, borderColor: palette.green, backgroundColor: palette.greenTint },
+  tileDone: { borderWidth: 1.5, borderColor: palette.navy, backgroundColor: palette.sky },
   tileTodo: { borderWidth: 1.5, borderColor: palette.line, borderStyle: 'dashed' },
-  check: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center' },
   tileTitle: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink },
   tileSub: { fontSize: fontSize.body, color: palette.muted },
   hint: { fontSize: fontSize.small + 1, lineHeight: 20, color: palette.muted },

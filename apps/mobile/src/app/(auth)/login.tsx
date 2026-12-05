@@ -38,7 +38,7 @@ export default function Login() {
 function ModeButton({ icon, label, onPress }: { icon: 'mail' | 'phone'; label: string; onPress: () => void }): ReactNode {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [st.mode, pressed ? { opacity: 0.8 } : null]}>
-      <Icon name={icon} color={palette.green} />
+      <Icon name={icon} color={palette.navy} />
       <Text style={st.modeText}>{label}</Text>
     </Pressable>
   );
@@ -47,14 +47,14 @@ function ModeButton({ icon, label, onPress }: { icon: 'mail' | 'phone'; label: s
 const st = StyleSheet.create({
   content: { paddingTop: spacing.xxl * 2, gap: spacing.lg },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  brandName: { fontSize: 34, fontWeight: '700', color: palette.green, letterSpacing: -0.5 },
+  brandName: { fontSize: 34, fontWeight: '700', color: palette.navy, letterSpacing: -0.5 },
   title: { fontSize: 28, fontWeight: '700', color: palette.ink, lineHeight: 34 },
   buttons: { gap: spacing.md },
   mode: {
-    minHeight: Math.max(touchTarget, 52), borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.green,
+    minHeight: Math.max(touchTarget, 52), borderRadius: radius.md, borderWidth: 1.5, borderColor: palette.navy,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.md,
   },
-  modeText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.green },
+  modeText: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.navy },
   notice: { fontSize: fontSize.small + 1, lineHeight: 20, color: palette.ink },
   terms: { fontSize: fontSize.caption, lineHeight: 17, color: palette.muted, textAlign: 'center' },
 });
