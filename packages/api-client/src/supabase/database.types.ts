@@ -2618,6 +2618,18 @@ isOneToOne: false
 "bo_audit_verify":
 { Args: { "p_tx": string }; Returns: Json
                            },
+"bo_dashboard":
+{ Args: { "p_from"?: string,"p_module"?: string,"p_to"?: string }; Returns: Json
+                           },
+"bo_dashboard_activity":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"bo_dashboard_queues":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"bo_dashboard_services":
+{ Args: { "p_from"?: string,"p_to"?: string }; Returns: Json
+                           },
 "bo_decisions":
 { Args: { "p_tranche"?: string,"p_tx": string }; Returns: {
               "amount_checked": boolean,"approved": boolean,"decided_at": string,"is_me": boolean,"reason": string,"validator_id": string,"validator_name": string

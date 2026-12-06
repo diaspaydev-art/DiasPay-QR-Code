@@ -21,6 +21,7 @@ export const ERROR_CODES = {
   VALIDATOR_ONLY: 'D S — réservé aux validateurs',
   VALIDATOR_IS_PARTY: 'D S — un validateur ou administrateur partie au dossier ne peut pas décider',
   ADMIN_ONLY: 'D S — réservé aux administrateurs (litiges, RG-09)',
+  PERIOD_INVALID: 'S — période du tableau de bord invalide : début après la fin, ou plus longue que dashboard_max_days (refonte v2, 0059)',
   // Machine d’états
   TRANSITION_UNKNOWN: 'D S — transition inexistante depuis l’état courant',
   TRANSITION_FORBIDDEN: 'D S — transition interdite pour ce rôle',

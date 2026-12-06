@@ -12,8 +12,9 @@ import { SignOutButton } from './SignOutButton';
 import { useStaff } from './StaffContext';
 
 interface Item { href: string; key: Key; icon: IconName; queue?: keyof QueueCounts; adminOnly?: boolean }
-/** Menu (maquettes W-00 à W-06) : sections Traitement et Traçabilité ; « Pilotage » (tableau de bord) arrive avec sa page. */
+/** Menu (maquettes W-00 à W-06) : sections Pilotage (tableau de bord, T8), Traitement et Traçabilité. */
 export const NAV_SECTIONS: Array<{ key: Key; items: Item[] }> = [
+  { key: 'nav.section.pilotage', items: [{ href: '/tableau-de-bord', key: 'nav.tableau', icon: 'home' }] },
   { key: 'nav.section.traitement', items: [
     { href: '/dossiers', key: 'nav.dossiers', icon: 'shieldok', queue: 'dossiers' },
     { href: '/preuves', key: 'nav.preuves', icon: 'docok', queue: 'preuves' },
