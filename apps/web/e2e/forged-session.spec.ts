@@ -15,7 +15,7 @@ import { signIn } from './helpers';
  * Chacune : toutes les pages du bureau renvoient à la connexion, et l’API refuse le jeton.
  */
 const VALIDATOR_A = 'd5000000-0000-4000-8000-000000000001';
-const PAGES = ['/dossiers', '/enrolements', '/preuves', '/litiges', '/signalements', '/journal'];
+const PAGES = ['/tableau-de-bord', '/dossiers', '/enrolements', '/preuves', '/litiges', '/signalements', '/journal'];
 const COOKIE = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 
 const b64 = (v: unknown) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');

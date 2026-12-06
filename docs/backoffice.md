@@ -193,3 +193,24 @@ Chaque décision exige un motif et reste au journal (`signal_decisions`, en ajou
 `signal_history` pour l’historique ; journal de l’opération pour une pièce). Un validateur partie à l’opération, ou titulaire du compte signalé, voit la ligne sans action
 (`VALIDATOR_IS_PARTY` côté serveur).
 
+
+## Tableau de bord (refonte v2, décision V2-7)
+
+Écran `/tableau-de-bord`, première entrée du menu (section « Pilotage »), ouvert à tout validateur et administrateur
+(maquette W-00). Lecture seule, par quatre fonctions de la migration 0059 (`bo_dashboard`, `bo_dashboard_queues`,
+`bo_dashboard_activity`, `bo_dashboard_services`), avec les droits des écrans : les litiges ne sont comptés que pour un
+administrateur ; un validateur voit « — » et « Réservé aux administrateurs ».
+
+- **Période** : aujourd’hui, 7, 14 (par défaut) ou 30 jours, ou dates choisies, dans la limite de `dashboard_max_days` ;
+  découpage par jour dans le fuseau `dashboard_timezone` (Africa/Douala), écrit sous les filtres. Filtre par module.
+- **Indicateurs** : demandes soumises, paiements confirmés, taux de réussite (tentatives terminées), montant réglé **par
+  devise** (jamais un solde), délai médian jusqu’à la première décision du payeur, demandes d’informations, litiges
+  ouverts, nouveaux comptes N1. Une valeur absente s’affiche « — ».
+- **Graphiques** : courbe par jour (souris, ou focus puis flèches gauche et droite ; tableau des données à déplier),
+  demandes par module, décisions des payeurs, paiements par moyen ; chaque valeur est écrite.
+- **Files de travail** (nombre, ancienneté du plus ancien, lien vers l’écran), **activité récente** (journal d’audit,
+  sans contenu détaillé), **état des services** (mode simulé, second facteur du personnel, chaîne du journal vérifiée sur
+  au plus `dashboard_chain_check_max` opérations ; partenaires : « — »).
+
+Tests : `supabase/tests/16_v2_tableau.sql`, `apps/web/test/tableau.test.ts`, Playwright `tableau.spec.ts` (et la page
+ajoutée aux contrôles CSP et de session forgée).

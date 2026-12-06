@@ -759,3 +759,63 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
   - Aucun écran, aucune fonction ni aucun script n’utilisait ces droits. Aucun code d’erreur nouveau.
 - **Contrôles** : `supabase/tests/15_securite.sql` ; `scripts/prod-readiness.sql` signale toute réapparition de ces droits et l’absence des déclencheurs.
 - **Limite** : les privilèges par défaut ne changent que pour le rôle qui applique les migrations (`postgres`). Une table créée par un autre rôle (tableau de bord de Supabase, par exemple) les recevrait encore : `prod-readiness.sql` la signalerait.
+
+## V2-1 — Identité visuelle v2 : la charte et les maquettes v2 font foi pour l’apparence et les textes
+
+- **Date** : 4 décembre 2026 (branche `refonte-v2` ; planche S2-Charte-v2 validée ; réponse de Jean-Baptiste au point d’arrêt T1)
+- **Choisi** : jetons de `packages/ui-tokens` réécrits sur les valeurs exactes de `docs/maquette/charte-v2/generateur/ui.py` (bleu nuit `#0B1A63`, bleu action, vert, jaune, rouges, fonds de statut, focus, quatre couleurs de graphique) ; seule source des couleurs de l’application, du reçu PDF et du bureau (un test refuse toute couleur écrite ailleurs). Titres en Poppins 600 et 700 (SIL OFL 1.1, fichiers embarqués : `expo-font` sur mobile, `next/font/local` au bureau), le reste en Inter. Logo DiasPayQR v2 (normal et inversé), icône, icône adaptative Android et écran de lancement.
+- **Textes** : quand une maquette v2 dit autrement que le code, le texte de la maquette est repris (français, et anglais traduit) ; les règles et les enchaînements du code ne changent pas. Chaque texte changé est listé dans les comptes rendus T5 et T9.
+- **Remplace** la section 5.6 du dossier (couleurs issues de l’ancien logo : vert `#0A7C3E`, crème, rouge `#CE1126`).
+- **Paquet** : `expo-asset` déclaré dans `apps/mobile/package.json` (module du SDK Expo 58 déjà installé, requis par `expo-font` pour charger les polices) ; aucun autre paquet.
+
+## V2-2 — Connexion (F1-05) organisée comme la maquette
+
+- **Date** : 4 décembre 2026 (réponse au point d’arrêt T1)
+- **Choisi** : « Se connecter » et « Créer un compte » mènent à l’écran e-mail, sur l’onglet choisi ; Google, Apple et le numéro de téléphone sont des tuiles « Ou se connecter avec », selon la plateforme et les fournisseurs activés. Les fournisseurs et leurs règles (lot B) sont inchangés.
+
+## V2-3 — Accueil : trois accès rapides, aucun élément sans fonction
+
+- **Date** : 5 décembre 2026 (validation des écarts T5)
+- **Choisi** : l’accueil du payeur garde trois accès rapides (Scanner un QR, Nouvelle demande, Mes demandes) ; la tuile « Témoins » de la maquette n’est pas reprise, faute d’écran propre. Règle générale de la refonte : aucun bouton, lien ou tuile sans fonction (le bouton « Exporter le rapport » du tableau de bord n’est pas repris, V2-7).
+
+## V2-4 — Vocabulaire aligné sur les maquettes et sur FIN-5
+
+- **Date** : 5 décembre 2026 (T5b)
+- **Choisi** : « besoin » devient « demande » sur les écrans restés à l’ancienne (accueil vide, types, erreurs, dossier clos) ; l’application est nommée DiasPayQR (« l’équipe DiasPay » reste) ; contestation : « Contester la demande », « Expliquez », « Autre motif ». Les clés et les noms de la base ne changent pas.
+
+## V2-5 — Écarts de charte acceptés
+
+- **Date** : 5 décembre 2026 (validation des écarts T5)
+- **Boutons et champs** : 54 px (valeur de `ui.py`) et non 52 (planche).
+- **Focus** : anneau `#8FB0F0` décalé de 2 px, doublé d’un contour bleu nuit au ras du contrôle (l’anneau seul est à 2,2:1 sur blanc).
+- **Graphiques** : les couleurs 2 à 4 sont sous 3:1 sur blanc ; chaque valeur est donc écrite en clair (légende, libellé, tableau des données), jamais portée par la couleur seule.
+- **Prestataire** : l’onglet Scanner est conservé (cinq onglets) ; écran de lancement natif : symbole seul (cercle imposé par Android 12).
+
+## V2-6 — Coque et écrans du bureau
+
+- **Date** : 5 décembre 2026 (T6, T7)
+- **Choisi** : menu latéral bleu nuit en trois sections (Pilotage, Traitement, Traçabilité) avec compteurs par file ; barre du haut (titre, recherche vers le journal, notifications des files à traiter) ; connexion en deux panneaux (W-01). Le badge « Bac à sable · partenaires simulés » s’affiche tant que `app_config.mock_mode = 'true'` (lu par la mise en page, aucun réglage nouveau). La note de connexion ne promet pas un second facteur obligatoire : `require_staff_mfa` n’est pas lisible avant la connexion. Écrans de traitement : tuiles de compteurs calculées sur la file chargée, « Délai cible : à fixer ».
+- **Non repris** : les filtres par motif de revue de W-02 (la donnée n’existe pas).
+- **Page d’accueil du bureau** : inchangée (`/dossiers`) ; le tableau de bord est la première entrée du menu.
+
+## V2-7 — Tableau de bord du bureau (W-00) : migration 0059, lecture seule
+
+- **Date** : 5 décembre 2026 (T8 ; relevé des indicateurs validé, conditions de Jean-Baptiste)
+- **Fonctions** : `bo_dashboard(du, au, module)`, `bo_dashboard_queues()`, `bo_dashboard_activity(n)`, `bo_dashboard_services(du, au)`. Toutes `stable`, `security definer`, `search_path` fixé ; droits retirés à `public` et `anon`, exécution accordée à `authenticated` seulement ; contrôle de rôle dans la fonction (`_require_validator`).
+- **Mêmes droits que les écrans** : les indicateurs des litiges (et la file des litiges) sont réservés aux administrateurs, comme `bo_disputes` ; sans droit, la valeur est nulle et l’écran affiche « — » avec « Réservé aux administrateurs ».
+- **Période** : découpage par jour dans le fuseau `app_config.dashboard_timezone` (`Africa/Douala` par défaut, repli s’il est inconnu) ; par défaut les 14 derniers jours ; plafond `dashboard_max_days` (92), au-delà `PERIOD_INVALID`. Choix : aujourd’hui, 7, 14, 30 jours ou dates choisies ; filtre par module.
+- **Indicateurs** :
+  - **montant réglé** : total des paiements confirmés, **une ligne par devise**, jamais additionné, jamais présenté comme un solde ;
+  - **délai médian** « jusqu’à la première décision (question, refus, contestation ou paiement) », mesuré depuis la première ouverture de la demande par le payeur, avec le nombre de demandes mesurées écrit sous la valeur ;
+  - taux de réussite des paiements sur les tentatives terminées, demandes d’informations, nouveaux comptes N1, décisions des payeurs, demandes par module, tentatives par moyen.
+- **État des services** : mode simulé, second facteur exigé du personnel, vérification de la chaîne du journal (`verify_audit`) sur les opérations touchées dans la période, plafonnée par `dashboard_chain_check_max` (200, plafond écrit à côté). Partenaire de paiement, KYC, SMS et e-mails : « — » (donnée non disponible).
+- **Graphiques** : courbe par jour (info-bulle à la souris et au clavier, flèches gauche et droite, tableau des données), barres aux valeurs écrites, couleurs des jetons `chart`, un seul axe.
+- **Index** (filtres par date) : `audit_log(event, created_at)`, `payment_attempts(status, completed_at)`, `payment_attempts(created_at)`, `request_messages(kind, created_at)`, `enrolment_events(event, created_at)`, `disputes(status)`.
+- **Écarts avec la maquette** : ni variation par rapport à la période précédente ni mini-courbes dans les indicateurs ; pas de ligne « Expirées sans décision » ni « en attente du partenaire » (données absentes) ; files de travail avec nombre et ancienneté du plus ancien (pas de « au-delà de 24 h » par file) ; pas de bouton « Exporter le rapport » ; délais cibles « à fixer avec le client ».
+- **Contrôles** : `supabase/tests/16_v2_tableau.sql` (23 vérifications : anon sans droit, utilisateur non personnel refusé, validateur sans les comptes des litiges, administrateur, période, fuseau).
+- **Mise en œuvre** : `supabase/migrations/0059_v2_tableau_de_bord.sql`, `apps/web/src/features/tableau/`, page `/tableau-de-bord`.
+
+## V2-8 — `apps/web/AGENTS.md` n’est pas suivi
+
+- **Date** : 5 décembre 2026 (T8)
+- **Choisi** : ce fichier est écrit par `next dev` (Next.js 16) et dépend de la version installée ; il est retiré du suivi et ignoré (`.gitignore`).

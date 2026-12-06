@@ -27,7 +27,7 @@ test('en-têtes de sécurité sur les pages et les fichiers statiques', async ({
 test('aucune violation de la CSP sur les écrans du personnel', async ({ page }) => {
   const check = watchCsp(page);
   await signIn(page, STAFF.ADMIN.email);
-  for (const path of ['/dossiers', '/preuves', '/litiges', '/signalements', '/journal']) {
+  for (const path of ['/tableau-de-bord', '/dossiers', '/preuves', '/litiges', '/signalements', '/journal']) {
     await page.goto(path);
     await expect(page.locator('h1')).toBeVisible();
   }
