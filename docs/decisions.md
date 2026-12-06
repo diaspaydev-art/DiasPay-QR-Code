@@ -812,7 +812,7 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Graphiques** : courbe par jour (info-bulle à la souris et au clavier, flèches gauche et droite, tableau des données), barres aux valeurs écrites, couleurs des jetons `chart`, un seul axe.
 - **Index** (filtres par date) : `audit_log(event, created_at)`, `payment_attempts(status, completed_at)`, `payment_attempts(created_at)`, `request_messages(kind, created_at)`, `enrolment_events(event, created_at)`, `disputes(status)`.
 - **Écarts avec la maquette** : ni variation par rapport à la période précédente ni mini-courbes dans les indicateurs ; pas de ligne « Expirées sans décision » ni « en attente du partenaire » (données absentes) ; files de travail avec nombre et ancienneté du plus ancien (pas de « au-delà de 24 h » par file) ; pas de bouton « Exporter le rapport » ; délais cibles « à fixer avec le client ».
-- **Contrôles** : `supabase/tests/16_v2_tableau.sql` (23 vérifications : anon sans droit, utilisateur non personnel refusé, validateur sans les comptes des litiges, administrateur, période, fuseau).
+- **Contrôles** : `supabase/tests/16_v2_tableau.sql` (24 vérifications : anon sans droit, utilisateur non personnel refusé, validateur sans les comptes des litiges, administrateur, période, fuseau ; comptes vérifiés par écart avant / après les données du test, donc indépendants des données déjà présentes).
 - **Mise en œuvre** : `supabase/migrations/0059_v2_tableau_de_bord.sql`, `apps/web/src/features/tableau/`, page `/tableau-de-bord`.
 
 ## V2-8 — `apps/web/AGENTS.md` n’est pas suivi

@@ -1897,6 +1897,9 @@ isOneToOne: false
 "_currency_decimals":
 { Args: { "p_currency": Database["public"]['Enums']["currency"] }; Returns: number
                            },
+"_dashboard_window":
+{ Args: { "p_from": string,"p_to": string }; Returns: Record<string, unknown>
+                           },
 "_dispute_notified_at":
 { Args: { "p_dispute": string }; Returns: string
                            },

@@ -54,8 +54,8 @@ prestation sont refusés, sauf en développement (`expo start`) et dans l’expo
 - **Vérification d’identité** : niveaux (Profil > Niveau de vérification), N1 par pièce et selfie (KYC simulé en
   développement, `kyc_simulated_result`), N2 en revue interne dans le bureau de contrôle (page « Enrôlements »).
 - **Tests** : `scripts/db.sh seed-staff` avant `pnpm test:supabase` et `pnpm test:e2e:supabase`, avec la variable
-  `E2E_STAFF_PASSWORD` (`.env.local` à la racine, seul endroit lu) transmise par l’environnement
-  (`( set -a; . ./.env.local; set +a; pnpm test:supabase )`) ; voir docs/supabase-setup.md §12.
+  `E2E_STAFF_PASSWORD` du `.env.local` à la racine (seul endroit lu ; `scripts/test-env.sh` la reprend, aucun préfixe
+  à ajouter ; une valeur déjà présente dans l’environnement l’emporte) ; voir docs/supabase-setup.md §12.
 
 ## Payer une demande (lot C)
 

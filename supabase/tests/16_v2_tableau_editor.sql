@@ -2,11 +2,14 @@
 -- Coller tout le fichier dans l’éditeur et exécuter : lire le message d’erreur final (RESULTAT ou ECHEC).
 -- Test du tableau de bord du bureau (refonte v2, T8) : migration 0059. Même format que 15_securite.sql : rôles réels (anon,
 -- authenticated), tout est annulé à la fin (ROLLBACK), le résumé échoue au moindre FAIL.
+-- Indépendant des données déjà présentes : les comptes sont mesurés avant puis après les données du test, et seul l’écart
+-- est vérifié (valeur attendue et valeur obtenue affichées en cas d’échec).
 -- Prérequis : 0001 à 0059 appliquées ; mock_mode = true (projet de développement).
 begin;
 create schema t;
 create table t.results (n serial primary key, ok boolean not null, label text not null);
 create table t.ids (k text primary key, v uuid not null);
+create table t.base (k text primary key, v jsonb not null);   -- mesures prises avant les données du test
 create function t.check(ok boolean, label text) returns void language plpgsql security definer as $$
 begin
   insert into t.results(ok, label) values (coalesce(ok,false), label);
@@ -32,6 +35,30 @@ begin
   if h is distinct from expected then raise notice '   attendu %, obtenu % (%)', expected, coalesce(h, 'aucune erreur'), m; end if;
   perform t.check(h is not distinct from expected, label || ' [' || expected || ']');
 end $$;
+create function t.eq(got jsonb, expected jsonb, label text) returns void language plpgsql as $$
+begin
+  if got is distinct from expected then raise notice '   attendu %, obtenu %', coalesce(expected::text, 'null'), coalesce(got::text, 'null'); end if;
+  perform t.check(got is not distinct from expected, label);
+end $$;
+-- Écart d’un compte entre la mesure de départ `k` et maintenant (chemin jsonb, valeur absente ou nulle comptée 0).
+create function t.delta(k text, now_v jsonb, path text[]) returns jsonb language sql as $$
+  select to_jsonb(coalesce((now_v #>> path)::numeric, 0) - coalesce(((select v from t.base where base.k = delta.k) #>> path)::numeric, 0));
+$$;
+-- Ligne d’une devise dans « settled » (nombre et montant), 0 si absente.
+create function t.settled(d jsonb, cur text) returns jsonb language sql as $$
+  select coalesce((select jsonb_build_object('count', (e ->> 'count')::numeric, 'amountMinor', (e ->> 'amountMinor')::numeric)
+                     from jsonb_array_elements(d -> 'settled') e where e ->> 'currency' = cur),
+                  jsonb_build_object('count', 0, 'amountMinor', 0));
+$$;
+create function t.settled_delta(k text, now_v jsonb, cur text) returns jsonb language sql as $$
+  select jsonb_build_object(
+    'count', (t.settled(now_v, cur) ->> 'count')::numeric - (t.settled((select v from t.base where base.k = settled_delta.k), cur) ->> 'count')::numeric,
+    'amountMinor', (t.settled(now_v, cur) ->> 'amountMinor')::numeric
+                   - (t.settled((select v from t.base where base.k = settled_delta.k), cur) ->> 'amountMinor')::numeric);
+$$;
+create function t.queue(q jsonb, name text) returns jsonb language sql as $$
+  select (select e -> 'count' from jsonb_array_elements(q) e where e ->> 'queue' = name);
+$$;
 create function t.denied(sql text) returns boolean language plpgsql as $$
 begin
   begin execute sql; exception when insufficient_privilege then return true; end;
@@ -55,6 +82,14 @@ from (values ('fff59000-0000-4000-8000-000000000001'::uuid, 'Paul Test V2', 'USE
 where p.id = v.id;
 -- Second facteur non exigé pendant le test (le jeton de test n’a pas aal2) ; réglage remis par le ROLLBACK.
 update app_config set value = 'false' where key = 'require_staff_mfa';
+
+-- ---------- Mesures de départ (avant les données du test) ----------
+select t.login('fff59000-0000-4000-8000-000000000003');
+insert into t.base values ('val', bo_dashboard()), ('val_health', bo_dashboard(null, null, 'HEALTH'));
+select t.admin();
+select t.login('fff59000-0000-4000-8000-000000000004');
+insert into t.base values ('adm', bo_dashboard()), ('adm_queues', jsonb_build_object('litiges', t.queue(bo_dashboard_queues(), 'litiges')));
+select t.admin();
 
 -- Une opération soumise par la demandeuse (scolarité), deux paiements confirmés (XAF et EUR) et un litige ouvert après paiement.
 create function t.submit(p_tx uuid, p_by uuid, p_payer text) returns void language plpgsql as $$
@@ -123,10 +158,13 @@ select t.check((select e ->> 'count' from jsonb_array_elements(bo_dashboard_queu
   'validateur : file des litiges sans compte');
 select t.check(jsonb_array_length(bo_dashboard() -> 'series') = 14 and (bo_dashboard() -> 'period' ->> 'days')::int = 14,
   'période par défaut : 14 jours, une valeur par jour');
-select t.check((select jsonb_agg(e ->> 'currency' order by e ->> 'currency') from jsonb_array_elements(bo_dashboard() -> 'settled') e)
-               = '["EUR", "XAF"]'::jsonb, 'montant réglé : une ligne par devise (EUR, XAF), jamais additionnées');
-select t.check((bo_dashboard() ->> 'paymentsConfirmed')::int = 2, 'paiements confirmés : 2');
-select t.check(jsonb_array_length(bo_dashboard(null, null, 'HEALTH') -> 'settled') = 0, 'filtre par module : santé, aucun paiement');
+select t.eq(t.delta('val', bo_dashboard(), '{submitted}'), '2', 'demandes soumises : +2 (écart avant / après le test)');
+select t.eq(t.delta('val', bo_dashboard(), '{paymentsConfirmed}'), '2', 'paiements confirmés : +2 (écart avant / après le test)');
+select t.eq(jsonb_build_object('EUR', t.settled_delta('val', bo_dashboard(), 'EUR'), 'XAF', t.settled_delta('val', bo_dashboard(), 'XAF')),
+            '{"EUR": {"count": 1, "amountMinor": 150000}, "XAF": {"count": 1, "amountMinor": 150000}}',
+            'montant réglé : une ligne par devise, +1 paiement de 150000 en EUR et +1 en XAF, jamais additionnées');
+select t.eq(bo_dashboard(null, null, 'HEALTH') -> 'settled', (select v -> 'settled' from t.base where k = 'val_health'),
+            'filtre par module : santé, montant réglé inchangé (le test paie en scolarité)');
 select t.hint($$select bo_dashboard(current_date, current_date - 1)$$, 'PERIOD_INVALID', 'période inversée refusée');
 select t.hint($$select bo_dashboard(current_date - 100, current_date)$$, 'PERIOD_INVALID', 'période au-delà du plafond refusée');
 select t.check((bo_dashboard_services() ->> 'mockMode') is not null and (bo_dashboard_services() -> 'auditChain' ->> 'checked')::int >= 2
@@ -137,10 +175,11 @@ select t.admin();
 
 -- ---------- Administrateur ----------
 select t.login('fff59000-0000-4000-8000-000000000004');
-select t.check((bo_dashboard() -> 'disputes' ->> 'open')::int = 1 and (bo_dashboard() -> 'disputes' ->> 'openAfterPayment')::int = 1,
-  'administrateur : litiges ouverts 1, dont après paiement 1');
-select t.check((select (e ->> 'count')::int from jsonb_array_elements(bo_dashboard_queues()) e where e ->> 'queue' = 'litiges') = 1,
-  'administrateur : file des litiges comptée');
+select t.eq(jsonb_build_object('open', t.delta('adm', bo_dashboard(), '{disputes,open}'),
+                                'openAfterPayment', t.delta('adm', bo_dashboard(), '{disputes,openAfterPayment}')),
+            '{"open": 1, "openAfterPayment": 1}', 'administrateur : litiges ouverts +1, dont après paiement +1');
+select t.eq(t.delta('adm_queues', jsonb_build_object('litiges', t.queue(bo_dashboard_queues(), 'litiges')), '{litiges}'), '1',
+            'administrateur : file des litiges comptée, +1');
 select t.admin();
 
 -- ---------- Fuseau ----------
