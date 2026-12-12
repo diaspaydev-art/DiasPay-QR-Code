@@ -109,7 +109,7 @@ export function DossiersScreen() {
             </select>
           </div>
           <div className="field search">
-            <label className="field-label" htmlFor="f-query">{t('common.search')}</label>
+            <label className="field-label" htmlFor="f-query">{t('common.filterList')}</label>
             <input id="f-query" className="input" type="search" value={query} placeholder={t('dossiers.search')} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <span className="live" aria-hidden="true"><span className="dot active" />{t('common.live')}</span>

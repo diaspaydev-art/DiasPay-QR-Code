@@ -280,6 +280,7 @@ dialog.viewer::backdrop { background: var(--bo-overlay); }
 .dcard { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; background: var(--s-surface); border: 1px solid var(--s-border); border-radius: 20px; }
 .dcard-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dcard-head h2 { font-size: 16px; font-weight: 700; }
+.list-sub { margin: 0 0 12px; font-size: 13px; color: var(--s-text-muted); }
 .dcard-sub { margin: 2px 0 0; font-size: 13px; color: var(--s-text-muted); }
 .dcard-foot { margin: 0; font-size: 12px; color: var(--s-text-muted); }
 .link-strong { font-size: 13px; font-weight: 600; color: var(--s-link); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }

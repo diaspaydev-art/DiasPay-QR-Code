@@ -64,6 +64,7 @@ export function SignalementsScreen() {
     <StatTiles items={tiles} label={t('stat.label')} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
+        <p className="list-sub">{t('sig.subtitle')}</p>
         {list.error && !list.data ? <ErrorState error={list.error} onRetry={() => void list.reload()} />
           : list.loading && !list.data ? <LoadingRows />
           : <DataTable caption={t('sig.table')} rows={rows} columns={columns} rowKey={(r) => r.id} selectedKey={selectedId}

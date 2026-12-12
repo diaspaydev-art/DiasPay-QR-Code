@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
  * E2E_STAFF_PASSWORD seulement (arrêt immédiat si elle manque).
  * Application servie en production (next build puis next start) : CSP et en-têtes réels.
  *
- *   pnpm --filter @diaspay/web build && ( set -a; . ./.env.local; set +a; pnpm --filter @diaspay/web e2e )
+ *   pnpm --filter @diaspay/web build && pnpm --filter @diaspay/web e2e   (E2E_STAFF_PASSWORD : environnement, sinon .env.local à la racine)
  */
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 

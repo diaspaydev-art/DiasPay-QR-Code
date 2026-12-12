@@ -61,14 +61,14 @@ export function Nav() {
           </div>
         ))}
       </nav>
-      <div className="agent">
+      <section className="agent" aria-label={t('nav.agent')}>
         <span className="agent-avatar" aria-hidden="true">{initials(staff.name)}</span>
         <span className="agent-text">
           <span className="agent-name" title={staff.name}>{staff.name}</span>
           <span className="agent-role">{t(staff.role === 'ADMIN' ? 'role.ADMIN' : 'role.VALIDATOR')}</span>
         </span>
         <SignOutButton className="agent-out" iconOnly />
-      </div>
+      </section>
       <div className="tricolor" aria-hidden="true"><i /><i /><i /></div>
     </aside>
   );

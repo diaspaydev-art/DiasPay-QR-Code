@@ -19,9 +19,9 @@ test('clavier : lien d’évitement, flèches dans le tableau, Entrée ouvre, É
   await expect(page.getByRole('link', { name: 'Aller au contenu' })).toBeFocused();
 
   // La recherche filtre le tableau ; Tab mène à la seule ligne tabulable du tableau.
-  await page.getByLabel('Rechercher').fill(`Clavier ${RUN}`);
+  await page.getByLabel('Filtrer la liste', { exact: true }).fill(`Clavier ${RUN}`);
   await expect(page.locator('table.grid tbody tr')).toHaveCount(2);
-  await page.getByLabel('Rechercher').focus();
+  await page.getByLabel('Filtrer la liste', { exact: true }).focus();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: /Reçu/ })).toBeFocused(); // tri de la colonne « Reçu »
   await page.keyboard.press('Tab');

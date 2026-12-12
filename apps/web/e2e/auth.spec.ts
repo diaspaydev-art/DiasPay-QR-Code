@@ -44,8 +44,10 @@ test('sans session : toute page renvoie à la connexion ; déconnexion', async (
   await expect(page).toHaveURL(/\/connexion\?suite=%2Fjournal$/);
   await signIn(page, STAFF.A.email, '/journal');
   await expect(page).toHaveURL(/\/journal$/);
-  await expect(page.getByRole('navigation')).toContainText(STAFF.A.name);
-  await expect(page.getByRole('navigation')).toContainText('Validateur');
+  // Carte de l’agent : hors du menu (voulu), région nommée « Agent connecté ».
+  const agent = page.getByRole('region', { name: 'Agent connecté', exact: true });
+  await expect(agent).toContainText(STAFF.A.name);
+  await expect(agent).toContainText('Validateur');
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page).toHaveURL(/\/connexion\?motif=deconnecte$/);
   await expect(page.getByRole('status').filter({ hasText: 'Vous êtes déconnecté.' })).toBeVisible();

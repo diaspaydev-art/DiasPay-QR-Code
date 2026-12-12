@@ -26,7 +26,7 @@ test('journal : recherche au clavier, chaîne vérifiée, empreinte copiée en e
   const txId = await completedPath(purpose);
   await signIn(page, STAFF.B.email, '/journal');
   await expect(page.getByRole('heading', { name: 'Journal d’audit', level: 1 })).toBeVisible();
-  const search = page.getByRole('combobox', { name: 'Transaction' });
+  const search = page.getByRole('combobox', { name: 'Transaction', exact: true });
   await search.fill(`scolarite journal ${RUN.toLowerCase()}`); // sans accents ni majuscules
   const option = page.getByRole('option', { name: new RegExp(`Scolarité Journal ${RUN}`) });
   await expect(option).toBeVisible();
@@ -61,7 +61,7 @@ test('export CSV : colonnes complètes, empreintes entières, UTF-8 avec BOM, ex
   const purpose = `Export Journal ${RUN}`;
   const txId = await completedPath(purpose);
   await signIn(page, STAFF.A.email, '/journal');
-  const search = page.getByRole('combobox', { name: 'Transaction' });
+  const search = page.getByRole('combobox', { name: 'Transaction', exact: true });
   await search.fill(purpose);
   await page.getByRole('option', { name: new RegExp(purpose) }).click();
   await expect(page.locator('[data-chain]')).toHaveAttribute('data-chain', 'valid');
@@ -93,7 +93,7 @@ test('chaîne rompue : alerte rouge (réponse de bo_audit_verify simulée ; dét
     await route.fulfill({ response: res, json: { ...body, valid: false } });
   });
   await signIn(page, STAFF.A.email, '/journal');
-  await page.getByRole('combobox', { name: 'Transaction' }).fill(purpose);
+  await page.getByRole('combobox', { name: 'Transaction', exact: true }).fill(purpose);
   await page.getByRole('option', { name: new RegExp(purpose) }).click();
   const banner = page.locator('[data-chain]');
   await expect(banner).toHaveAttribute('data-chain', 'broken');
