@@ -826,3 +826,13 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Constat** : la refonte n’a pas retiré l’état des pièces ni l’historique. La carte d’en-tête, les lignes de détail et la section Témoin ont fait descendre l’historique sous le pied fixe des décisions ; le bout en bout ne le trouvait plus sans défiler.
 - **Choisi** : sous le nom de chaque pièce, « Consultée par vous le {date} » (en anglais « Opened by you on {date} »), au lieu de « Consultée le {date} ». La date est celle de la première consultation de l’utilisateur connecté (`viewedAt` : `actor_id = auth.uid()`), donc « par vous » est exact. Le nom accessible de la carte réunit le nom, l’état et, s’il y a lieu, la réutilisation (« Devis ou facture proforma, Consultée par vous le 12 déc. »). Sur l’écran de la pièce, « Votre consultation est enregistrée… » est annoncé (zone `polite`). L’historique garde « Pièce consultée par vous : {pièce} ».
 - **Écart de maquette** : F5-02 montre la pièce avant consultation avec « Déposée le 20 nov. » et pas d’historique. L’application affiche « Non consultée, touchez pour l’ouvrir », puis « Consultée par vous le… », et garde l’historique (lot C, P-02). L’image de la maquette n’est pas régénérée : ses sources (`*.dc.html`) ne sont pas dans le dépôt.
+
+## V2-10 — Revue du bout en bout mobile après la refonte : informations rétablies
+
+- **Date** : 12 décembre 2026 (T9f)
+- **Principe** : le code fait foi quand une maquette v2 omet une information ou une fonction. Seul un libellé changé volontairement modifie le script, sans l’affaiblir.
+- **Devis (F5-07)** : la validité du devis (« Devis valable encore 4:56 ; au-delà, il est recalculé. ») passe sous le tableau des frais, visible sans défiler. Les cartes des moyens de paiement l’avaient poussée sous le pied fixe. Le compte à rebours n’est pas une zone annoncée : le lecteur d’écran le lit quand il y arrive (« 4 min 56 s »). À l’échéance, « Ce devis a expiré… » est annoncé une fois (zone `polite` toujours présente, vide avant) et le bouton devient « Recalculer le devis », comme avant.
+- **Échéancier consolidé (F6-03)** : le mot « Total » était tombé (le total ne restait que sous la forme « / 450 000 FCFA ») ; la carte écrit « Total : … · Restant : … ».
+- **Accueil** : les accès rapides portent de nouveau un nom accessible explicite (« Scanner un QR »), comme avant la refonte.
+- **Témoin** : après l’invitation, l’espace de vérification défile jusqu’à la carte du témoin ; son état (« Invité, pas encore de réponse ») était sous le pied fixe.
+- **Script** : dans le scénario d’échec, « Confirmer (Face ID, empreinte ou code) » devient « Confirmer avec le code du téléphone » (libellé changé en T4, déjà utilisé à l’étape 11).

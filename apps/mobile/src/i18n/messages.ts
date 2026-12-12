@@ -670,7 +670,7 @@ export const fr = {
   devOnlyTotal: 'Développement : frais non fixés ; {amount} seront débités sans frais (valeur de test, dev_only).',
   method_CARD: 'Carte bancaire', method_BANK_TRANSFER: 'Compte bancaire à l’étranger', method_MOBILE_MONEY: 'Mobile money',
   methodSub_CARD: 'Visa, Mastercard', methodSub_BANK_TRANSFER: 'Virement depuis votre banque', methodSub_MOBILE_MONEY: 'MTN, Orange',
-  quoteValidFor: 'Devis valable encore {time} ; au-delà, il est recalculé.', quoteExpired: 'Ce devis a expiré : recalculez-le avant de payer.',
+  quoteValidFor: 'Devis valable encore {time} ; au-delà, il est recalculé.', durationMinSec: '{m} min {s} s', quoteExpired: 'Ce devis a expiré : recalculez-le avant de payer.',
   requote: 'Recalculer le devis', payAmount: 'Payer {amount}', seeLevels: 'Voir les niveaux', addPhoneAction: 'Ajouter mon numéro',
   backToRequest: 'Revenir à la demande',
   payRefused_PAID: 'Cette demande est déjà payée.', payRefused_CANCELLED: 'Cette demande a été annulée : elle ne peut plus être payée.',
@@ -715,7 +715,7 @@ export const fr = {
   cancelRemaining: 'Annuler les échéances restantes', cancelRemainingDone: 'Échéances restantes annulées.',
   tl_REQUEST_CANCELLED: 'Demande annulée par {who}',
   // Lot D (T6) : échéancier consolidé (F6-03).
-  seePlan: 'Voir l’échéancier ({n} échéances)', planPaid: 'Payé', planRemaining: 'Restant', planRefunded: 'Dont remboursé : {amount}',
+  seePlan: 'Voir l’échéancier ({n} échéances)', planTotal: 'Total', planPaid: 'Payé', planRemaining: 'Restant', planRefunded: 'Dont remboursé : {amount}',
   paidOnShort: 'Payée le {date}', scheduledFor: 'Programmée, soumise le {date}',
   planOverdueNote: 'Une échéance impayée après sa date est signalée « En retard ».',
   // Lot D (T7) : demande d’un prestataire (F7-01 à F7-03).
@@ -1566,7 +1566,7 @@ export const en: Record<Key, string> = {
   devOnlyTotal: 'Development: fees not set; {amount} will be charged without fees (test value, dev_only).',
   method_CARD: 'Bank card', method_BANK_TRANSFER: 'Bank account abroad', method_MOBILE_MONEY: 'Mobile money',
   methodSub_CARD: 'Visa, Mastercard', methodSub_BANK_TRANSFER: 'Transfer from your bank', methodSub_MOBILE_MONEY: 'MTN, Orange',
-  quoteValidFor: 'Quote valid for {time}; after that, it is recalculated.', quoteExpired: 'This quote has expired: recalculate it before paying.',
+  quoteValidFor: 'Quote valid for {time}; after that, it is recalculated.', durationMinSec: '{m} min {s} s', quoteExpired: 'This quote has expired: recalculate it before paying.',
   requote: 'Recalculate the quote', payAmount: 'Pay {amount}', seeLevels: 'See the levels', addPhoneAction: 'Add my number',
   backToRequest: 'Back to the request',
   payRefused_PAID: 'This request is already paid.', payRefused_CANCELLED: 'This request was cancelled: it can no longer be paid.',
@@ -1611,7 +1611,7 @@ export const en: Record<Key, string> = {
   cancelRemaining: 'Cancel the remaining instalments', cancelRemainingDone: 'Remaining instalments cancelled.',
   tl_REQUEST_CANCELLED: 'Request cancelled by {who}',
   // Lot D (T6): consolidated plan (F6-03).
-  seePlan: 'See the plan ({n} instalments)', planPaid: 'Paid', planRemaining: 'Remaining', planRefunded: 'Of which refunded: {amount}',
+  seePlan: 'See the plan ({n} instalments)', planTotal: 'Total', planPaid: 'Paid', planRemaining: 'Remaining', planRefunded: 'Of which refunded: {amount}',
   paidOnShort: 'Paid on {date}', scheduledFor: 'Scheduled, submitted on {date}',
   planOverdueNote: 'An instalment unpaid after its date is flagged “Overdue”.',
   // Lot D (T7): provider request (F7-01 to F7-03).

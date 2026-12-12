@@ -133,6 +133,19 @@ export default function Pay() {
         {quote && cross ? <Text style={st.indicative}>{t('indicativeAmount', { amount: money({ amountMinor: quote.debitAmountMinor, currency: quote.debitCurrency }) })}</Text> : null}
       </View>
       {quote ? <KeyValueCard rows={rows} /> : !refusal ? <Text style={st.muted}>{t('loading')}</Text> : null}
+      {/* Validité du devis, sous les frais (visible sans défiler). Le compte à rebours n’est pas une zone annoncée : il est lu
+          quand le lecteur d’écran y arrive (« 4 min 56 s »), jamais à chaque seconde. La zone annoncée, toujours présente,
+          reste vide tant que le devis est valable : son texte change une seule fois, à l’expiration. */}
+      {quote ? (
+        <View>
+          {!expired ? (
+            <Text style={st.validity} accessibilityLabel={t('quoteValidFor', { time: t('durationMinSec', { m: Math.floor(left / 60), s: left % 60 }) })}>
+              {t('quoteValidFor', { time: mmss(left) })}
+            </Text>
+          ) : null}
+          <Text style={st.validity} accessibilityLiveRegion="polite">{expired ? t('quoteExpired') : ''}</Text>
+        </View>
+      ) : null}
       {quote?.devOnlyTotalMinor !== undefined ? (
         <Banner text={t('devOnlyTotal', { amount: money({ amountMinor: quote.devOnlyTotalMinor, currency: quote.debitCurrency }) })} />
       ) : null}
@@ -141,7 +154,6 @@ export default function Pay() {
       <RadioCards accessibilityLabel={t('payMethod')} value={method}
         onChange={(m) => { if (method !== m) { setQuote(null); setMethod(m); } }}
         options={(methods ?? []).map((m) => ({ key: m, title: t(`method_${m}` as Key), sub: t(`methodSub_${m}` as Key), icon: methodIcon(m) }))} />
-      {quote ? <Text style={st.validity}>{expired ? t('quoteExpired') : t('quoteValidFor', { time: mmss(left) })}</Text> : null}
       {refusal ? <Refusal r={refusal} trancheId={v.trancheId} onRequote={() => void requote()} /> : null}
       <StepUpSheet visible={stepUp} phone={session?.phone ?? ''} onCancel={() => setStepUp(false)}
         onVerified={() => { setStepUp(false); setBusy(true); void submit().finally(() => setBusy(false)); }} />

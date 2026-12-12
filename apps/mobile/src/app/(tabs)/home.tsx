@@ -106,7 +106,7 @@ function ConsumerHome() {
 
       <View style={st.actions}>
         {actions.map((a) => (
-          <Pressable key={a.label} accessibilityRole="button" onPress={a.onPress} style={({ pressed }) => [st.action, pressed ? { opacity: 0.85 } : null]}>
+          <Pressable key={a.label} accessibilityRole="button" accessibilityLabel={a.label} onPress={a.onPress} style={({ pressed }) => [st.action, pressed ? { opacity: 0.85 } : null]}>
             <Icon name={a.icon} size={32} color={palette.blue} />
             <Text style={st.actionText}>{a.label}</Text>
           </Pressable>

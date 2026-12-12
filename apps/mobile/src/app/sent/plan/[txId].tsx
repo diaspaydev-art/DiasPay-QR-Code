@@ -41,7 +41,8 @@ export default function PlanView() {
         <View style={st.bar} accessibilityRole="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.progress * 100)}>
           <View style={[st.barFill, { width: `${Math.round(s.progress * 100)}%` }]} />
         </View>
-        <Text style={st.heroSub}>{t('planRemaining')} : {m(s.remainingMinor)}</Text>
+        {/* Total, payé et restant écrits tous les trois (le total n’est pas seulement « / montant »). */}
+        <Text style={st.heroSub}>{t('planTotal')} : {m(s.totalMinor)} · {t('planRemaining')} : {m(s.remainingMinor)}</Text>
       </Hero>
       {s.refundedMinor > 0 ? <Small>{t('planRefunded', { amount: m(s.refundedMinor) })}</Small> : null}
       <Group>{r.tranches.map((tr, i) => <Instalment key={tr.id} r={r} tr={tr} last={i === r.tranches.length - 1} />)}</Group>

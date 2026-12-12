@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ScrollView } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { formatReference } from '@diaspay/domain';
 import type { RequestView } from '@diaspay/api-client';
 import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
@@ -15,6 +15,7 @@ import { decisionsOf, initialsOf, receiptAvailableForView, shortReference, track
 import { Timeline } from '@/features/request/Timeline';
 import { WitnessSection } from '@/features/witness/WitnessSection';
 import { WitnessNotice } from '@/features/witness/WitnessNotice';
+import { takeWitnessFocus } from '@/features/witness/focus';
 import { useReducedMotion } from '@/ui/motion';
 
 import { QueryGate } from '@/ui/states';
@@ -43,6 +44,12 @@ export default function RequestSpace() {
     marked.current = true;
     void api.markReceived(v.trancheId).catch(() => undefined);
   }, [v]);
+  // Retour de l’invitation d’un témoin : défiler jusqu’à sa carte (son état serait sinon sous le pied fixe).
+  useFocusEffect(useCallback(() => {
+    if (!trancheId || !takeWitnessFocus(String(trancheId))) return undefined;
+    const timer = setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, witnessY.current - 8), animated: !reducedMotion }), 400);
+    return () => clearTimeout(timer);
+  }, [trancheId, reducedMotion]));
 
   if (!v) {
     return (

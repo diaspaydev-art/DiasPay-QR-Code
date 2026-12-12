@@ -6,6 +6,7 @@ import { invalidateAll } from '@/state/queries';
 import { designateFormError } from '@/features/witness/model';
 import { Banner, Button, Callout, Field, Group, Screen, Small, Toggle, TopBar } from '@/ui';
 import { SettingsRow } from '@/features/profile/rows';
+import { requestWitnessFocus } from '@/features/witness/focus';
 import { showToast } from '@/ui/Toast';
 
 /**
@@ -32,6 +33,7 @@ export default function DesignateWitness() {
       await api.designateWitness(String(trancheId), { phone: phone.trim(), subject: subject.trim(), blocking });
       invalidateAll();
       showToast(t('witnessInvited'));
+      requestWitnessFocus(String(trancheId));
       router.back();
     } catch (e) {
       setError(errorText(e));

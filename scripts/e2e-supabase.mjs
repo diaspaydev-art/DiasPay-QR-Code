@@ -586,7 +586,8 @@ try {
     await tap('Accepter et payer');
     await see('Total débité', 20_000);
     await click(page.getByRole('button', { name: /^Payer / }));
-    const confirm = visible(page.getByText('Confirmer (Face ID, empreinte ou code)', { exact: true }));
+    // Refonte v2 (T4) : libellé de la maquette F5-08 (« Confirmer avec le code du téléphone » sur le web, sans biométrie).
+    const confirm = visible(page.getByText('Confirmer avec le code du téléphone', { exact: true }));
     await confirm.waitFor({ timeout: 10_000 });
     await Promise.all([confirm.click(), confirm.click({ delay: 30 }).catch(() => undefined)]);   // double appui
     await see('Le paiement n’a pas abouti', 120_000);
