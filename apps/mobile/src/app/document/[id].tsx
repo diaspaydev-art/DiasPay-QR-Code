@@ -66,7 +66,7 @@ export default function DocumentViewer() {
         ]} />
       ) : null}
       {meta && meta.reuseCount > 0 ? <Callout tone="pending" icon="warn" text={t('docReused', { n: meta.reuseCount })} /> : null}
-      <Text style={st.note}>{t('docLogged')}</Text>
+      <Text style={st.note} accessibilityLiveRegion="polite">{t('docLogged')}</Text>
     </Screen>
   );
 }

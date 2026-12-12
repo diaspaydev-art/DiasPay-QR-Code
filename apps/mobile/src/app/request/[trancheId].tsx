@@ -119,17 +119,23 @@ function Documents({ v }: { v: RequestView }) {
   if (!v.documents.length) return <Text style={st.muted}>{t('reqNoDocuments')}</Text>;
   return (
     <Group>
-      {v.documents.map((d, i) => (
-        <ListItem key={d.id} icon="doc" title={t(`doc_${d.kind}` as Key) ?? d.name} last={i === v.documents.length - 1} chevron
-          sub={d.viewedAt ? t('docViewed', { date: shortDate(d.viewedAt) }) : t('docNotViewed')}
+      {v.documents.map((d, i) => {
+        // État de chaque pièce écrit en texte (« Consultée par vous le… » ou « Non consultée… ») et lu avec son nom.
+        const title = t(`doc_${d.kind}` as Key) ?? d.name;
+        const sub = d.viewedAt ? t('docViewed', { date: shortDate(d.viewedAt) }) : t('docNotViewed');
+        const reused = d.reuseCount > 0 ? t('docReused', { n: d.reuseCount }) : null;
+        return (
+        <ListItem key={d.id} icon="doc" title={title} last={i === v.documents.length - 1} chevron
+          sub={sub} accessibilityLabel={[title, sub, reused].filter(Boolean).join(', ')}
           onPress={() => router.push({ pathname: '/document/[id]', params: { id: d.id, tr: v.trancheId } })}
           chip={d.reuseCount > 0 ? (
             <View style={st.reuse}>
               <Icon name="warn" size={16} color={palette.navy} />
-              <Text style={st.reuseText}>{t('docReused', { n: d.reuseCount })}</Text>
+              <Text style={st.reuseText}>{reused}</Text>
             </View>
           ) : undefined} />
-      ))}
+        );
+      })}
     </Group>
   );
 }

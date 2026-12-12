@@ -502,9 +502,14 @@ try {
   await see('Ouvrir le PDF', 20_000);
   await click(page.locator('[aria-label="Retour"]'));
   await see('En cours de vérification', 20_000, false);
-  await see('Consultée le', 20_000, false);
-  await see('Pièce consultée par vous : Devis ou facture proforma', 20_000);
-  step('pièce ouverte (journalisée) : « Consultée », « En cours de vérification », historique');
+  // Refonte v2 (T9e) : l’état de la pièce dit qui l’a consultée ; nom et état forment le nom accessible de la carte.
+  await see('Consultée par vous le', 20_000, false);
+  if (!(await topmost(page.getByRole('button', { name: /^Devis ou facture proforma, Consultée par vous le / })))) {
+    throw new Error('carte de la pièce : nom accessible « Devis ou facture proforma, Consultée par vous le … » attendu');
+  }
+  // L’historique est sous la carte de l’émetteur, les pièces et le témoin (charte v2) : défiler jusqu’à lui.
+  await seeBelow('Pièce consultée par vous : Devis ou facture proforma');
+  step('pièce ouverte (journalisée) : « Consultée par vous », « En cours de vérification », historique');
 
   // Lot C (T5, T6) : devis détaillé, confirmation, paiement en cours, payée par le simulateur du serveur, reçu [P-03, P-04, P-07, P-11].
   await tap('Accepter et payer');
