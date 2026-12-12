@@ -133,7 +133,13 @@ export function Card({ children, style, variant = 'row', selected, onPress, acce
   onPress?: () => void; accessibilityLabel?: string; disabled?: boolean;
 }) {
   const base = variant === 'choice' ? [s.choice, selected ? s.choiceOn : null, disabled ? s.choiceOff : null] : [s.rowCard];
-  if (!onPress) return <View style={[...base, style]}>{children}</View>;
+  // T9h : une carte de choix sans action (choix imposé, par exemple le prestataire invité) reste un bouton radio coché.
+  if (!onPress) {
+    return variant === 'choice'
+      ? <View accessibilityRole="radio" aria-checked={!!selected} accessibilityState={{ checked: !!selected, disabled: !!disabled }}
+          accessibilityLabel={accessibilityLabel} aria-disabled={!!disabled} style={[...base, style]}>{children}</View>
+      : <View style={[...base, style]}>{children}</View>;
+  }
   return (
     <Pressable onPress={onPress} accessibilityLabel={accessibilityLabel} disabled={disabled}
       accessibilityRole={variant === 'choice' ? 'radio' : 'button'}

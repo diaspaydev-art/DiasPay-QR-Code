@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { WITNESS_CONSENT_TEXT, WITNESS_CONSENT_VERSION, witnessAcceptError } from '@diaspay/domain';
 import type { WitnessView } from '@diaspay/api-client';
@@ -45,6 +46,14 @@ function Invitation({ w }: { w: WitnessView }) {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // T9h : le champ « Lequel ? » s’ouvre sous « J’ai un lien… » ; la case « pas une certification » qui suit passerait sous
+  // le pied fixe (« Accepter et déclarer ») : l’écran descend jusqu’en bas pour garder cette case visible.
+  useEffect(() => {
+    if (link !== true) return;
+    const id = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+    return () => clearTimeout(id);
+  }, [link]);
   const stage = invitationStage(w);
   const verifiedPayer = witnessVerified(w.payer.level);
   const missing = witnessAcceptError(level, { hasLink: link, linkDetail: link ? detail : undefined, notCertification: agreed });
@@ -81,7 +90,7 @@ function Invitation({ w }: { w: WitnessView }) {
     : <Button tone="secondary" label={t('backHome')} onPress={() => router.replace('/home')} />;
 
   return (
-    <Screen footer={footer}>
+    <Screen footer={footer} scrollRef={scrollRef}>
       <TopBar title={t('witnessInvitationTitle')} />
       <Hero>
         <View style={st.who}>
@@ -104,11 +113,11 @@ function Invitation({ w }: { w: WitnessView }) {
         needsIdentity ? <Banner tone="pending" text={t('witnessIdentityRequired')} /> : (
           <View style={{ gap: spacing.md }}>
             <Checkbox checked={link === false} onChange={(on) => setLink(on ? false : null)} label={t('witnessNoLinkBox')} />
-            <Checkbox checked={link === true} onChange={(on) => setLink(on ? true : null)} label={t('witnessLinkBox')}>
-              {link === true ? (
-                <Field label={t('witnessLinkDetail')} value={detail} onChangeText={setDetail} placeholder={t('witnessLinkPlaceholder')} maxLength={2000} />
-              ) : null}
-            </Checkbox>
+            <Checkbox checked={link === true} onChange={(on) => setLink(on ? true : null)} label={t('witnessLinkBox')} />
+            {link === true ? (
+              <Field label={t('witnessLinkDetail')} value={detail} onChangeText={setDetail} placeholder={t('witnessLinkPlaceholder')} maxLength={2000}
+                containerStyle={st.linkDetail} />
+            ) : null}
             <Checkbox checked={agreed} onChange={setAgreed} label={WITNESS_CONSENT_TEXT[locale === 'en' ? 'en' : 'fr']} />
           </View>
         )
@@ -139,6 +148,7 @@ function Invitation({ w }: { w: WitnessView }) {
 }
 
 const st = StyleSheet.create({
+  linkDetail: { marginLeft: 14 + 22 + spacing.md },   // aligné sur le texte de la case « J’ai un lien… »
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   name: { fontSize: fontSize.body, fontWeight: '700', color: palette.card },
   onNavy: { fontSize: fontSize.small, color: semantic.onPrimaryMuted, marginTop: 2 },

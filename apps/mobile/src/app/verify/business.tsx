@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 import { router } from 'expo-router';
 import { BUSINESS_TYPES, ENROLMENT_REQUIREMENTS, IDENTITY_CONSENT } from '@diaspay/domain';
 import type { BusinessType, EnrolmentDocumentInput } from '@diaspay/domain';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { useSession } from '@/state/auth';
@@ -12,7 +12,8 @@ import type { PickedFile } from '@/features/need/pickFile';
 import { SIMULATED_PHOTO } from '@/features/enrolment/store';
 import { API_MODE } from '@/state/backend';
 import { Text } from '@/ui/text';
-import { Banner, Button, Callout, Chip, Field, Group, Icon, ListItem, Screen, Segmented, TopBar } from '@/ui';
+import { Checkbox } from '@/ui/Checkbox';
+import { Banner, Button, Callout, Chip, Field, Group, ListItem, Screen, Segmented, TopBar } from '@/ui';
 import { SectionTitle } from '@/features/profile/rows';
 
 const KINDS = ENROLMENT_REQUIREMENTS.N2 as ReadonlyArray<'BUSINESS_REGISTRATION' | 'NIU_CERTIFICATE' | 'ACTIVITY_PROOF'>;
@@ -96,10 +97,7 @@ export default function BusinessStep() {
             );
           })}
         </Group>
-        <Pressable accessibilityRole="checkbox" aria-checked={agreed} onPress={() => setAgreed((v) => !v)} style={st.consent}>
-          <View style={[st.box, agreed ? st.boxOn : null]}>{agreed ? <Icon name="check" size={18} color={palette.card} /> : null}</View>
-          <Text style={st.consentText}>{IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']}</Text>
-        </Pressable>
+        <Checkbox checked={agreed} onChange={setAgreed} label={IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']} />
         {error ? <Banner tone="error" text={error} /> : null}
       </Screen>
     </KeyboardAvoidingView>
@@ -111,8 +109,4 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
   addBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: palette.navy, justifyContent: 'center' },
   addText: { fontSize: fontSize.small, fontWeight: '600', color: palette.navy },
-  consent: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: 44, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  boxOn: { backgroundColor: palette.navy, borderColor: palette.navy },
-  consentText: { flex: 1, fontSize: 14, lineHeight: 20, color: palette.ink },
 });

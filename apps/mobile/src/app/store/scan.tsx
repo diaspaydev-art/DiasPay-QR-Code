@@ -118,7 +118,7 @@ export default function StoreScan() {
         )}
       </View>
       {cameraOn ? (
-        <Pressable accessibilityRole="switch" accessibilityLabel={torch ? t('torchOff') : t('torchOn')} aria-checked={torch}
+        <Pressable accessibilityRole="switch" accessibilityLabel={t('torch')} aria-checked={torch} accessibilityState={{ checked: torch }}
           onPress={() => setTorch((v) => !v)} style={[st.torch, torch ? { backgroundColor: palette.yellow } : null]}>
           <Icon name="bolt" size={26} color={torch ? palette.ink : palette.card} />
         </Pressable>

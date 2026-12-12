@@ -1,17 +1,15 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { IDENTITY_CONSENT, sidesFor } from '@diaspay/domain';
 import type { EnrolmentDocumentInput } from '@diaspay/domain';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { useSession } from '@/state/auth';
 import { pieceComplete, resetEnrolmentDraft, useEnrolmentDraft } from '@/features/enrolment/store';
 import type { PickedFile } from '@/features/need/pickFile';
 import { VerifyFrame } from '@/features/enrolment/VerifyFrame';
-import { Text } from '@/ui/text';
-import { Banner, Button, Callout, Icon, KeyValueCard, Title } from '@/ui';
+import { Checkbox } from '@/ui/Checkbox';
+import { Banner, Button, Callout, KeyValueCard, Title } from '@/ui';
 
 /**
  * F2-04 — Récapitulatif : pièce, selfie, nom affiché aux payeurs (figé après la vérification), consentement versionné
@@ -58,18 +56,8 @@ export default function RecapStep() {
         [t('recapName'), session?.profile?.fullName ?? ''],
       ]} />
       <Callout tone="pending" icon="lock" text={t('nameWarning')} />
-      <Pressable accessibilityRole="checkbox" aria-checked={agreed} onPress={() => setAgreed((v) => !v)} style={st.consent}>
-        <View style={[st.box, agreed ? st.boxOn : null]}>{agreed ? <Icon name="check" size={18} color={palette.card} /> : null}</View>
-        <Text style={st.consentText}>{IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']}</Text>
-      </Pressable>
+      <Checkbox checked={agreed} onChange={setAgreed} label={IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']} />
       {error ? <Banner tone="error" text={error} /> : null}
     </VerifyFrame>
   );
 }
-
-const st = StyleSheet.create({
-  consent: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: 44, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  boxOn: { backgroundColor: palette.navy, borderColor: palette.navy },
-  consentText: { flex: 1, fontSize: 14, lineHeight: 20, color: palette.ink },
-});

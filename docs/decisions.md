@@ -845,3 +845,11 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Choisi** : `Screen` affiche l’en-tête hors du défilement. Un `TopBar` placé en premier y est placé tout seul ; sinon la propriété `header` le fournit (formulaire de profil, écran du QR de vente). Les écrans de fin (compte prêt, demande envoyée, demande du prestataire envoyée, identité vérifiée, vente payée, refusée ou annulée) ont un « Retour » qui mène à l’accueil, ou à la liste pour une demande envoyée. Le lecteur de QR en magasin remplace sa croix « Fermer » par « Retour ». L’écran d’ouverture d’une échéance a un en-tête pendant le chargement et en cas d’erreur.
 - **Exceptions** : les onglets principaux, ainsi que le lancement, la présentation et la connexion, qui sont les premiers écrans et n’ont pas d’écran précédent.
 - **Revue du bout en bout** : `docs/e2e-mobile-revue-v2.md` (étapes 16 à 49).
+
+## V2-12 — Cases de l’invitation du témoin, contrôles accessibles
+
+- **Date** : 12 décembre 2026 (T9h)
+- **Constat** : les cases de l’invitation n’avaient pas disparu. Le champ « Lequel ? (facultatif) » s’ouvrait à l’intérieur de la case « J’ai un lien… » et poussait la case « Je comprends que ma déclaration n’est pas une certification officielle » sous le pied fixe. Un champ placé dans une case à cocher n’est pas non plus atteignable par un lecteur d’écran.
+- **Choisi** : le champ est placé sous la case ; à son ouverture, l’écran descend jusqu’en bas. Le composant `Checkbox` n’accepte plus de contenu ; il annonce l’état par `aria-checked` et `accessibilityState`. La règle de conformité est inchangée : « Accepter et déclarer » reste inactif tant que le témoin n’a pas coché l’absence de lien ou déclaré un lien, ni reconnu que sa déclaration n’est pas une certification (`witnessAcceptError`, vérifiée aussi par le serveur).
+- **Autres contrôles** : les consentements de la vérification d’identité utilisent `Checkbox` ; les deux lampes sont des interrupteurs nommés « Lampe » ; les groupes de la langue et du pays ont un nom ; une carte de choix sans action garde son rôle de radio.
+- **Revue** : `docs/e2e-mobile-revue-v2.md`, sections T9h.

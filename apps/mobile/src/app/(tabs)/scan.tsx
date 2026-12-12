@@ -111,7 +111,7 @@ export default function Scan() {
               <Corners />
               <Text style={st.hint}>{t('scanFrameHint')}</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={torch ? t('torchOff') : t('torchOn')} accessibilityState={{ selected: torch }}
+            <Pressable accessibilityRole="switch" accessibilityLabel={t('torch')} aria-checked={torch} accessibilityState={{ checked: torch }}
               onPress={() => setTorch((v) => !v)} style={[st.torch, { top: insets.top + spacing.sm }, torch ? { backgroundColor: palette.yellow } : null]}>
               <Icon name="bolt" size={22} color={torch ? palette.ink : palette.card} />
             </Pressable>

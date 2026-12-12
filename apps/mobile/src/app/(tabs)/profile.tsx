@@ -98,7 +98,7 @@ export default function Profile() {
       ) : null}
       <Dialog visible={langOpen} title={t('chooseLanguage')} confirmLabel={t('ok')} cancelLabel={t('cancel')}
         onConfirm={() => setLangOpen(false)} onCancel={() => setLangOpen(false)}>
-        <View accessibilityRole="radiogroup" style={{ gap: spacing.sm }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('chooseLanguage')} style={{ gap: spacing.sm }}>
           {(['fr', 'en'] as Locale[]).map((l) => (
             <Card key={l} variant="choice" selected={locale === l} onPress={() => setLocale(l)} accessibilityLabel={l === 'fr' ? t('langFr') : t('langEn')}>
               <Radio on={locale === l} />

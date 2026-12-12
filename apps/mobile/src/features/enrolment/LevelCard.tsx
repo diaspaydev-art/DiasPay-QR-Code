@@ -16,8 +16,8 @@ export function LevelCard({ level, state, stateLabel, next, children }: {
 }) {
   const { t } = useI18n();
   const raw = level === 'N1' || level === 'N2' ? t(`levelNeed_${level}`) : '';
-  // « À fournir : une pièce d’identité… » : minuscule après les deux-points.
-  const need = raw ? raw.charAt(0).toLocaleLowerCase() + raw.slice(1) : '';
+  // « À fournir : une pièce d’identité… » : minuscule après les deux-points, sauf pour un sigle (« RCCM, NIU… », T9h).
+  const need = raw && !/^\p{Lu}{2}/u.test(raw) ? raw.charAt(0).toLocaleLowerCase() + raw.slice(1) : raw;
   return (
     <View style={[st.card, next ? st.next : null]} accessible={!children}
       accessibilityLabel={[`${level}, ${t(`levelName_${level}`)}`, stateLabel, t(`levelText_${level}`), need ? t('levelToProvide', { what: need }) : ''].filter(Boolean).join('. ')}>

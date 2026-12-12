@@ -34,7 +34,7 @@ Le bouton « Retour » est maintenant fixe en haut de tout écran qui n’est pa
 | 37. QR expiré | « Ce QR a expiré. » | Identique | Code | Aucune |
 | 38. Refus par le client | « Nouvelle vente » ; « Refuser » ; « Vente refusée. Le commerçant en est informé. » ; « Refusée par le client » ; « Refaire la vente » ; détail repris | Identique | Code ; Sim. (écrans de vente) | Aucune |
 | 39. Payeur : ajouter un témoin | « Témoin » ; « Facultatif. … » ; « Ajouter un témoin » ; « Un témoin confirme … » ; champs ; « Inviter le témoin » ; refus de soi-même ; « Invité, pas encore de réponse » ; « Le paiement attend … » ; « Accepter et payer » inactif | L’état du témoin était sous le pied fixe | Sim. | **Interface** (T9f) : défilement jusqu’à la carte après l’invitation |
-| 40. Témoin : invitation | « Alertes » ; « Invitation à témoigner » ; « vous demande d’être témoin » ; objet ; établissement ; pas de « Pièces de la demande » ; « Accepter et déclarer » inactif ; deux cases ; « Lequel ? (facultatif) » ; « Votre déclaration » | Identique ; la case de consentement reste au premier plan après l’ouverture du champ | Sim. | Aucune |
+| 40. Témoin : invitation | voir la revue T9h ci-dessous | **Erreur de cette revue** : la démo n’avait pas la ligne « Demandeur » ni le nom long de l’établissement ; avec les données du script, la case de consentement passait sous le pied fixe | Sim. (données incomplètes) | Corrigée en T9h |
 | 41. Témoin : anomalie | « Je signale une anomalie » ; « Ce que j’ai constaté » ; « Joindre une photo ou un document » ; « Retirer … » ; « Envoyer ma déclaration » ; « Déclaration envoyée : vous signalez une anomalie. » ; « Pièces de la demande » | Identique (« Pièces de la demande » si la demande a des pièces) | Sim. | Aucune |
 | 42. Payeur : bandeau du témoin | Bouton « Réponse de votre témoin. … » en haut, avec « Signale une anomalie » et « Lien déclaré : Voisin de la famille » ; appui → citation | Identique | Sim. | Aucune |
 | 43. Payeur : déclaration lue | « Déclarations de témoins » ; « Signale une anomalie » ; puis en défilant : lien déclaré, citation, « pas une certification » ; « Accepter et payer » actif | Identique | Sim. | Aucune |
@@ -44,3 +44,44 @@ Le bouton « Retour » est maintenant fixe en haut de tout écran qui n’est pa
 | 47. Garde de publication | Contenu des exports | Sans objet | Script | Aucune |
 | 48. Build de production sans configuration | « Build non conforme » ; « EXPO_PUBLIC_API est absente » | Identique | Code | Aucune |
 | 49. Build interne sans configuration | « Configuration manquante » ; « EXPO_PUBLIC_API » | Identique | Code | Aucune |
+
+## Revue T9h : étapes 40 à 49
+
+Revue du 12 décembre 2026 (T9h), après l’échec de l’étape 40 sur la base hébergée (case « Je comprends que ma déclaration n’est pas une certification officielle » introuvable au premier plan). Le script n’a pas été modifié.
+
+**Ce qui change par rapport à T9g**
+- Les étapes 39 à 43 sont rejouées dans la démo avec les données du script : payeur « Test de contrat payer », établissement « Collège Les Palmiers (test e2e) », objet « Inscription de Junior au Collège Les Palmiers ». La démo ne sait pas produire la ligne « Demandeur » (le payeur est aussi l’auteur de la demande dans le script) : elle est compensée en réduisant la hauteur de l’écran à 700 px au lieu de 844, soit 144 px de moins que la ligne manquante (environ 52 px).
+- Les étapes que la démo ne peut pas atteindre restent vérifiées dans le code ; le tableau le dit.
+
+| Étape | Attendu par le script | Interface v2 | Vérifié | Correction |
+|---|---|---|---|---|
+| 40. Témoin : invitation | « Alertes » ; « Invitation à témoigner » ; « vous demande d’être témoin » ; objet ; « Collège Les Palmiers (test e2e) » ; pas de « Pièces de la demande » ; « Accepter et déclarer » inactif ; case « J’ai un lien avec le demandeur ou avec l’établissement. » ; champ « Lequel ? (facultatif) » ; case « Je comprends que ma déclaration n’est pas une certification officielle… » ; « Votre déclaration » | Les trois cases étaient bien là, mais le champ « Lequel ? » s’ouvrait **dans** la case « J’ai un lien… » et poussait la case de consentement sous le pied fixe (« Accepter et déclarer », « Refuser ») : centre de la case vers y = 735, pied à partir de y = 725. Le champ placé dans une case à cocher n’était pas non plus atteignable par un lecteur d’écran | Sim. (données du script, 844 et 700 px) | **Interface** : le champ « Lequel ? » est placé sous la case, et l’écran descend jusqu’en bas quand il s’ouvre ; la case de consentement reste au premier plan |
+| 41. Témoin : anomalie | « Je signale une anomalie » ; « Ce que j’ai constaté » ; « Joindre une photo ou un document » ; « Retirer … » ; « Envoyer ma déclaration » ; « Déclaration envoyée : vous signalez une anomalie. » ; « Pièces de la demande » | Identique. Après l’envoi, la mention « pas une certification » finit à y = 588 ; avec la ligne « Demandeur », « Pièces de la demande » arrive vers y = 660, au-dessus du pied (y ≈ 760) et du message « Déclaration envoyée au payeur. » | Sim. (jusqu’à l’envoi) ; code (« Pièces de la demande » : la demande de la démo n’a pas de pièce montrable) | Aucune |
+| 42. Payeur : bandeau du témoin | Bouton « Réponse de votre témoin. … » au premier plan, avec « Signale une anomalie » et « Lien déclaré : Voisin de la famille » ; appui → citation au premier plan | Identique | Sim. | Aucune |
+| 43. Payeur : déclaration lue | « Déclarations de témoins » ; « Signale une anomalie » ; en défilant : « Lien déclaré : Voisin de la famille », citation, « Déclaration d’un témoin, pas une certification officielle. » ; « Accepter et payer » actif | Identique | Sim. | Aucune |
+| 44. Connexion par e-mail | « Se connecter » ; « E-mail » ; bouton radio « Se connecter » ; « Adresse e-mail » ; « Mot de passe » ; bouton « Se connecter » ; « Adresse ou mot de passe incorrect. » ; « Ajoutez votre numéro de téléphone » ; « Étape 1 sur 3 » | Groupe « Se connecter ou créer un compte » : radio « Se connecter » (cochée), radio « Créer un compte » ; champs et bouton identiques | Sim. (écran, rôles et états) ; code (réponse du serveur, étape du téléphone) | Aucune |
+| 45. Numéro, puis profil | « Numéro de téléphone » ; « Recevoir le code » ; « Code de vérification » ; « Chiffre 1 sur 6 » ; « Valider » ; « Votre profil » ; « Étape 2 sur 3 » | Identique ; en-tête du profil fixe (T9g) | Sim. (code et profil par téléphone) ; code (« Étape 2 sur 3 », propre au parcours par e-mail) | Aucune |
+| 46. Vérification N1 | « Nom complet » ; « Choisir un pays » ; « France » ; « Continuer » ; « Votre compte est prêt » ; « Vérifier mon identité » ; « Particulier » ; bouton « Passer au niveau N1 » ; « Votre pièce d’identité » ; boutons « Recto : … », « Verso : … » ; « Photo prise » ; « Prendre le selfie » ; « Vérifiez avant d’envoyer » ; nom ; une case ; « Envoyer pour vérification » ; « Votre identité est vérifiée » | Identique. La case du récapitulatif utilise maintenant le composant commun : rôle checkbox, nom = texte du consentement, état annoncé ; une seule case à l’écran | Sim. (profil, compte prêt, niveaux, pièce, selfie, récapitulatif) ; code (« Passer au niveau N1 » : les comptes de la démo sont déjà N2 ; KYC simulé du serveur) | **Interface** : case du consentement (sans effet sur le script) ; « À fournir : RCCM… » ne passe plus en « rCCM » (carte N2 de l’écran des niveaux, défaut de la refonte) |
+| 47. Garde de publication | Présence de la fonction d’injection dans les exports ; « Build non conforme » ; « EXPO_PUBLIC_E2E_SCAN » | Écran de garde inchangé par la refonte | Code | Aucune |
+| 48. Build de production sans configuration | « Build non conforme » ; « EXPO_PUBLIC_API est absente » ; aucun « simulateur » | Identique | Code | Aucune |
+| 49. Build interne sans configuration | « Configuration manquante » ; « EXPO_PUBLIC_API » ; pas de « Recevoir le code » | Identique | Code | Aucune |
+
+## Cases, interrupteurs et boutons radio (T9h)
+
+Contrôle de chaque élément de ce type dessiné par les composants de la charte v2 : rôle accessible, nom, état. Relevé dans l’arbre d’accessibilité de l’export web de démonstration ; sur iOS et Android, les mêmes propriétés passent par `accessibilityRole`, `aria-checked` et `accessibilityState`.
+
+| Écran | Élément | Rôle, nom, état | Vérifié | Correction |
+|---|---|---|---|---|
+| Invitation du témoin | Trois cases : aucun lien ; lien déclaré ; « pas une certification » | checkbox, texte entier, coché ou non ; « Accepter et déclarer » inactif tant qu’un choix de lien et le consentement manquent | Sim. | Champ « Lequel ? » sorti de la case (il y était caché aux lecteurs d’écran) ; état aussi par `accessibilityState` |
+| Vérification N1 (récapitulatif) et N2 | Case du consentement | checkbox, texte du consentement, coché ou non | Sim. | Composant commun `Checkbox` à la place d’une case dessinée à part, sans nom explicite |
+| Ajout d’un témoin | Interrupteur « Attendre sa déclaration avant de pouvoir payer » | switch, nom, activé | Sim. | Aucune |
+| Sécurité | « Biométrie pour payer », « Notifications push » | switch, nom, état | Sim. | Aucune |
+| Lecteurs de QR (onglet Scanner, magasin) | Lampe | switch « Lampe », état allumé ou éteint | Code (caméra absente du web) | Onglet Scanner : bouton avec un état « sélectionné » devenu interrupteur ; nom fixe « Lampe » au lieu d’un nom qui changeait avec l’état (« Allumer la lampe » / « Éteindre la lampe ») |
+| Connexion | Langue ; « Se connecter » / « Créer un compte » | radiogroup nommés, radio cochée | Sim. | Aucune |
+| Transactions | Filtres « Toutes », « À payer », « Envoyées » | radiogroup « Filtrer les transactions », radio cochée | Sim. | Aucune |
+| Onglets | Accueil, Transactions, Alertes, Profil | tablist « Navigation principale », tab sélectionné | Sim. | Aucune |
+| Profil | « Profil de démonstration » ; dialogue de langue | radiogroup, radio cochée | Sim. | Dialogue de langue : groupe nommé « Choisir la langue » (il n’avait pas de nom) |
+| Profil (formulaire) | Usage principal ; pays de résidence | radiogroup, radio cochée | Sim. | Liste des pays : groupe nommé « Pays de résidence » |
+| Nouvelle demande | Type ; prestataire ; plan de paiement | radiogroup nommés ; types non ouverts : radio désactivée | Sim. | Prestataire invité par téléphone : la carte n’avait aucun rôle ; c’est une radio cochée, avec son nom (`Card` de choix sans action) |
+| Vérification (pièce, N2) | Type de pièce ; type d’activité | radiogroup nommés, radio cochée | Sim. | Aucune |
+| Tableau de bord du prestataire | Tuiles de filtre | radiogroup, radio « {nombre} {groupe} » cochée | Code | Aucune |

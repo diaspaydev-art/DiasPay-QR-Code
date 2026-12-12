@@ -86,7 +86,7 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
         <View style={st.backdrop}>
           <SafeAreaView edges={['bottom']} style={st.sheet}>
             <Text style={st.sheetTitle} accessibilityRole="header">{t('countryOfResidence')}</Text>
-            <ScrollView contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.md }} accessibilityRole="radiogroup">
+            <ScrollView contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.md }} accessibilityRole="radiogroup" accessibilityLabel={t('countryOfResidence')}>
               {COUNTRIES.map((c) => (
                 <Card key={c} variant="choice" selected={country === c} accessibilityLabel={t(countryKey(c))}
                   onPress={() => { setCountry(c); setPicker(false); }}>
