@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { useSession } from '@/state/auth';
-import { Button, EndMark, Group, Lead, ListItem, Screen, Title } from '@/ui';
+import { Button, EndMark, Group, Lead, ListItem, Screen, Title, TopBar } from '@/ui';
 
 /**
  * F1-13 — Compte prêt (charte v2) : marque de fin, titre et texte centrés, puis le niveau atteint. Payer est possible tout
@@ -14,7 +14,7 @@ export default function Ready() {
   const { t } = useI18n();
   const { session } = useSession();
   return (
-    <Screen background={palette.card} style={st.content} footer={(
+    <Screen background={palette.card} style={st.content} header={<TopBar onBack={() => router.replace('/home')} />} footer={(
       <>
         <Button label={t('discoverHome')} onPress={() => router.replace('/home')} />
         <Button tone="secondary" label={t('verifyIdentity')} onPress={() => router.replace('/levels')} />

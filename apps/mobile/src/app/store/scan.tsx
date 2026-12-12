@@ -82,7 +82,7 @@ export default function StoreScan() {
           onBarcodeScanned={({ data }) => void handle(data)} accessibilityLabel={t('storeAim')} />
       ) : null}
       <View style={st.head}>
-        <RoundButton icon="close" tone="onNavy" accessibilityLabel={t('scanClose')} onPress={() => router.back()} />
+        <RoundButton icon="back" tone="onNavy" accessibilityLabel={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
         <Text style={st.title} accessibilityRole="header">{t('scanQrTitle')}</Text>
       </View>
       <View style={st.body}>

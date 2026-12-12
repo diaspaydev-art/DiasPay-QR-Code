@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { useMyRequestsQuery } from '@/state/queries';
-import { Button, EndMark, Lead, Screen, Title } from '@/ui';
+import { Button, EndMark, Lead, Screen, Title, TopBar } from '@/ui';
 import { Text } from '@/ui/text';
 
 /**
@@ -17,7 +17,7 @@ export default function ProviderRequestSent() {
   const r = useMyRequestsQuery().data?.find((x) => x.txId === txId);
   const name = r?.payer?.name;
   return (
-    <Screen background={palette.card} style={st.wrap} footer={(
+    <Screen background={palette.card} style={st.wrap} header={<TopBar onBack={() => router.replace('/home')} />} footer={(
       <>
         <Button label={t('backHome')} onPress={() => router.replace('/home')} />
         <Button tone="secondary" label={t('followRequest')} onPress={() => router.replace(`/sent/${txId}`)} />

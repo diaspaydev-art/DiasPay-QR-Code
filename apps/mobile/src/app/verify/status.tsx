@@ -59,7 +59,7 @@ export default function VerifyStatus() {
       {!c ? (
         <Screen footer={home}><TopBar title={t('statusTitle')} /></Screen>
       ) : c.status === 'APPROVED' ? (
-        <Screen background={palette.card} style={st.center} footer={(
+        <Screen background={palette.card} style={st.center} header={<TopBar onBack={() => router.replace('/home')} />} footer={(
           <>
             <Button label={t('firstRequest')} onPress={() => { startNewNeed(); router.replace('/need/type'); }} />
             <Button tone="secondary" label={t('becomeN2')} onPress={() => router.replace('/levels')} />

@@ -54,17 +54,17 @@ export function ProfileForm({ mode }: { mode: 'setup' | 'edit' }) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen footer={<Button label={mode === 'setup' ? t('continue') : t('save')} onPress={submit} disabled={!valid || busy} />}>
-        {mode === 'setup'
+      <Screen footer={<Button label={mode === 'setup' ? t('continue') : t('save')} onPress={submit} disabled={!valid || busy} />}
+        header={mode === 'setup'
           // Inscription : le retour abandonne l’inscription et revient à la connexion.
-          ? (
-            <>
-              <TopBar title={t('yourProfile')} step={stepLabel} onBack={async () => { await signOut(); router.replace('/login'); }} />
-              <ProgressSteps step={steps.profile} total={steps.total} accessibilityLabel={stepLabel} />
-              <Title>{t('profileHeading')}</Title>
-            </>
-          )
-          : <TopBar title={t('personalInfo')} />}
+          ? <TopBar title={t('yourProfile')} step={stepLabel} onBack={async () => { await signOut(); router.replace('/login'); }} />
+          : <TopBar title={t('personalInfo')} />}>
+        {mode === 'setup' ? (
+          <>
+            <ProgressSteps step={steps.profile} total={steps.total} accessibilityLabel={stepLabel} />
+            <Title>{t('profileHeading')}</Title>
+          </>
+        ) : null}
         <Field label={t('fullName')} value={fullName} onChangeText={setFullName} placeholder={t('fullNamePlaceholder')}
           autoComplete="name" textContentType="name" autoCapitalize="words" returnKeyType="next" editable={!nameLocked} />
         {nameLocked ? <Small>{t('nameLockedNote')}</Small> : null}

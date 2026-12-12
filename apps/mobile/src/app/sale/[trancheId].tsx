@@ -10,7 +10,7 @@ import { invalidateAll, useMyRequestsQuery } from '@/state/queries';
 import { useSession } from '@/state/auth';
 import { formatClock } from '@/lib/format';
 import { needsRenewal, saleQr, saleStage } from '@/features/sale/model';
-import { Banner, Button, Callout, EndMark, Lead, RoundButton, Screen, Title, Tricolor } from '@/ui';
+import { Banner, Button, Callout, EndMark, Lead, RoundButton, Screen, Title, TopBar, Tricolor } from '@/ui';
 import { QrCode } from '@/ui/QrCode';
 import { HEADING_FAMILY, Text, tabularNums } from '@/ui/text';
 
@@ -87,7 +87,7 @@ export default function SaleScreen() {
 
   if (stage === 'PAID') {
     return (
-      <Screen background={palette.card} style={st.done} footer={<Button icon="qr" label={t('newSale')} onPress={again} />}>
+      <Screen background={palette.card} style={st.done} header={<TopBar onBack={home} />} footer={<Button icon="qr" label={t('newSale')} onPress={again} />}>
         <EndMark kind="success" />
         <Title center size={28}>{t('salePaid')}</Title>
         <Text style={[st.amountDone, tabularNums]}>{amount}</Text>
@@ -98,7 +98,7 @@ export default function SaleScreen() {
   if (stage === 'REJECTED' || stage === 'CANCELLED' || stage === 'CLOSED') {
     const rejected = stage === 'REJECTED';
     return (
-      <Screen background={palette.card} style={st.done} footer={(
+      <Screen background={palette.card} style={st.done} header={<TopBar onBack={home} />} footer={(
         <>
           {rejected ? <Button label={t('redoSale')} onPress={redo} /> : <Button label={t('newSale')} onPress={again} />}
           <Button tone="secondary" label={t('backHome')} onPress={home} />
@@ -115,13 +115,14 @@ export default function SaleScreen() {
   const left = qr ? presentationSecondsLeft(qr.expiresAt, now) : 0;
   // F9-02 (charte v2) : écran bleu nuit, QR dans une carte blanche, liseré tricolore en bas.
   return (
-    <Screen background={palette.navy} style={st.qrScreen} footer={stage === 'SHOW_QR'
-      ? <Button tone="white" label={busy ? t('loading') : t('cancelSale')} onPress={() => void cancel()} disabled={busy} />
-      : <Button tone="white" label={t('backHome')} onPress={home} />}>
+    <Screen background={palette.navy} style={st.qrScreen} header={(
       <View style={st.head}>
         <RoundButton icon="back" tone="onNavy" accessibilityLabel={t('back')} onPress={home} />
         <Text style={st.headTitle} accessibilityRole="header">{stage === 'SCANNED' ? t('saleScanned') : t('showQrToCustomer')}</Text>
       </View>
+    )} footer={stage === 'SHOW_QR'
+      ? <Button tone="white" label={busy ? t('loading') : t('cancelSale')} onPress={() => void cancel()} disabled={busy} />
+      : <Button tone="white" label={t('backHome')} onPress={home} />}>
       <View style={st.card}>
         {stage === 'SHOW_QR' ? (
           qr && left > 0

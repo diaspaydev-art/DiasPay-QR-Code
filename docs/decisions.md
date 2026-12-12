@@ -836,3 +836,12 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Accueil** : les accès rapides portent de nouveau un nom accessible explicite (« Scanner un QR »), comme avant la refonte.
 - **Témoin** : après l’invitation, l’espace de vérification défile jusqu’à la carte du témoin ; son état (« Invité, pas encore de réponse ») était sous le pied fixe.
 - **Script** : dans le scénario d’échec, « Confirmer (Face ID, empreinte ou code) » devient « Confirmer avec le code du téléphone » (libellé changé en T4, déjà utilisé à l’étape 11).
+
+## V2-11 — Bouton « Retour » toujours visible hors des onglets principaux
+
+- **Date** : 12 décembre 2026 (T9g)
+- **Règle** : tout écran qui n’est pas un onglet principal (Accueil, Transactions, Scanner, Alertes, Profil) a un bouton retour visible, dont le nom accessible est exactement « Retour ».
+- **Constat** : l’en-tête faisait partie du contenu qui défile. Un écran laissé défilé (l’espace de vérification, après la lecture de l’historique) cachait son « Retour ».
+- **Choisi** : `Screen` affiche l’en-tête hors du défilement. Un `TopBar` placé en premier y est placé tout seul ; sinon la propriété `header` le fournit (formulaire de profil, écran du QR de vente). Les écrans de fin (compte prêt, demande envoyée, demande du prestataire envoyée, identité vérifiée, vente payée, refusée ou annulée) ont un « Retour » qui mène à l’accueil, ou à la liste pour une demande envoyée. Le lecteur de QR en magasin remplace sa croix « Fermer » par « Retour ». L’écran d’ouverture d’une échéance a un en-tête pendant le chargement et en cas d’erreur.
+- **Exceptions** : les onglets principaux, ainsi que le lancement, la présentation et la connexion, qui sont les premiers écrans et n’ont pas d’écran précédent.
+- **Revue du bout en bout** : `docs/e2e-mobile-revue-v2.md` (étapes 16 à 49).

@@ -4,7 +4,7 @@ import { Text } from '@/ui/text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { Button, EndMark, Lead, Screen, Title } from '@/ui';
+import { Button, EndMark, Lead, Screen, Title, TopBar } from '@/ui';
 import { useTransactions } from '@/state/queries';
 
 const AUTO_RETURN_MS = 2000;
@@ -24,7 +24,7 @@ export default function NeedDone() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <Screen scroll={false} background={palette.card} footer={<Button label={t('goToList')} onPress={goToList} />}>
+    <Screen scroll={false} background={palette.card} header={<TopBar onBack={goToList} />} footer={<Button label={t('goToList')} onPress={goToList} />}>
       <View style={st.center}>
         <EndMark kind="success" />
         <Title center size={28}>{t('submittedTitle')}</Title>

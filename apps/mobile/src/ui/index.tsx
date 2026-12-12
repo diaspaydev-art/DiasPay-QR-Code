@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Children, isValidElement, useState } from 'react';
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, RefreshControl } from 'react-native';
 import { HEADING_FAMILY, Text, TextInput } from './text';
@@ -40,8 +40,13 @@ export function LangSwitch({ inverse = false }: { inverse?: boolean }) {
   );
 }
 
-export function Screen({ children, scroll = true, footer, style, refreshing, onRefresh, scrollRef, background, footerStyle }: {
+export function Screen({ children, header, scroll = true, footer, style, refreshing, onRefresh, scrollRef, background, footerStyle }: {
   children: ReactNode; scroll?: boolean; footer?: ReactNode; style?: StyleProp<ViewStyle>;
+  /**
+   * En-tête fixe, hors du défilement (T9g : le bouton « Retour » reste visible quel que soit le défilement). Sans cette
+   * propriété, un `TopBar` placé en premier enfant est sorti du défilement de la même façon.
+   */
+  header?: ReactNode;
   /** Fond de l’écran (charte v2 : fond d’écran par défaut, blanc pour le lancement, la présentation et les écrans de fin). */
   background?: string;
   /** Pied d’écran sur fond blanc avec filet (ui.py, footer border). */
@@ -51,12 +56,21 @@ export function Screen({ children, scroll = true, footer, style, refreshing, onR
   /** Défilement commandé par l’écran (finition, T3 : bandeau du témoin qui mène à sa carte). */
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
+  let head: ReactNode = header ?? null;
+  let body: ReactNode = children;
+  if (head === null) {
+    const items = Children.toArray(children);
+    const first = items[0];
+    if (isValidElement(first) && first.type === TopBar) { head = first; body = items.slice(1); }
+  }
+  const content = head !== null ? s.scrollUnderHead : null;
   return (
     <SafeAreaView style={[s.screen, background ? { backgroundColor: background } : null]} edges={['top']}>
+      {head !== null ? <View style={s.head}>{head}</View> : null}
       {scroll
-        ? <ScrollView ref={scrollRef} contentContainerStyle={[s.scroll, style]} keyboardShouldPersistTaps="handled"
-            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.navy} colors={[palette.navy]} /> : undefined}>{children}</ScrollView>
-        : <View style={[s.scroll, { flex: 1 }, style]}>{children}</View>}
+        ? <ScrollView ref={scrollRef} contentContainerStyle={[s.scroll, content, style]} keyboardShouldPersistTaps="handled"
+            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.navy} colors={[palette.navy]} /> : undefined}>{body}</ScrollView>
+        : <View style={[s.scroll, content, { flex: 1 }, style]}>{body}</View>}
       {footer ? <View style={[s.footer, footerStyle === 'bar' ? s.footerBar : null]}>{footer}</View> : null}
     </SafeAreaView>
   );
@@ -79,7 +93,8 @@ export function RoundButton({ icon, accessibilityLabel, onPress, tone = 'light' 
  * (« Étape 1 sur 6 »). `onClose` remplace le retour par une croix ; `right` place un élément libre à droite.
  */
 export function TopBar({ title, subtitle, step, onBack, onClose, right, hideBack }: {
-  title: string; subtitle?: string; step?: string; onBack?: () => void; onClose?: () => void; right?: ReactNode;
+  /** Facultatif : un écran de fin n’a que le bouton « Retour ». */
+  title?: string; subtitle?: string; step?: string; onBack?: () => void; onClose?: () => void; right?: ReactNode;
   /** Écran d’onglet (accueil, transactions, alertes, profil) : pas de retour. */
   hideBack?: boolean;
 }) {
@@ -91,7 +106,7 @@ export function TopBar({ title, subtitle, step, onBack, onClose, right, hideBack
         ? <RoundButton icon="close" accessibilityLabel={t('close')} onPress={onClose} />
         : <RoundButton icon="back" accessibilityLabel={t('back')} onPress={back} />}
       <View style={s.topTitleBox}>
-        <Text style={s.topTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+        {title ? <Text style={s.topTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text> : null}
         {subtitle ? <Text style={s.topSub}>{subtitle}</Text> : null}
       </View>
       {step ? <Text style={s.topStep}>{step}</Text> : right ?? null}
@@ -341,6 +356,9 @@ export function Avatar({ initials, size = 44, bg = palette.navy, fg = palette.ca
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: semantic.background },
   scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxl },
+  // En-tête fixe : même marge que le contenu ; l’écart avec la suite reste celui des blocs (spacing.lg).
+  head: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: spacing.xs },
+  scrollUnderHead: { paddingTop: spacing.lg - spacing.xs },
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: 10 },
   footerBar: { backgroundColor: palette.card, borderTopWidth: 1, borderTopColor: palette.line },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
