@@ -1,4 +1,4 @@
-# Tests sur téléphone : pilote-rc3 (lots A à F, finition, identité visuelle v2)
+# Tests sur téléphone : pilote-rc4 (lots A à F, finition, identité visuelle v2, correctifs)
 
 Ce que les tests automatiques ne couvrent pas : la biométrie, la caméra, les fichiers du téléphone, le stockage sécurisé,
 les modules natifs et le rendu réel (polices, contrastes, lecteurs d’écran natifs). Chaque ligne se coche sur un **iPhone** et sur un **Android**. Si un résultat diffère,
