@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEndScreen } from '@/features/nav/endScreen';
 import { encodePresentation, presentationSecondsLeft } from '@diaspay/domain';
 import type { PresentationQr } from '@diaspay/api-client';
 import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
@@ -81,7 +82,8 @@ export default function SaleScreen() {
 
   const amount = tr ? money({ amountMinor: tr.amountMinor, currency: r!.currency }) : '';
   const merchant = session?.profile?.fullName ?? '';
-  const home = () => router.replace('/home');
+  // correctifs-rc3 : vente payée, refusée ou annulée = écran de fin (onglet d’origine, retour système compris).
+  const home = useEndScreen({}, stage === 'PAID' || stage === 'REJECTED' || stage === 'CANCELLED' || stage === 'CLOSED');
   const again = () => router.replace('/sale/new');
   const redo = () => router.replace({ pathname: '/sale/new', params: { amount: String(tr?.amountMinor ?? ''), detail: r?.purpose ?? '' } });
 

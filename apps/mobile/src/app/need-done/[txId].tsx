@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/text';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEndScreen } from '@/features/nav/endScreen';
 import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { Button, EndMark, Lead, Screen, Title, TopBar } from '@/ui';
@@ -15,7 +16,8 @@ export default function NeedDone() {
   const { txId } = useLocalSearchParams<{ txId: string }>();
   // Lot X version 2 : sans revue du bureau (platform_review NEVER), le dossier est actif dès l’envoi.
   const active = useTransactions().find((x) => x.id === txId)?.status === 'ACTIVE';
-  const goToList = () => router.replace({ pathname: '/transactions', params: { filter: 'SENT', focus: txId } });
+  // correctifs-rc3 : « Retour », retour système et balayage mènent à « Envoyées », sans formulaire dans l’historique.
+  const goToList = useEndScreen({ tab: 'transactions', params: { filter: 'SENT', focus: txId } });
   const latest = useRef(goToList);
   latest.current = goToList;   // le retour automatique lit le statut connu au moment du départ
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useEndScreen } from '@/features/nav/endScreen';
 import type { EnrolmentDocumentView } from '@diaspay/api-client';
 import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
@@ -51,6 +52,8 @@ export default function VerifyStatus() {
     }
   }
 
+  // correctifs-rc3 : identité vérifiée = écran de fin (onglet d’origine, sans formulaire de vérification derrière).
+  const leave = useEndScreen({}, c?.status === 'APPROVED');
   const home = <Button tone="secondary" label={t('backHome')} onPress={() => router.replace('/home')} />;
   const fullName = session?.profile?.fullName ?? '';
 
@@ -59,7 +62,7 @@ export default function VerifyStatus() {
       {!c ? (
         <Screen footer={home}><TopBar title={t('statusTitle')} /></Screen>
       ) : c.status === 'APPROVED' ? (
-        <Screen background={palette.card} style={st.center} header={<TopBar onBack={() => router.replace('/home')} />} footer={(
+        <Screen background={palette.card} style={st.center} header={<TopBar onBack={leave} />} footer={(
           <>
             <Button label={t('firstRequest')} onPress={() => { startNewNeed(); router.replace('/need/type'); }} />
             <Button tone="secondary" label={t('becomeN2')} onPress={() => router.replace('/levels')} />

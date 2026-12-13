@@ -181,7 +181,8 @@ export default function RootLayout() {
         <Stack.Protected guard={canSetupProfile(session, phoneRequired)}>
           <Stack.Screen name="(auth)/profile-setup" options={{ gestureEnabled: false }} />
           <Stack.Screen name="(auth)/biometrics" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="(auth)/ready" options={{ gestureEnabled: false, animation: 'fade' }} />
+          {/* correctifs-rc3 : balayage permis sur les écrans de fin ; useEndScreen le dirige vers les onglets. */}
+          <Stack.Screen name="(auth)/ready" options={{ animation: 'fade' }} />
         </Stack.Protected>
         <Stack.Protected guard={canUseApp(session, phoneRequired)}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
@@ -201,7 +202,7 @@ export default function RootLayout() {
           <Stack.Screen name="verify/recap" />
           <Stack.Screen name="verify/status" />
           <Stack.Screen name="verify/business" />
-          <Stack.Screen name="need-done/[txId]" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="need-done/[txId]" options={{ animation: 'fade' }} />
         </Stack.Protected>
       </Stack>
       <DataLifecycle />

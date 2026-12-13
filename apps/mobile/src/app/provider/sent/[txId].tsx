@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEndScreen } from '@/features/nav/endScreen';
 import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { useMyRequestsQuery } from '@/state/queries';
@@ -16,10 +17,11 @@ export default function ProviderRequestSent() {
   const { t } = useI18n();
   const r = useMyRequestsQuery().data?.find((x) => x.txId === txId);
   const name = r?.payer?.name;
+  const home = useEndScreen();   // correctifs-rc3 : onglet d’origine, sans formulaire dans l’historique
   return (
-    <Screen background={palette.card} style={st.wrap} header={<TopBar onBack={() => router.replace('/home')} />} footer={(
+    <Screen background={palette.card} style={st.wrap} header={<TopBar onBack={home} />} footer={(
       <>
-        <Button label={t('backHome')} onPress={() => router.replace('/home')} />
+        <Button label={t('backHome')} onPress={home} />
         <Button tone="secondary" label={t('followRequest')} onPress={() => router.replace(`/sent/${txId}`)} />
       </>
     )}>
