@@ -8,8 +8,9 @@ import type { Key } from '@/i18n/messages';
 import { api } from '@/state/api';
 import { invalidateAll } from '@/state/queries';
 import { initialsOf } from '@/features/request/model';
-import { Avatar, Banner, Button, Callout, Chip, Group, H2, Icon, ListItem } from '@/ui';
+import { Banner, Button, Callout, Chip, Group, H2, Icon, ListItem } from '@/ui';
 import { Text } from '@/ui/text';
+import { WitnessIdentity } from './WitnessIdentity';
 import { canAddWitness, shownWitnesses, witnessActions, witnessStatusKey, witnessTone, witnessVerified } from './model';
 
 /**
@@ -59,15 +60,10 @@ function WitnessCard({ w, v }: { w: PayerWitness; v: RequestView }) {
 
   return (
     <View style={st.card}>
-      <View style={st.who}>
-        <Avatar initials={initialsOf(w.name)} size={44} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={st.name}>{w.name ?? w.invitedPhone ?? t('actorCap_WITNESS')}</Text>
-          <Text style={st.sub}>{!w.name ? t('witnessInvitedNoAccount') : verified ? t('witnessRoleVerified') : t('witnessRole')}</Text>
-        </View>
-        <Chip kind={tone === 'ok' ? 'active' : tone === 'alert' ? 'error' : tone === 'wait' ? 'pending' : 'draft'}
-          icon={tone === 'ok' ? 'check' : tone === 'alert' ? 'warn' : undefined} label={t(witnessStatusKey(w.status) as Key)} />
-      </View>
+      <WitnessIdentity initials={initialsOf(w.name)} name={w.name ?? w.invitedPhone ?? t('actorCap_WITNESS')}
+        sub={!w.name ? t('witnessInvitedNoAccount') : verified ? t('witnessRoleVerified') : t('witnessRole')}
+        chip={<Chip kind={tone === 'ok' ? 'active' : tone === 'alert' ? 'error' : tone === 'wait' ? 'pending' : 'draft'}
+          icon={tone === 'ok' ? 'check' : tone === 'alert' ? 'warn' : undefined} label={t(witnessStatusKey(w.status) as Key)} />} />
       <Text style={st.subject}>{t('witnessToConfirm')} : {w.subject}</Text>
       {w.hasLink ? (
         <View accessibilityRole="alert">
@@ -101,8 +97,6 @@ const st = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   muted: { fontSize: fontSize.body, lineHeight: 22, color: palette.muted },
   card: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, borderWidth: 1, borderColor: palette.line, backgroundColor: semantic.surface },
-  who: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  name: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
   sub: { fontSize: fontSize.small, color: palette.muted },
   subject: { fontSize: fontSize.small, color: palette.muted },
   quote: { fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
