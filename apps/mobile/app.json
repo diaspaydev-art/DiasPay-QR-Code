@@ -5,7 +5,7 @@
     "scheme": "diaspay",
     "version": "0.1.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/dpqr-icon.png",
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-router",
@@ -15,9 +15,13 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/dpqr-splash-icon.png",
           "imageWidth": 160,
-          "resizeMode": "contain"
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#FFFFFF",
+            "image": "./assets/dpqr-splash-icon.png"
+          }
         }
       ],
       "expo-secure-store",
@@ -38,15 +42,15 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.diaspay.app"
+      "bundleIdentifier": "com.diaspay.app",
+      "icon": "./assets/dpqr-icon.png"
     },
     "android": {
       "package": "com.diaspay.app",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/dpqr-adaptive-foreground.png",
         "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "monochromeImage": "./assets/dpqr-adaptive-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
