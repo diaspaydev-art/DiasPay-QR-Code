@@ -8,15 +8,15 @@ import { fontSize, palette, spacing, touchTarget } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n';
 import { markOnboardingSeen } from '@/state/auth';
-import { Button, Lead, Logo, StepDots, Title, Tricolor } from '@/ui';
+import { Button, Lead, Logo, Small, StepDots, Title, Tricolor } from '@/ui';
 import { Text } from '@/ui/text';
 import { useReducedMotion } from '@/ui/motion';
 import { VisualDecide, VisualDirect, VisualPurpose } from '@/features/onboarding/Visuals';
 
-const SLIDES: Array<{ title: Key; text: Key; Art: ComponentType }> = [
+const SLIDES: Array<{ title: Key; text: Key; note?: Key; Art: ComponentType }> = [
   { title: 'slide1Title', text: 'slide1Text', Art: VisualPurpose },
   { title: 'slide2Title', text: 'slide2Text', Art: VisualDecide },
-  { title: 'slide3Title', text: 'slide3Text', Art: VisualDirect },
+  { title: 'slide3Title', text: 'slide3Text', note: 'slide3Note', Art: VisualDirect },   // T9i : reçus horodatés
 ];
 
 /** F1-02 à F1-04 — Présentation en trois pages : logo et « Passer », illustration sur fond ciel, points, titre, texte. */
@@ -58,7 +58,7 @@ export default function Slides() {
         onMomentumScrollEnd={onScrollEnd}
         onScrollEndDrag={onScrollEnd}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        renderItem={({ item: { title, text, Art } }) => (
+        renderItem={({ item: { title, text, note, Art } }) => (
           <View style={[st.page, { width }]}>
             <View style={st.visual}>
               <Art />
@@ -66,7 +66,10 @@ export default function Slides() {
             </View>
             <StepDots count={SLIDES.length} index={index} accessibilityLabel={t('pageOf', { n: index + 1, total: SLIDES.length })} />
             <Title>{t(title)}</Title>
-            <Lead>{t(text)}</Lead>
+            <View style={{ gap: spacing.sm }}>
+              <Lead>{t(text)}</Lead>
+              {note ? <Small>{t(note)}</Small> : null}
+            </View>
           </View>
         )}
       />

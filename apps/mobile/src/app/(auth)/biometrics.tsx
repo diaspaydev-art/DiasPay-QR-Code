@@ -82,7 +82,7 @@ export default function Biometrics() {
         <IconTile name={bioIcon(kind)} size={104} rounded={32} iconSize={56} bg={palette.card} />
       </View>
       <Title size={24}>{t('bioHeading')}</Title>
-      <Lead>{t('secureText')}</Lead>
+      <Lead>{t('secureText', { method: t(`bio_${kind}`) })}</Lead>
       {availability === 'unavailable' ? <Banner text={t('bioUnavailable')} /> : <Callout tone="pending" icon="lock" text={t('bioLockNote')} />}
       {error ? <Banner tone="error" text={error} /> : null}
     </Screen>
