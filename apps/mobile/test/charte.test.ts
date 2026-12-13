@@ -30,9 +30,25 @@ describe('charte v2 : aucune couleur écrite en dur', () => {
     const app = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')).expo;
     const splash = app.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-splash-screen')[1];
     expect(splash.backgroundColor).toBe(palette.card);
-    expect(splash.image).toBe('./assets/splash-icon.png');
-    expect(app.android.adaptiveIcon.backgroundColor).toBe(palette.card);
-    expect(app.icon).toBe('./assets/icon.png');
+    expect(splash.image).toBe('./assets/dpqr-splash-icon.png');
+    expect(splash.dark).toEqual({ backgroundColor: palette.card, image: './assets/dpqr-splash-icon.png' });
+    expect(app.android.adaptiveIcon).toEqual({
+      foregroundImage: './assets/dpqr-adaptive-foreground.png',
+      backgroundColor: palette.card,
+      monochromeImage: './assets/dpqr-adaptive-monochrome.png',
+    });
+    expect(app.icon).toBe('./assets/dpqr-icon.png');
+    expect(app.ios.icon).toBe('./assets/dpqr-icon.png');
+  });
+
+  it('icônes et écran de lancement : fichiers dpqr présents, anciens fichiers supprimés et plus cités', () => {
+    const assets = join(root, 'assets');
+    for (const f of ['dpqr-icon.png', 'dpqr-adaptive-foreground.png', 'dpqr-adaptive-monochrome.png', 'dpqr-splash-icon.png'])
+      expect(existsSync(join(assets, f))).toBe(true);
+    const old = ['icon.png', 'splash-icon.png', 'android-icon-foreground.png', 'android-icon-background.png', 'android-icon-monochrome.png'];
+    for (const f of old) expect(existsSync(join(assets, f))).toBe(false);
+    const config = readFileSync(join(root, 'app.json'), 'utf8') + readFileSync(join(root, 'app.config.ts'), 'utf8');
+    for (const f of old) expect(config).not.toMatch(new RegExp(`assets/${f.replace('.', '\\.')}`));
   });
 });
 
