@@ -880,3 +880,21 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Règle « Retour »** : tout écran qui n’est pas un onglet principal a un bouton retour visible, hors du défilement, dont le nom accessible est exactement « Retour ». Exceptions : onglets principaux, lancement, présentation, connexion (V2-11).
 - **Règle « cases accessibles »** : toute case, tout interrupteur et tout bouton radio a un rôle accessible (checkbox, switch, radio, dans un groupe nommé), un nom (le texte entier de la case) et un état annoncé (coché, désactivé) ; aucun champ à l’intérieur d’une case ; une case de consentement reste atteignable au premier plan avant le bouton qu’elle débloque (V2-12).
 - **Revue des étapes** : `docs/e2e-mobile-revue-v2.md` (étapes 16 à 49, contrôles accessibles). Une étape ne compte comme vérifiée à l’écran que si elle est rejouée avec les données du script.
+
+## RC4-1 — Correctifs après pilote-rc3 (branche `correctifs-rc3`, étiquette `pilote-rc4`)
+
+- **Date** : 13 décembre 2026
+- **Résultat** : bout en bout mobile sur la base hébergée depuis `correctifs-rc3`, 49 étapes sur 49 (Jean-Baptiste) ; tests unitaires du mobile 259 sur 259, typage vert.
+- **Corrections** :
+  1. **Date abrégée en fin de phrase** : « Payée le 12 déc.. » devient « Payée le 12 déc. ». Le formatage des dates garde l’abréviation (« déc. » est correct) ; c’est l’insertion d’une valeur dans un texte (`fillParams`) qui évite le doublon : une valeur qui finit par un point absorbe le point qui la suit. Vaut pour tous les textes, français et anglais ; un test le vérifie sur chacun.
+  2. **Carte du témoin en texte agrandi** : à partir d’un facteur de taille du texte de 1,3, la pastille d’état passe sous le rôle ; le nom n’est jamais tronqué (`WitnessIdentity`).
+  3. **Écrans de fin** : retour système et balayage d’iPhone dirigés vers l’onglet d’origine (règle ci-dessous).
+  4. **Liste de tests sur téléphone** : ligne 11.5 (écrans de fin), ligne 11.11 (pastille du témoin), double point retiré des écarts connus, préparation et titre sur `pilote-rc4`.
+- **Règle des écrans de fin** (demande envoyée, demande du prestataire envoyée, échéance payée, reçu ouvert juste après un paiement, vente payée, refusée ou annulée, identité vérifiée, compte prêt) :
+  - le retour système d’Android (bouton ou geste) et le balayage d’iPhone mènent à l’onglet d’origine, sur sa première page (« Demande envoyée » : Transactions, « Envoyées », dossier mis en évidence ; « Compte prêt » : Accueil, la pile repart des onglets) ;
+  - jamais vers un formulaire déjà envoyé, y compris en répétant le retour ; l’application ne se ferme pas ;
+  - mise en œuvre : `useEndScreen` (`apps/mobile/src/features/nav/endScreen.ts`), avec l’API publique d’Expo Router 58 : `usePreventRemove`, `router.dismissTo`, et `router.dismissAll` puis `router.replace` quand aucun onglet n’est dans l’historique (la version installée refuse un RESET partiel) ;
+  - « Retour » et « Revenir à l’accueil » de ces écrans prennent la même sortie ;
+  - **rien n’est intercepté sur le web** (le crochet bloquerait aussi le rechargement de la page) ; le retour du navigateur suit l’historique, d’où les formulaires ont été retirés.
+- **Reçu ouvert après un paiement** (décision de Jean-Baptiste, 13 décembre) : « Retour » continue de ramener à la demande, qui n’est pas un formulaire envoyé (contestation possible) ; le retour système mène à l’onglet d’origine. Ouvert depuis une demande, le reçu n’est pas un écran de fin.
+- **Contestation ouverte** : inchangée ; le formulaire est retiré de la pile à l’envoi (retour à la demande).
