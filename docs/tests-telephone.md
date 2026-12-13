@@ -6,7 +6,7 @@ noter le modèle, la version du système et une capture.
 
 ## Préparation
 
-- **Build de développement de `pilote-rc3`** (`git checkout pilote-rc3`) sur chaque téléphone : `pnpm ios` et `pnpm android`
+- **Build de développement de `pilote-rc4`** (`git checkout pilote-rc4`) sur chaque téléphone : `pnpm ios` et `pnpm android`
   depuis `apps/mobile`.
   Expo Go ne suffit pas : Google, Apple, l’appareil photo et le stockage sécurisé exigent le build.
 - `apps/mobile/.env.local` en mode `supabase` (projet de développement), migrations jusqu’à `0059` appliquées.
@@ -14,7 +14,7 @@ noter le modèle, la version du système et une capture.
   **6 39 98 00 02**, prestataire **6 39 98 00 03**. Les numéros **04 à 06** servent de témoin ou de second client.
 - **Deux téléphones** pour les parcours 9 (commerçant et client) et 10 (payeur et témoin).
 - Bureau de contrôle ouvert sur un ordinateur pour les accords de niveau, les signalements et les litiges.
-- Les lignes marquées **v2** sont nouvelles pour `pilote-rc3` ; les autres viennent de `pilote-rc2` (jamais passées sur
+- Les lignes marquées **v2** sont nouvelles pour `pilote-rc4` ; les autres viennent de `pilote-rc2` (jamais passées sur
   téléphone), avec les textes de la v2.
 
 ## Parcours 1 : démarrage et connexion
@@ -134,18 +134,18 @@ noter le modèle, la version du système et une capture.
 | 11.2 | **v2** Écrans sur fond bleu nuit (en-têtes, QR de vente, lecteur) en plein soleil et luminosité basse | Textes et pastilles lisibles (liste de contrôle, point 91) | ☐ | ☐ |
 | 11.3 | **v2** Ouvrir un écran de détail (espace de vérification), défiler jusqu’en bas | « Retour » reste en haut, hors du défilement, sous l’encoche ou la caméra, et répond au premier appui | ☐ | ☐ |
 | 11.4 | **v2** Écrans de fin : compte prêt, demande envoyée, identité vérifiée, vente payée ou refusée | « Retour » présent ; il mène à l’accueil (à la liste pour une demande envoyée) | ☐ | ☐ |
-| 11.5 | **v2** Android : bouton ou geste retour du système sur un écran de fin et dans l’assistant de demande | Jamais de retour sur un formulaire déjà envoyé (assistant, paiement) ; l’application ne se ferme pas d’un coup ; noter la destination si elle diffère de « Retour » | — | ☐ |
+| 11.5 | **v2** Retour du système (Android : bouton ou geste ; iPhone : balayage depuis le bord gauche) sur chaque écran de fin : demande envoyée, demande du prestataire envoyée, échéance payée, reçu ouvert juste après le paiement, vente payée, refusée ou annulée, identité vérifiée, compte prêt | Retour à l’onglet d’où l’on venait (Accueil ou Transactions), sur sa première page ; « Demande envoyée » : Transactions, « Envoyées », dossier mis en évidence ; « Compte prêt » : Accueil. Jamais un formulaire déjà envoyé (assistant, paiement, vérification, vente), y compris en répétant le retour ; l’application ne se ferme pas d’un coup. Même destination que « Retour » de l’écran, sauf sur le reçu, où « Retour » ramène à la demande | ☐ | ☐ |
 | 11.6 | **v2** iPhone : balayage depuis le bord gauche sur un écran de détail | Retour à l’écran précédent ; désactivé sur l’écran de biométrie de l’inscription | ☐ | — |
 | 11.7 | **v2** Formulaire avec clavier ouvert (profil, réponse, ajout d’un témoin) | Le champ actif reste visible ; les boutons du bas ne cachent ni le champ ni une case | ☐ | ☐ |
 | 11.8 | **v2** VoiceOver ou TalkBack : cases, interrupteurs, boutons radio (consentement N1, invitation du témoin, Sécurité, filtres, type de demande, langue, pays) | Chaque élément annonce son rôle, son nom entier et son état (« coché », « activé », « sélectionné », « désactivé ») ; les groupes ont un nom (« Choisir la langue », « Pays de résidence ») | ☐ | ☐ |
 | 11.9 | **v2** Profil > Sécurité | Sous « Biométrie pour payer » : « Demandé à chaque paiement et à chaque confirmation de prestation ; sinon, le code du téléphone. » | ☐ | ☐ |
 | 11.10 | **v2** Prestataire : confirmer une prestation (lecture du QR de confirmation) | La biométrie (ou le code) est demandée, comme pour un paiement | ☐ | ☐ |
-| 11.11 | **v2** Texte agrandi au maximum sur les écrans v2 (pastilles, cartes du témoin, échéancier) | Aucun texte coupé ; le nom du témoin n’est pas écrasé par sa pastille d’état | ☐ | ☐ |
+| 11.11 | **v2** Texte agrandi au maximum sur les écrans v2 (pastilles, cartes du témoin, échéancier) | Aucun texte coupé ; le nom du témoin reste lisible en entier, sa pastille d’état passe à la ligne sous le rôle | ☐ | ☐ |
 | 11.12 | **v2** Icône de l’application et écran de lancement | Icône iOS sans transparence ; icône adaptative Android dans le cercle de sécurité (liste de contrôle, point 87, PNG provisoires en attendant le SVG) | ☐ | ☐ |
 
 ## Après les tests
 
 - Remettre le simulateur à `SUCCESS` et retirer tout seuil posé à la main (5.7, 5.8).
 - Reporter les écarts dans le dossier, avec le numéro de la ligne (par exemple « 9.2, Android 14 : … »).
-- Écarts déjà connus, à ne pas reporter de nouveau : « Payée le 12 déc.. » (double point, antérieur à la v2) ; logo et icônes
-  en PNG provisoires (point 86) ; marque et slogan à confirmer par le Dr (point 88).
+- Écarts déjà connus, à ne pas reporter de nouveau : logo et icônes en PNG provisoires (point 86) ; marque et slogan à
+  confirmer par le Dr (point 88).
