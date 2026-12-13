@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEndScreen } from '@/features/nav/endScreen';
 import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { useRequestViewQuery } from '@/state/queries';
@@ -19,6 +20,8 @@ export default function PaymentStatus() {
   const { t, money, dateTime } = useI18n();
   const q = useRequestViewQuery(trancheId);
   const v = q.data;
+  // correctifs-rc3 : échéance payée = écran de fin ; « Retour » et retour système mènent à l’onglet d’origine.
+  const leave = useEndScreen({}, !!v && payPhase(v) === 'PAID');
   if (!v) return <Screen><TopBar title={t('paymentTitle')} /><QueryGate query={q} rows={3}>{null}</QueryGate></Screen>;
   const phase = payPhase(v);
   const amount = money({ amountMinor: v.amountMinor, currency: v.currency });
@@ -27,9 +30,9 @@ export default function PaymentStatus() {
     const paidAt = v.plan.tranches.find((r) => r.id === v.trancheId)?.paidAt;
     return (
       <Screen footer={receiptAvailableForView(v)
-        ? <Button label={t('viewReceipt')} onPress={() => router.replace(`/receipt/${v.trancheId}`)} />
+        ? <Button label={t('viewReceipt')} onPress={() => router.replace({ pathname: '/receipt/[trancheId]', params: { trancheId: v.trancheId, end: '1' } })} />
         : <Button tone="secondary" label={t('reqSeeOperation')} onPress={() => router.replace(`/tx/${v.txId}`)} />}>
-        <TopBar title={t('paymentTitle')} onBack={() => router.replace(`/request/${v.trancheId}`)} />
+        <TopBar title={t('paymentTitle')} onBack={leave} />
         <View style={st.hero} accessibilityLiveRegion="polite">
           <EndMark kind="success" />
           <Title center size={24}>{t(v.trancheCount > 1 ? 'instalmentPaid' : 'requestPaid')}</Title>

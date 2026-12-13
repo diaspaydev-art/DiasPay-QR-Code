@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useEndScreen, useExitTo } from '@/features/nav/endScreen';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import type { Receipt } from '@diaspay/api-client';
@@ -18,8 +19,12 @@ import { Text, tabularNums } from '@/ui/text';
 
 /** H7 — Reçu d’une tranche payée (règlement direct) ou débloquée (conditionnel) : vérification réelle du journal chaîné, export PDF et partage. */
 export default function ReceiptScreen() {
-  const { trancheId } = useLocalSearchParams<{ trancheId: string }>();
+  const { trancheId, end } = useLocalSearchParams<{ trancheId: string; end?: string }>();
   const { t, locale, money, date, errorText } = useI18n();
+  // correctifs-rc3 : ouvert juste après le paiement (end=1), le reçu est un écran de fin : retour système et balayage
+  // mènent à l’onglet d’origine. « Retour » ramène à la demande (pas un formulaire : contestation possible), comme avant.
+  const leave = useEndScreen({}, end === '1');
+  const exitTo = useExitTo();
   const txs = useTransactions();
   const rq = useReceiptQuery(trancheId);
   const receipt: Receipt | null = rq.data ?? null;
@@ -78,11 +83,11 @@ export default function ReceiptScreen() {
     <Screen footer={receipt ? (
       <>
         <Button tone="secondary" icon="doc" label={t('exportPdf')} onPress={() => void exportPdf()} />
-        <Button label={t('discoverHome')} onPress={() => router.replace('/home')} />
+        <Button label={t('discoverHome')} onPress={() => exitTo({ tab: 'home' })} />
         <Button tone="text" small label={t('shareText')} onPress={() => void share()} />
       </>
     ) : undefined}>
-      <TopBar title={t('receiptTitle')} subtitle={subtitle} />
+      <TopBar title={t('receiptTitle')} subtitle={subtitle} {...(end === '1' ? { onBack: leave.previous } : {})} />
       {receipt ? (
         <>
           <View style={st.hero}>

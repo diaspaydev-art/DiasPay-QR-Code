@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useEndScreen } from '@/features/nav/endScreen';
 import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { useSession } from '@/state/auth';
@@ -13,10 +14,11 @@ import { Button, EndMark, Group, Lead, ListItem, Screen, Title, TopBar } from '@
 export default function Ready() {
   const { t } = useI18n();
   const { session } = useSession();
+  const home = useEndScreen({ tab: 'home' });   // correctifs-rc3 : la pile repart de l’accueil (aucun écran d’inscription derrière)
   return (
-    <Screen background={palette.card} style={st.content} header={<TopBar onBack={() => router.replace('/home')} />} footer={(
+    <Screen background={palette.card} style={st.content} header={<TopBar onBack={home} />} footer={(
       <>
-        <Button label={t('discoverHome')} onPress={() => router.replace('/home')} />
+        <Button label={t('discoverHome')} onPress={home} />
         <Button tone="secondary" label={t('verifyIdentity')} onPress={() => router.replace('/levels')} />
       </>
     )}>
