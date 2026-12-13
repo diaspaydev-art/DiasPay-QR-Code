@@ -6,8 +6,10 @@ noter le modèle, la version du système et une capture.
 
 ## Préparation
 
-- **Build de développement de `pilote-rc4`** (`git checkout pilote-rc4`) sur chaque téléphone : `pnpm ios` et `pnpm android`
-  depuis `apps/mobile`.
+- **Build de développement de `pilote-rc4`** (`git checkout pilote-rc4`) sur chaque téléphone : `npx expo prebuild --clean`,
+  puis `pnpm ios` et `pnpm android`, depuis `apps/mobile`. Les dossiers `android/` et `ios/` ne sont pas suivis par git : un
+  dossier généré avant un changement d’icône ou d’écran de lancement garde les anciennes images, d’où le `--clean`
+  obligatoire après tout changement de ces fichiers.
   Expo Go ne suffit pas : Google, Apple, l’appareil photo et le stockage sécurisé exigent le build.
 - `apps/mobile/.env.local` en mode `supabase` (projet de développement), migrations jusqu’à `0059` appliquées.
 - **Comptes de démonstration** : indicatif `+33`, code fixe **123456**. Payeur **6 39 98 00 01**, demandeur
@@ -142,6 +144,7 @@ noter le modèle, la version du système et une capture.
 | 11.10 | **v2** Prestataire : confirmer une prestation (lecture du QR de confirmation) | La biométrie (ou le code) est demandée, comme pour un paiement | ☐ | ☐ |
 | 11.11 | **v2** Texte agrandi au maximum sur les écrans v2 (pastilles, cartes du témoin, échéancier) | Aucun texte coupé ; le nom du témoin reste lisible en entier, sa pastille d’état passe à la ligne sous le rôle | ☐ | ☐ |
 | 11.12 | **v2** Icône de l’application et écran de lancement | Icône iOS sans transparence ; icône adaptative Android dans le cercle de sécurité (liste de contrôle, point 87, PNG provisoires en attendant le SVG) | ☐ | ☐ |
+| 11.13 | **v2** Désinstaller l’application, la réinstaller depuis un build fait après `npx expo prebuild --clean`, puis regarder le menu des applications et l’ouvrir | Icône DiasPayQR v2 (`dpqr-icon.png`, `dpqr-adaptive-*.png`), jamais l’ancienne ; Android : correcte en forme ronde et en forme carrée (changer la forme des icônes dans les réglages du lanceur si possible), et en icône monochrome si les icônes à thème sont activées ; écran de lancement : symbole v2 (`dpqr-splash-icon.png`) sur fond blanc, en mode clair comme en mode sombre | ☐ | ☐ |
 
 ## Après les tests
 

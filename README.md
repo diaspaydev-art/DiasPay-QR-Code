@@ -49,6 +49,9 @@ prestation sont refusés, sauf en développement (`expo start`) et dans l’expo
   `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (et `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` sur iPhone) ou `EXPO_PUBLIC_APPLE_SIGN_IN=1`, et
   que le fournisseur est activé sur le projet (`docs/supabase-setup.md` §13). Build de développement obligatoire
   (`npx expo run:ios`, `npx expo run:android`) : ces modules natifs ne fonctionnent pas dans Expo Go.
+- **Icônes et écran de lancement** : `apps/mobile/android/` et `apps/mobile/ios/` sont générés et jamais suivis par git ;
+  après tout changement d’icône ou d’écran de lancement, un build local commence par `npx expo prebuild --clean`
+  (depuis `apps/mobile`), sinon il garde les anciennes images.
 - **Configuration d’authentification** : versionnée dans `supabase/config.toml`, appliquée par `supabase config push`
   (§12) ; relire les différences avant d’accepter.
 - **Vérification d’identité** : niveaux (Profil > Niveau de vérification), N1 par pièce et selfie (KYC simulé en
