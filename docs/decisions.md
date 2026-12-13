@@ -853,3 +853,30 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **Choisi** : le champ est placé sous la case ; à son ouverture, l’écran descend jusqu’en bas. Le composant `Checkbox` n’accepte plus de contenu ; il annonce l’état par `aria-checked` et `accessibilityState`. La règle de conformité est inchangée : « Accepter et déclarer » reste inactif tant que le témoin n’a pas coché l’absence de lien ou déclaré un lien, ni reconnu que sa déclaration n’est pas une certification (`witnessAcceptError`, vérifiée aussi par le serveur).
 - **Autres contrôles** : les consentements de la vérification d’identité utilisent `Checkbox` ; les deux lampes sont des interrupteurs nommés « Lampe » ; les groupes de la langue et du pays ont un nom ; une carte de choix sans action garde son rôle de radio.
 - **Revue** : `docs/e2e-mobile-revue-v2.md`, sections T9h.
+
+## V2-13 — Informations rétablies avant la fusion (T9i)
+
+- **Date** : 13 décembre 2026 (T9i)
+- **Constat** : la comparaison des textes de `pilote-rc2` et de la branche (22 retirés, 62 modifiés) a montré trois informations perdues avec les textes des maquettes : la biométrie protège aussi la confirmation de prestation (le code l’exige toujours) ; les données biométriques restent sur le téléphone (plus dit à l’inscription) ; les reçus et confirmations sont horodatés et vérifiables.
+- **Rétabli** (textes de Jean-Baptiste, équivalents anglais) :
+  - écran Sécurité de l’inscription : « Chaque paiement et chaque confirmation de prestation seront validés par {méthode} de votre téléphone, ou à défaut par son code. Vos données biométriques restent sur votre téléphone. » ({méthode} : Face ID, Touch ID, la reconnaissance faciale, l’empreinte digitale ou la biométrie, selon le téléphone) ;
+  - Profil, Sécurité, sous l’interrupteur : « Demandé à chaque paiement et à chaque confirmation de prestation ; sinon, le code du téléphone. » ;
+  - présentation, page 3 : « Le partenaire de paiement règle directement l’établissement ou le prestataire. Pour une prestation à venir, le paiement peut attendre la preuve de sa réalisation. », puis en petit « Reçus et confirmations sont horodatés et vérifiables. »
+- **Refusé** : la phrase de `pilote-rc2` « L’argent est verrouillé chez un partenaire agréé jusqu’à ce que la prestation soit confirmée » n’est pas rétablie. Le paiement direct à l’établissement ou au prestataire est la règle par défaut, et l’agrément du partenaire n’est pas confirmé par écrit. Ne pas la réintroduire sans ces deux confirmations.
+- **Tests** : aucun test (bout en bout mobile, Playwright, tests unitaires) ne cherche ces textes.
+
+## V2-14 — Corrections avant la fusion (T9c à T9i) et règles retenues
+
+- **Date** : 13 décembre 2026 ; fusion de `refonte-v2` dans `main`, étiquette `pilote-rc3`.
+- **Résultats sur la base hébergée avant T9i** : SQL 00 à 16 (16 : 24 sur 24), contrat 89 sur 89, Playwright du bureau 37 sur 37, bout en bout mobile 49 sur 49. T9i ne change que des textes qu’aucune suite ne cherche.
+- **Corrections** :
+  - T9c : test 16_v2_tableau mesuré par écart, indépendant des données présentes ; types régénérés ; mot de passe des tests lu dans le `.env.local` de la racine ;
+  - T9d (bureau) : région « Agent connecté », filtre « Filtrer la liste », sous-titre des signalements (W-06) ;
+  - T9e : état « Consultée par vous le {date} » de chaque pièce (V2-9) ;
+  - T9f : validité du devis, « Total » de l’échéancier, nom « Scanner un QR », défilement vers la carte du témoin (V2-10) ;
+  - T9g : bouton « Retour » toujours visible (V2-11) ;
+  - T9h : cases de l’invitation du témoin et contrôles accessibles (V2-12) ;
+  - T9i : informations rétablies (V2-13).
+- **Règle « Retour »** : tout écran qui n’est pas un onglet principal a un bouton retour visible, hors du défilement, dont le nom accessible est exactement « Retour ». Exceptions : onglets principaux, lancement, présentation, connexion (V2-11).
+- **Règle « cases accessibles »** : toute case, tout interrupteur et tout bouton radio a un rôle accessible (checkbox, switch, radio, dans un groupe nommé), un nom (le texte entier de la case) et un état annoncé (coché, désactivé) ; aucun champ à l’intérieur d’une case ; une case de consentement reste atteignable au premier plan avant le bouton qu’elle débloque (V2-12).
+- **Revue des étapes** : `docs/e2e-mobile-revue-v2.md` (étapes 16 à 49, contrôles accessibles). Une étape ne compte comme vérifiée à l’écran que si elle est rejouée avec les données du script.
