@@ -148,3 +148,12 @@
 ## Sécurité des droits (après pilote-rc1)
 
 85. **Ni TRUNCATE, ni TRIGGER, ni REFERENCES** pour `anon` et `authenticated` (décision SEC-1, 0058) : `scripts/prod-readiness.sql` ne renvoie aucune ligne « droit dangereux sur une table » ni « purge possible » ; `supabase/tests/15_securite.sql` passe sur l’environnement de recette. Après toute table créée hors migration (tableau de bord), relancer `prod-readiness.sql`.
+
+## Identité visuelle v2 (refonte-v2)
+
+86. **Logo vectoriel** : le client fournit le logo DiasPayQR v2 en SVG (versions normale et inversée, symbole seul). Les fichiers du dépôt (`apps/mobile/assets/brand/`, `apps/web/src/assets/brand/`) sont des PNG tirés de la planche ; les remplacer par des exports du SVG officiel, puis régénérer les images ci-dessous.
+87. **Icônes des boutiques** régénérées depuis le SVG officiel et vérifiées sur un appareil : icône iOS 1024 × 1024 sans transparence (`apps/mobile/assets/icon.png`), icône adaptative Android (premier plan, fond, monochrome) dont le symbole tient dans le cercle de sécurité, écran de lancement (`splash-icon.png`), icônes du bureau (`apps/web/src/app/icon.png`, `apple-icon.png`).
+88. **Marque et slogan confirmés par le Dr** : nom « DiasPayQR », slogan « Le paiement avec preuves pour la diaspora et leurs familles » et mention « Une solution de COFIDIAS » (écran de lancement, connexion, bureau). Tant que la confirmation écrite manque, ces textes restent ceux des maquettes v2.
+89. **Délais cibles de traitement** fixés avec le client (revue, preuves, enrôlements, litiges, signalements) : ils s’affichent « à fixer » dans les tuiles des écrans du bureau et sous les files du tableau de bord ; aucune valeur n’est inventée.
+90. **Tableau de bord du bureau** (décision V2-7, 0059) appliqué au projet : `select has_function_privilege('anon', 'bo_dashboard(date, date, text)', 'execute')` renvoie `false` ; `supabase/tests/16_v2_tableau.sql` passe sur l’environnement de recette ; `dashboard_timezone`, `dashboard_max_days` et `dashboard_chain_check_max` revus (paramètres ouverts). En production, le badge « Bac à sable » disparaît (`mock_mode = 'false'`) et l’état des services affiche le second facteur « Exigé ».
+91. **Contrastes et accessibilité** relus sur un appareil réel : textes sur bleu nuit, pastilles de statut, anneau de focus du bureau, réglage « Réduire les animations » (marque de fin et feuilles sans mouvement).

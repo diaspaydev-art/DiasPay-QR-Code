@@ -4,18 +4,22 @@ import { router } from 'expo-router';
 import type { NeedStep } from '@diaspay/domain';
 import { useI18n } from '@/i18n';
 import { dispatch, needContext, useWizard } from '@/state/needWizard';
-import { Button, Screen, TopBar } from '@/ui';
+import { Button, ProgressSteps, Screen, Title, TopBar } from '@/ui';
 import { STEP_COUNT, canContinue, nextStep, prevStep, stepIndex } from './wizard';
 
-/** Cadre commun des six étapes : barre de titre « Étape n sur 6 », contenu défilant, bouton « Continuer ». */
-export function WizardFrame({ title, detail, children, footer, extraFooter }: {
-  title?: string; detail?: string; children: ReactNode; footer?: ReactNode; extraFooter?: ReactNode;
+/**
+ * Cadre commun des six étapes (charte v2, F4) : en-tête « Nouvelle demande » avec « Étape n sur 6 » à droite, barre de
+ * progression, titre de l’étape (`heading`), contenu défilant, bouton « Continuer ». `detail` complète l’étape lue.
+ */
+export function WizardFrame({ title, detail, heading, children, footer, extraFooter }: {
+  title?: string; detail?: string; heading?: string; children: ReactNode; footer?: ReactNode; extraFooter?: ReactNode;
 }) {
   const { t } = useI18n();
   const wiz = useWizard();
   if (!wiz) return null;
   const n = stepIndex(wiz.step);
-  const subtitle = detail ? t('stepOfDetail', { n, total: STEP_COUNT, detail }) : t('stepOf', { n, total: STEP_COUNT });
+  const step = t('stepOf', { n, total: STEP_COUNT });
+  const stepLabel = detail ? t('stepOfDetail', { n, total: STEP_COUNT, detail }) : step;
   const ok = canContinue(wiz, needContext());
 
   function back() {
@@ -33,7 +37,9 @@ export function WizardFrame({ title, detail, children, footer, extraFooter }: {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <Screen footer={footer ?? (<>{extraFooter}<Button label={t('continue')} onPress={next} disabled={!ok} /></>)}>
-        <TopBar title={title ?? t('newNeedTitle')} subtitle={subtitle} onBack={back} />
+        <TopBar title={title ?? t('newNeedTitle')} step={step} onBack={back} />
+        <ProgressSteps step={n} total={STEP_COUNT} accessibilityLabel={stepLabel} />
+        {heading ? <Title>{heading}</Title> : null}
         {children}
       </Screen>
     </KeyboardAvoidingView>

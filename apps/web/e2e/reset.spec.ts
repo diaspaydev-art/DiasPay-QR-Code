@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 test('mot de passe oublié : code à 6 chiffres, même message pour une adresse inconnue', async ({ page }) => {
   await page.goto('/mot-de-passe-oublie');
   await expect(page.getByText('DiasPay n’envoie jamais de lien.', { exact: false })).toBeVisible();
-  await page.getByLabel('Adresse e-mail').fill(`inconnu.${Date.now()}@example.test`);
+  await page.getByLabel('E-mail professionnel').fill(`inconnu.${Date.now()}@example.test`);
   await page.getByRole('button', { name: 'Recevoir un code' }).click();
   await expect(page.getByRole('status')).toContainText('un code vient d’être envoyé');
   await page.getByLabel('Code reçu par e-mail').fill('12');

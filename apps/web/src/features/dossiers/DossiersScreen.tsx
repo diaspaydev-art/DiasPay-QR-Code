@@ -16,6 +16,8 @@ import { useLoad } from '@/hooks/useLoad';
 import { useNow } from '@/hooks/useNow';
 import { useRealtime } from '@/hooks/useRealtime';
 import { errorMessage, t, tMaybe, tn } from '@/i18n';
+import { PageHeader } from '@/components/PageHeader';
+import { StatTiles, older24h } from '@/components/StatTiles';
 import { claimDossier, decideDossier, dossierDetail, listDossiers } from '@/lib/bo';
 import type { DossierDetail, DossierRow } from '@/lib/bo';
 import { formatAmount, formatDate, formatTime, relativeTime } from '@/lib/format';
@@ -77,13 +79,19 @@ export function DossiersScreen() {
     ) },
   ];
 
+  const d = list.data;
+  const tiles = [
+    { value: d ? d.length : null, label: t('stat.dossiers'), icon: 'shieldok' as const },
+    { value: d ? d.filter((r) => older24h(r.submittedAt)).length : null, label: t('stat.over24h'), icon: 'clock' as const, tone: 'pending' as const },
+    { value: d ? d.filter((r) => !r.decidedByMe && !r.isParty).length : null, label: t('stat.toDecide'), icon: 'check' as const },
+    { value: t('stat.toBeSet'), label: t('stat.target'), icon: 'cal' as const, tone: 'neutral' as const },
+  ];
   return (
+    <>
+    <PageHeader title={t('dossiers.title')} sub={`${t('page.dossiers.sub')} · ${tn('dossiers.count', list.data?.length ?? 0, { d: dualCount })}`} />
+    <StatTiles items={tiles} label={t('stat.label')} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
-        <div className="page-head">
-          <h1 id="page-title">{t('dossiers.title')}</h1>
-          <p className="page-meta">{tn('dossiers.count', list.data?.length ?? 0, { d: dualCount })}</p>
-        </div>
         <div className="toolbar" role="search">
           <div className="field">
             <label className="field-label" htmlFor="f-vertical">{t('dossiers.filterVertical')}</label>
@@ -101,7 +109,7 @@ export function DossiersScreen() {
             </select>
           </div>
           <div className="field search">
-            <label className="field-label" htmlFor="f-query">{t('common.search')}</label>
+            <label className="field-label" htmlFor="f-query">{t('common.filterList')}</label>
             <input id="f-query" className="input" type="search" value={query} placeholder={t('dossiers.search')} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <span className="live" aria-hidden="true"><span className="dot active" />{t('common.live')}</span>
@@ -121,6 +129,7 @@ export function DossiersScreen() {
         : <PanelEmpty text={t('common.selectHint')} />}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </>
   );
 }
 

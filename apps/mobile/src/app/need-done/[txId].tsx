@@ -4,7 +4,7 @@ import { Text } from '@/ui/text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { Button, Icon, Screen } from '@/ui';
+import { Button, EndMark, Lead, Screen, Title, TopBar } from '@/ui';
 import { useTransactions } from '@/state/queries';
 
 const AUTO_RETURN_MS = 2000;
@@ -24,19 +24,16 @@ export default function NeedDone() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <Screen scroll={false} footer={<Button label={t('goToList')} onPress={goToList} />}>
+    <Screen scroll={false} background={palette.card} header={<TopBar onBack={goToList} />} footer={<Button label={t('goToList')} onPress={goToList} />}>
       <View style={st.center}>
-        <View style={st.check}><Icon name="check" size={40} color="#fff" /></View>
-        <Text style={st.title} accessibilityRole="header">{t('submittedTitle')}</Text>
-        <Text style={st.text}>{active ? t('submittedActiveText') : t('submittedText')}</Text>
+        <EndMark kind="success" />
+        <Title center size={28}>{t('submittedTitle')}</Title>
+        <Lead center>{active ? t('submittedActiveText') : t('submittedText')}</Lead>
       </View>
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  check: { width: 80, height: 80, borderRadius: 40, backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '700', color: palette.ink },
-  text: { fontSize: fontSize.body, color: palette.muted, textAlign: 'center', lineHeight: 22 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, paddingHorizontal: spacing.sm },
 });

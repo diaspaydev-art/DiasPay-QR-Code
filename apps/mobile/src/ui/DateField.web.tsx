@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from './text';
-import { palette } from '@diaspay/ui-tokens';
+import { palette, semantic } from '@diaspay/ui-tokens';
 import { useI18n } from '../i18n';
 import { dateFieldStyles as st } from './DateField.styles';
 import type { DateFieldProps } from './DateField.types';
@@ -22,8 +22,8 @@ export function DateField({ label, value, onChange, minimumDate, error, clearabl
           type: 'date', value: value ?? '', min: minimumDate, 'aria-label': label,
           onChange: (e: { target: { value: string } }) => onChange(e.target.value || undefined),
           style: {
-            flex: 1, height: 48, boxSizing: 'border-box', border: `${error ? 1.5 : 1}px solid ${error ? '#9B1C1C' : palette.line}`,
-            borderRadius: 12, padding: '0 14px', fontSize: 16, background: '#fff', color: palette.ink, fontFamily: 'inherit',
+            flex: 1, height: 48, boxSizing: 'border-box', border: `${error ? 1.5 : 1}px solid ${error ? semantic.error : palette.line}`,
+            borderRadius: 12, padding: '0 14px', fontSize: 16, background: palette.card, color: palette.ink, fontFamily: 'inherit',
           },
         })}
         {clearable && value ? (

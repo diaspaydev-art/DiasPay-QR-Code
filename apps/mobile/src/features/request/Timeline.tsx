@@ -35,7 +35,7 @@ export function Timeline({ entries, many }: { entries: readonly TimelineEntry[];
 const st = StyleSheet.create({
   list: { gap: spacing.md },
   item: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.green, marginTop: 7 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.navy, marginTop: 7 },
   text: { fontSize: fontSize.body, color: palette.ink, lineHeight: 21 },
   meta: { fontSize: fontSize.caption, color: palette.muted, marginTop: 2 },
   empty: { fontSize: fontSize.small, color: palette.muted },

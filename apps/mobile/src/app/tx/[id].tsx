@@ -13,7 +13,7 @@ import { trackingKey, trackingKind, trackingOf } from '@/features/tx/tracking';
 import { api, getCurrentUser } from '@/state/api';
 import { useDemo, useDisputeQuery, useTransactionsQuery } from '@/state/queries';
 import { QueryGate } from '@/ui/states';
-import { Banner, Button, Divider, Field, Icon, Row, Screen, StatusLabel, TopBar, txStatusKind } from '@/ui';
+import { Banner, Button, Chip, Divider, Field, Icon, Row, Screen, TopBar, txStatusKind } from '@/ui';
 import { Dialog } from '@/ui/Dialog';
 import { receiptAvailable } from '@/features/receipt/receipt';
 import { showToast } from '@/ui/Toast';
@@ -79,8 +79,8 @@ const settled = (tx: Transaction, tr: Tranche) =>
   (tr.status === 'PAID' || tr.status === 'REFUNDED') && (tx.settlementMode === 'DIRECT' || tr.fundsState !== 'HELD');
 
 const dotColor = (tx: Transaction, tr: Tranche) =>
-  tr.onHold ? palette.red
-  : settled(tx, tr) || tr.status === 'PAID' ? palette.green
+  tr.onHold ? palette.redText
+  : settled(tx, tr) || tr.status === 'PAID' ? palette.navy
   : tr.status === 'SUBMITTED' || tr.status === 'INFO_REQUESTED' || tr.status === 'ACCEPTED' ? palette.yellow
   : palette.disabled;
 
@@ -117,13 +117,13 @@ function TrancheItem({ tx, tr, last }: { tx: Transaction; tr: Tranche; last: boo
     <View style={st.item}>
       <View style={st.rail}>
         <View style={[st.dot, { backgroundColor: dotColor(tx, tr) }]}>
-          {settled(tx, tr) ? <Icon name="check" size={16} color="#fff" /> : <Text style={[st.dotText, { color: dotColor(tx, tr) === palette.yellow ? palette.ink : '#fff' }]}>{tr.seq}</Text>}
+          {settled(tx, tr) ? <Icon name="check" size={16} color={palette.card} /> : <Text style={[st.dotText, { color: dotColor(tx, tr) === palette.yellow ? palette.ink : palette.card }]}>{tr.seq}</Text>}
         </View>
         {last ? null : <View style={st.line} />}
       </View>
       <View style={st.body}>
         <Text style={st.itemTitle}>{t('trancheTitle', { n: tr.seq, amount })}</Text>
-        <View style={{ marginTop: 2 }}><StatusLabel kind={trackingKind(tracking)} label={trackingText} /></View>
+        <View style={{ marginTop: 2 }}><Chip kind={trackingKind(tracking)} label={trackingText} /></View>
         <Text style={st.itemInfo}>{info}</Text>
         {/* Lot C (T4) : l’initiateur voit la question ou le motif du payeur, et répond à la question (P-09). */}
         {place.initiator && !place.payer ? <PayerMessage tr={tr} /> : null}
@@ -187,7 +187,7 @@ export default function TransactionDetail() {
           : tx.beneficiaryName ? <Row label={t('beneficiary')} value={tx.beneficiaryName} /> : null}
         <Row label={t('providerLabel')} value={tx.providerName} />
         <Row label={t('purpose')} value={tx.purpose} />
-        <View style={{ paddingTop: spacing.xs }}><StatusLabel kind={txStatusKind(tx.status)} label={t(txStatusKey(tx.status))} /></View>
+        <View style={{ paddingTop: spacing.xs }}><Chip kind={txStatusKind(tx.status)} label={t(txStatusKey(tx.status))} /></View>
       </View>
       <ReviewPanel tx={tx} />
       <View style={{ marginTop: spacing.xs }}>

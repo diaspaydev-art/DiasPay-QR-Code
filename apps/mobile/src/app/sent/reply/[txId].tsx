@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { InfoDocument } from '@diaspay/api-client';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { palette } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { useMyRequestsQuery } from '@/state/queries';
 import { pickFile } from '@/features/need/pickFile';
 import { firstName } from '@/features/requests/model';
-import { Banner, Button, Field, Icon, Screen, StatusLabel, TopBar } from '@/ui';
+import { Banner, Button, Callout, Chip, Field, Group, ListItem, Screen, Small, TopBar } from '@/ui';
 import { showToast } from '@/ui/Toast';
 import { Text } from '@/ui/text';
 
@@ -63,37 +62,26 @@ export default function Reply() {
   }
 
   return (
-    <Screen footer={<Button label={t('answerSendFull')} onPress={() => void send()} disabled={!ready || busy} />}>
+    <Screen footer={<Button icon="arrow" label={t('answerSendFull')} onPress={() => void send()} disabled={!ready || busy} />}>
       <TopBar title={t('replyTitle')} />
-      {question ? (
-        <View style={st.question}>
-          <Icon name="message" size={18} color={palette.yellowDark} />
-          <Text style={st.questionText}>{t('payerAsks', { name: firstName(r?.payer?.name) || t('actorCap_PAYER'), question: question.body })}</Text>
-        </View>
-      ) : <Banner text={t('noQuestion')} />}
-      <Field label={t('answerLabel')} value={text} onChangeText={setText} multiline maxLength={2000} style={st.area} autoFocus />
-      {pieces.map((p) => (
-        <View key={p.id} style={st.piece}>
-          <Icon name="doc" size={22} color={palette.green} />
-          <Text style={st.pieceName} numberOfLines={1}>{p.name}</Text>
-          <StatusLabel kind="active" label={t('pieceAdded')} />
-        </View>
-      ))}
+      {question ? <Callout tone="pending" icon="chat" text={t('payerAsks', { name: firstName(r?.payer?.name) || t('actorCap_PAYER'), question: question.body })} />
+        : <Banner text={t('noQuestion')} />}
+      <Field label={t('answerLabel')} value={text} onChangeText={setText} multiline maxLength={2000} autoFocus />
+      {pieces.length > 0 ? (
+        <Group>
+          {pieces.map((p, i) => (
+            <ListItem key={p.id} icon="docok" iconColor={palette.green} iconBg={palette.successTint} title={p.name} last={i === pieces.length - 1}
+              right={<Chip kind="active" icon="check" label={t('pieceAdded')} />} />
+          ))}
+        </Group>
+      ) : null}
       {pieces.some((p) => p.reuseCount > 0) ? <Banner text={t('pieceReusedWarning')} /> : null}
       {question && pieces.length < MAX_PIECES ? (
         <Button tone="secondary" label={busy ? t('loading') : t('addPieceOptional')} onPress={() => void addPiece()} disabled={busy} />
       ) : null}
-      <Text style={st.note}>{t('replyNote')}</Text>
+      <Small>{t('replyNote')}</Small>
       {error ? <Banner tone="error" text={error} /> : null}
     </Screen>
   );
 }
 
-const st = StyleSheet.create({
-  question: { flexDirection: 'row', gap: spacing.sm, backgroundColor: '#FFF6DD', borderRadius: radius.lg, padding: spacing.lg },
-  questionText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.yellowDark },
-  area: { height: 130, textAlignVertical: 'top', paddingTop: 12 },
-  piece: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: '#FFFFFF' },
-  pieceName: { flex: 1, fontSize: fontSize.body + 1, color: palette.ink },
-  note: { fontSize: fontSize.small, color: palette.muted, lineHeight: 19 },
-});

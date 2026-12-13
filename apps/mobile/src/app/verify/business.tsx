@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 import { router } from 'expo-router';
 import { BUSINESS_TYPES, ENROLMENT_REQUIREMENTS, IDENTITY_CONSENT } from '@diaspay/domain';
 import type { BusinessType, EnrolmentDocumentInput } from '@diaspay/domain';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { useSession } from '@/state/auth';
@@ -12,7 +12,9 @@ import type { PickedFile } from '@/features/need/pickFile';
 import { SIMULATED_PHOTO } from '@/features/enrolment/store';
 import { API_MODE } from '@/state/backend';
 import { Text } from '@/ui/text';
-import { Banner, Button, Field, Icon, Screen, Segmented, TopBar } from '@/ui';
+import { Checkbox } from '@/ui/Checkbox';
+import { Banner, Button, Callout, Chip, Field, Group, ListItem, Screen, Segmented, TopBar } from '@/ui';
+import { SectionTitle } from '@/features/profile/rows';
 
 const KINDS = ENROLMENT_REQUIREMENTS.N2 as ReadonlyArray<'BUSINESS_REGISTRATION' | 'NIU_CERTIFICATE' | 'ACTIVITY_PROOF'>;
 
@@ -64,11 +66,8 @@ export default function BusinessStep() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen style={st.content} footer={<Button label={busy ? t('sendingPhotos') : t('sendN2')} onPress={() => void send()} disabled={!ready || busy} />}>
-        <TopBar title={t('businessTitle')} subtitle="N2" />
-        <View style={st.rep}>
-          <Icon name="check" size={20} color={palette.green} />
-          <Text style={st.repText}>{t('representative', { name: session?.profile?.fullName ?? '' })}</Text>
-        </View>
+        <TopBar title={t('businessTitle')} right={<Chip kind="navy" label="N2" />} />
+        <Callout tone="success" icon="shieldok" text={t('representative', { name: session?.profile?.fullName ?? '' })} />
         <Field label={t('legalName')} value={legalName} onChangeText={setLegalName} placeholder={t('legalNamePlaceholder')} autoCapitalize="words" />
         <Segmented<BusinessType> accessibilityLabel={t('businessType')} value={type} onChange={setType}
           options={BUSINESS_TYPES.map((b) => [b, t(`biz_${b}`)] as const)} />
@@ -76,22 +75,29 @@ export default function BusinessStep() {
           <Field label={t('rccm')} value={rccm} onChangeText={setRccm} autoCapitalize="characters" containerStyle={{ flex: 1 }} />
           <Field label={t('niu')} value={niu} onChangeText={setNiu} autoCapitalize="characters" containerStyle={{ flex: 1 }} />
         </View>
-        <View style={st.files}>
-          {KINDS.map((kind) => (
-            <View key={kind} style={st.fileRow}>
-              <Text style={st.fileLabel}>{t(`kind_${kind}`)}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={`${t(`kind_${kind}`)} : ${files[kind] ? t('fileAdded') : t('addFile')}`}
-                onPress={() => (API_MODE === 'mock' && !files[kind] && Platform.OS === 'web' ? setFiles((f) => ({ ...f, [kind]: SIMULATED_PHOTO })) : void add(kind))}
-                style={st.fileBtn}>
-                <Text style={[st.fileAction, files[kind] ? { color: palette.ink } : null]}>{files[kind] ? `✓ ${t('fileAdded')}` : t('addFile')}</Text>
-              </Pressable>
-            </View>
-          ))}
-        </View>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} onPress={() => setAgreed((v) => !v)} style={st.consent}>
-          <View style={[st.box, agreed ? st.boxOn : null]}>{agreed ? <Icon name="check" size={18} color="#FFFFFF" /> : null}</View>
-          <Text style={st.consentText}>{IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']}</Text>
-        </Pressable>
+        <SectionTitle>{t('proofsLabel')}</SectionTitle>
+        <Group>
+          {KINDS.map((kind, i) => {
+            const added = !!files[kind];
+            return (
+              <ListItem key={kind} icon={added ? 'docok' : 'docadd'} iconColor={added ? palette.green : palette.navy} iconBg={added ? palette.successTint : palette.sky}
+                title={t(`kind_${kind}`)} sub={t('pdfOrPhoto')} last={i === KINDS.length - 1}
+                right={added ? (
+                  // Pièce ajoutée : un appui la remplace (comme avant la charte v2).
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${t(`kind_${kind}`)} : ${t('fileAdded')}`} hitSlop={10} onPress={() => void add(kind)}>
+                    <Chip kind="active" icon="check" label={t('fileAdded')} />
+                  </Pressable>
+                ) : (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${t(`kind_${kind}`)} : ${t('addFile')}`} hitSlop={4}
+                    onPress={() => (API_MODE === 'mock' && Platform.OS === 'web' ? setFiles((f) => ({ ...f, [kind]: SIMULATED_PHOTO })) : void add(kind))}
+                    style={st.addBtn}>
+                    <Text style={st.addText}>{t('addFile')}</Text>
+                  </Pressable>
+                )} />
+            );
+          })}
+        </Group>
+        <Checkbox checked={agreed} onChange={setAgreed} label={IDENTITY_CONSENT.text[locale === 'en' ? 'en' : 'fr']} />
         {error ? <Banner tone="error" text={error} /> : null}
       </Screen>
     </KeyboardAvoidingView>
@@ -100,16 +106,7 @@ export default function BusinessStep() {
 
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
-  rep: { flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.greenTint, borderRadius: radius.md, padding: spacing.md },
-  repText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
   row: { flexDirection: 'row', gap: spacing.md },
-  files: { borderTopWidth: 1, borderTopColor: palette.line, paddingTop: spacing.sm },
-  fileRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
-  fileLabel: { fontSize: fontSize.body + 1, color: palette.muted },
-  fileBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
-  fileAction: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.green },
-  consent: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: 44 },
-  box: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  boxOn: { backgroundColor: palette.green, borderColor: palette.green },
-  consentText: { flex: 1, fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
+  addBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: palette.navy, justifyContent: 'center' },
+  addText: { fontSize: fontSize.small, fontWeight: '600', color: palette.navy },
 });

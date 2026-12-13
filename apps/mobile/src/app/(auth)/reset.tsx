@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { OTP_LENGTH, PASSWORD_MIN_LENGTH } from '@diaspay/api-client';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { afterSignIn, requestPasswordReset, resetPassword } from '@/state/auth';
 import { formatCountdown } from '@/lib/format';
 import { Text } from '@/ui/text';
 import { CodeInput, EMPTY_CODE } from '@/ui/CodeInput';
-import { Banner, Button, Screen, TopBar } from '@/ui';
+import { Banner, Button, IconTile, Lead, Screen, Title, TopBar } from '@/ui';
 import { PasswordField } from '@/features/auth/PasswordField';
 
 /**
@@ -58,8 +58,10 @@ export default function Reset() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen style={st.content} footer={<Button label={t('resetBtn')} onPress={submit} disabled={!ready || busy} />}>
-        <TopBar title={t('resetTitle')} onBack={() => router.back()} />
-        <Text style={st.text}>{t('resetText', { email })}</Text>
+        <TopBar title={t('forgotTitle')} onBack={() => router.back()} />
+        <IconTile name="lock" size={64} iconSize={30} />
+        <Title>{t('resetTitle')}</Title>
+        <Lead strong={email}>{t('resetText', { email })}</Lead>
         <CodeInput key={attempt} digits={digits} onChange={(d) => { setDigits(d); setError(null); }} error={!!error}
           source="email" label={t('emailCodeLabel')} digitLabel={(n, total) => t('otpDigit', { n, total })} />
         {waitMs > 0
@@ -74,6 +76,5 @@ export default function Reset() {
 
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
-  text: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink },
-  wait: { fontSize: fontSize.small + 1, color: palette.muted },
+  wait: { fontSize: 14, color: palette.muted },
 });

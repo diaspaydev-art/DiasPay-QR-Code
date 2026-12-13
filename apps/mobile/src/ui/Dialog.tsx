@@ -25,7 +25,7 @@ export function Dialog({ visible, title, message, confirmLabel, cancelLabel, onC
 }
 
 const st = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(20,35,26,0.4)', alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  backdrop: { flex: 1, backgroundColor: semantic.overlay, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   box: { width: '100%', maxWidth: 420, backgroundColor: semantic.background, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.md },
   title: { fontSize: fontSize.title, fontWeight: '700', color: palette.ink },
   message: { fontSize: fontSize.body, lineHeight: 22, color: palette.muted },

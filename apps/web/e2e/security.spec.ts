@@ -20,14 +20,14 @@ test('en-têtes de sécurité sur les pages et les fichiers statiques', async ({
   expect(again).not.toBe(csp);
   // Pages du personnel : jamais en cache partagé.
   expect(h['cache-control']).toContain('no-store');
-  const icon = await request.get('/icon.svg');
+  const icon = await request.get('/icon.png');
   expect(icon.headers()['x-frame-options']).toBe('DENY');
 });
 
 test('aucune violation de la CSP sur les écrans du personnel', async ({ page }) => {
   const check = watchCsp(page);
   await signIn(page, STAFF.ADMIN.email);
-  for (const path of ['/dossiers', '/preuves', '/litiges', '/signalements', '/journal']) {
+  for (const path of ['/tableau-de-bord', '/dossiers', '/preuves', '/litiges', '/signalements', '/journal']) {
     await page.goto(path);
     await expect(page.locator('h1')).toBeVisible();
   }

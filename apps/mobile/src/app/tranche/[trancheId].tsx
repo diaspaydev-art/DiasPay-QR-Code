@@ -7,7 +7,7 @@ import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { bootstrap, useSession } from '@/state/auth';
 import { canUseApp, startRoute } from '@/lib/flow';
-import { Banner, Button, Screen, Title } from '@/ui';
+import { Banner, Button, Screen, Title, TopBar } from '@/ui';
 
 /**
  * Lien interne `diaspay://tranche/<identifiant>` (lot X, X1.2) : mène au détail du dossier de la tranche.
@@ -33,18 +33,19 @@ export default function OpenTranche() {
     return () => { alive = false; };
   }, [state.ready, authed, trancheId]);
 
-  if (!state.ready) return <Screen><Text style={st.muted}>{t('loading')}</Text></Screen>;
+  if (!state.ready) return <Screen><TopBar /><Text style={st.muted}>{t('loading')}</Text></Screen>;
   if (!authed) return <Redirect href={startRoute(state)} />;
   if (problem) {
     return (
       <Screen>
+        <TopBar onBack={() => router.replace('/home')} />
         <Title>{t('notFound')}</Title>
         <Banner tone="error" text={t('err_TRANCHE_NOT_FOUND')} />
         <Button label={t('goHome')} onPress={() => router.replace('/home')} />
       </Screen>
     );
   }
-  return <Screen><Text style={st.muted} accessibilityLiveRegion="polite">{t('loading')}</Text></Screen>;
+  return <Screen><TopBar /><Text style={st.muted} accessibilityLiveRegion="polite">{t('loading')}</Text></Screen>;
 }
 
 const st = StyleSheet.create({ muted: { color: palette.muted, fontSize: fontSize.body } });

@@ -3,15 +3,18 @@ import { formatAmountInput, parseAmountInput } from '@diaspay/domain';
 import type { Currency } from '@diaspay/domain';
 import { useI18n } from '@/i18n';
 import { Field } from '@/ui';
+import { palette } from '@diaspay/ui-tokens';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 /**
  * Saisie d’un montant : séparateurs de milliers selon la langue (mis en forme à la sortie du champ),
  * lecture et contrôle des décimales par le domaine (parseAmountInput).
  */
-export function AmountField({ label, value, currency, onChange, error, containerStyle }: {
+export function AmountField({ label, value, currency, onChange, error, containerStyle, large }: {
   label: string; value?: number; currency: Currency; onChange: (minor: number | undefined) => void;
   error?: string | null; containerStyle?: StyleProp<ViewStyle>;
+  /** Montant mis en avant (F9-01) : chiffres de 34 px, bleu nuit, champ de 76 px. */
+  large?: boolean;
 }) {
   const { t, locale } = useI18n();
   const fmt = (v?: number) => (v ? formatAmountInput(v, currency, locale) : '');
@@ -49,6 +52,7 @@ export function AmountField({ label, value, currency, onChange, error, container
 
   return (
     <Field label={label} value={text} keyboardType="decimal-pad" inputMode="decimal" containerStyle={containerStyle}
+      style={large ? { minHeight: 74, fontSize: 34, fontWeight: '700', color: palette.navy, fontVariant: ['tabular-nums'] } : undefined}
       onChangeText={(v) => { setText(v); parse(v, currency); }}
       onBlur={() => { if (last.current) setText(fmt(last.current)); }}
       error={localError ?? error} />

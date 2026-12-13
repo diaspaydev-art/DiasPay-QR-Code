@@ -1,4 +1,5 @@
 import { Nav } from '@/components/Nav';
+import { QueueCountsProvider } from '@/components/QueueCounts';
 import { StaffProvider } from '@/components/StaffContext';
 import { t } from '@/i18n';
 import { requireStaff } from '@/lib/staff';
@@ -7,12 +8,14 @@ import { requireStaff } from '@/lib/staff';
 export default async function BoLayout({ children }: { children: React.ReactNode }) {
   const staff = await requireStaff('/dossiers');
   return (
-    <StaffProvider staff={{ id: staff.id, name: staff.name, role: staff.role }}>
-      <a href="#contenu" className="skip-link">{t('nav.skip')}</a>
-      <div className="shell">
-        <Nav />
-        <div id="contenu">{children}</div>
-      </div>
+    <StaffProvider staff={{ id: staff.id, name: staff.name, role: staff.role, sandbox: staff.sandbox }}>
+      <QueueCountsProvider>
+        <a href="#contenu" className="skip-link">{t('nav.skip')}</a>
+        <div className="shell">
+          <Nav />
+          <div id="contenu" className="shell-main">{children}</div>
+        </div>
+      </QueueCountsProvider>
     </StaffProvider>
   );
 }

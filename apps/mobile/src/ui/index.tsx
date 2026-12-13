@@ -1,17 +1,25 @@
+import { Children, isValidElement, useState } from 'react';
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, RefreshControl } from 'react-native';
-import { Text, TextInput } from './text';
+import { HEADING_FAMILY, Text, TextInput } from './text';
 import type { StyleProp, TextInputProps, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
-import { svgA11y } from './svgA11y';
 import { router } from 'expo-router';
-import { chips, fontSize, neutralTint, palette, radius, semantic, spacing, statusDot, touchTarget } from '@diaspay/ui-tokens';
+import { chips, controls, fontSize, neutralTint, palette, radius, semantic, spacing, statusDot, touchTarget } from '@diaspay/ui-tokens';
 import { setLocale, useI18n } from '../i18n';
 import type { Locale } from '../i18n';
 
 export { Logo } from './Logo';
+export { ICONS, Icon } from './icons';
+export type { IconName } from './icons';
+import { Icon } from './icons';
+import type { IconName } from './icons';
 export { IllustrationBellCheck, IllustrationLock, IllustrationProof, IllustrationPurpose } from './Illustrations';
+export { Callout, Chip, EndMark, Group, Hero, IconTile, KeyValueCard, ListItem, Radio, RadioCards, Steps, Tricolor } from './blocks';
+export type { CalloutTone, ChipKind, EndMarkKind, RadioOption, StepItem, StepState } from './blocks';
+export { TabBar } from './TabBar';
+export type { TabBarItem } from './TabBar';
+import { Callout } from './blocks';
 
 /** Bascule de langue en boutons texte ; l’actif est gras et souligné en jaune (3 px). Appliquée et persistée immédiatement. */
 export function LangSwitch({ inverse = false }: { inverse?: boolean }) {
@@ -22,8 +30,8 @@ export function LangSwitch({ inverse = false }: { inverse?: boolean }) {
       {items.map(([k, label]) => {
         const on = k === locale;
         return (
-          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setLocale(k)} style={s.langItem}>
-            <Text style={[s.langText, { color: inverse ? '#FFFFFF' : on ? palette.green : semantic.textMuted }, on ? s.langOn : null]}>{label}</Text>
+          <Pressable key={k} accessibilityRole="radio" aria-checked={on} onPress={() => setLocale(k)} style={s.langItem}>
+            <Text style={[s.langText, { color: inverse ? palette.card : on ? palette.navy : semantic.textMuted }, on ? s.langOn : null]}>{label}</Text>
             {inverse ? <View style={[s.langBar, on ? { backgroundColor: palette.yellow } : null]} /> : null}
           </Pressable>
         );
@@ -32,133 +40,162 @@ export function LangSwitch({ inverse = false }: { inverse?: boolean }) {
   );
 }
 
-export const ICONS = {
-  home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-  list: 'M4 6h16M4 12h16M4 18h16',
-  scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16',
-  bell: 'M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4',
-  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
-  back: 'M15 5l-7 7 7 7',
-  bolt: 'M13 2L5 14h6l-1 8 8-12h-6z',
-  lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z',
-  check: 'M5 12l5 5 9-10',
-  chevron: 'M9 5l7 7-7 7',
-  face: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9v1M15 9v1M12 9v4h-1M9 16a4 4 0 0 0 6 0',
-  fingerprint: 'M12 11v4M8.5 7.5A5 5 0 0 1 17 11v2M7 11a5 5 0 0 1 .5-2.2M7 13v1a5 5 0 0 0 2 4M17 15a8 8 0 0 1-1 4M12 7a4 4 0 0 0-4 4v2M4 9a8.5 8.5 0 0 1 16 1v3',
-  alert: 'M12 7v6M12 17v.01',
-  doc: 'M7 3h7l5 5v13H7zM14 3v5h5',
-  close: 'M6 6l12 12M18 6L6 18',
-  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
-  plus: 'M12 5v14M5 12h14',
-  retry: 'M4 12a8 8 0 0 1 14-5.3M20 5v4h-4M20 12a8 8 0 0 1-14 5.3M4 19v-4h4',
-  // Lot B
-  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
-  phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
-  shield: 'M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z',
-  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  // Lot D : types de besoin (P4, F3-01, F6-03).
-  cap: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
-  cross: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
-  message: 'M4 4h16v12H8l-4 4z',
-  // Lot E : QR de présentation (F9-01).
-  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z',
-} as const;
-
-export function Icon({ name, size = 24, color = palette.ink, accessibilityLabel }: { name: keyof typeof ICONS; size?: number; color?: string; accessibilityLabel?: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"
-      {...svgA11y(accessibilityLabel)}>
-      <Path d={ICONS[name]} />
-    </Svg>
-  );
-}
-
-export function Screen({ children, scroll = true, footer, style, refreshing, onRefresh, scrollRef }: {
+export function Screen({ children, header, scroll = true, footer, style, refreshing, onRefresh, scrollRef, background, footerStyle }: {
   children: ReactNode; scroll?: boolean; footer?: ReactNode; style?: StyleProp<ViewStyle>;
+  /**
+   * En-tête fixe, hors du défilement (T9g : le bouton « Retour » reste visible quel que soit le défilement). Sans cette
+   * propriété, un `TopBar` placé en premier enfant est sorti du défilement de la même façon.
+   */
+  header?: ReactNode;
+  /** Fond de l’écran (charte v2 : fond d’écran par défaut, blanc pour le lancement, la présentation et les écrans de fin). */
+  background?: string;
+  /** Pied d’écran sur fond blanc avec filet (ui.py, footer border). */
+  footerStyle?: 'plain' | 'bar';
   /** Actualisation manuelle (tirer vers le bas). */
   refreshing?: boolean; onRefresh?: () => void;
   /** Défilement commandé par l’écran (finition, T3 : bandeau du témoin qui mène à sa carte). */
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
+  let head: ReactNode = header ?? null;
+  let body: ReactNode = children;
+  if (head === null) {
+    const items = Children.toArray(children);
+    const first = items[0];
+    if (isValidElement(first) && first.type === TopBar) { head = first; body = items.slice(1); }
+  }
+  const content = head !== null ? s.scrollUnderHead : null;
   return (
-    <SafeAreaView style={s.screen} edges={['top']}>
+    <SafeAreaView style={[s.screen, background ? { backgroundColor: background } : null]} edges={['top']}>
+      {head !== null ? <View style={s.head}>{head}</View> : null}
       {scroll
-        ? <ScrollView ref={scrollRef} contentContainerStyle={[s.scroll, style]} keyboardShouldPersistTaps="handled"
-            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.green} colors={[palette.green]} /> : undefined}>{children}</ScrollView>
-        : <View style={[s.scroll, { flex: 1 }, style]}>{children}</View>}
-      {footer ? <View style={s.footer}>{footer}</View> : null}
+        ? <ScrollView ref={scrollRef} contentContainerStyle={[s.scroll, content, style]} keyboardShouldPersistTaps="handled"
+            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.navy} colors={[palette.navy]} /> : undefined}>{body}</ScrollView>
+        : <View style={[s.scroll, content, { flex: 1 }, style]}>{body}</View>}
+      {footer ? <View style={[s.footer, footerStyle === 'bar' ? s.footerBar : null]}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
 
-export function TopBar({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack?: () => void }) {
+/** Bouton rond de 44 px (blanc, bordure) : retour ou fermeture d’un en-tête. */
+export function RoundButton({ icon, accessibilityLabel, onPress, tone = 'light' }: {
+  icon: IconName; accessibilityLabel: string; onPress: () => void; tone?: 'light' | 'onNavy';
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress}
+      style={({ pressed }) => [s.round, tone === 'onNavy' ? s.roundOnNavy : null, pressed ? s.pressed : null]}>
+      <Icon name={icon} size={22} color={tone === 'onNavy' ? palette.card : palette.navy} />
+    </Pressable>
+  );
+}
+
+/**
+ * En-tête d’écran (ui.py, topbar) : bouton retour rond de 44 px, titre Poppins 17 bleu nuit, étape à droite
+ * (« Étape 1 sur 6 »). `onClose` remplace le retour par une croix ; `right` place un élément libre à droite.
+ */
+export function TopBar({ title, subtitle, step, onBack, onClose, right, hideBack }: {
+  /** Facultatif : un écran de fin n’a que le bouton « Retour ». */
+  title?: string; subtitle?: string; step?: string; onBack?: () => void; onClose?: () => void; right?: ReactNode;
+  /** Écran d’onglet (accueil, transactions, alertes, profil) : pas de retour. */
+  hideBack?: boolean;
+}) {
   const { t } = useI18n();
+  const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/home')));
   return (
     <View style={s.topBar}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('back')}
-        onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/home')))} style={s.backBtn}>
-        <Icon name="back" />
-      </Pressable>
-      <View style={{ flexShrink: 1 }}>
-        <Text style={s.topTitle}>{title}</Text>
+      {hideBack ? null : onClose
+        ? <RoundButton icon="close" accessibilityLabel={t('close')} onPress={onClose} />
+        : <RoundButton icon="back" accessibilityLabel={t('back')} onPress={back} />}
+      <View style={s.topTitleBox}>
+        {title ? <Text style={s.topTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text> : null}
         {subtitle ? <Text style={s.topSub}>{subtitle}</Text> : null}
       </View>
+      {step ? <Text style={s.topStep}>{step}</Text> : right ?? null}
+    </View>
+  );
+}
+
+/** Barre de progression d’un parcours : segments de 5 px, bleu nuit pour les étapes faites, bordure pour les autres. */
+export function ProgressSteps({ step, total, accessibilityLabel }: { step: number; total: number; accessibilityLabel: string }) {
+  return (
+    <View style={s.progress} accessibilityRole="progressbar" accessibilityLabel={accessibilityLabel}
+      aria-valuemin={1} aria-valuemax={total} aria-valuenow={step}>
+      {Array.from({ length: total }, (_, i) => <View key={i} style={[s.progressSeg, i < step ? s.progressOn : null]} />)}
     </View>
   );
 }
 
 /**
  * Par défaut : ligne de liste à filet (pas de fond ni de bordure, trait de 1 px en haut).
- * `variant="choice"` : carte blanche sélectionnable, réservée aux choix (moyen de paiement, motif, prestataire, type de besoin).
+ * `variant="choice"` : carte radio (ui.py, radio_cards) ; sélection en bordure de 2 px bleu nuit et fond ciel.
  */
-export function Card({ children, style, variant = 'row', selected, onPress, accessibilityLabel }: {
+export function Card({ children, style, variant = 'row', selected, onPress, accessibilityLabel, disabled }: {
   children: ReactNode; style?: StyleProp<ViewStyle>; variant?: 'row' | 'choice'; selected?: boolean;
-  onPress?: () => void; accessibilityLabel?: string;
+  onPress?: () => void; accessibilityLabel?: string; disabled?: boolean;
 }) {
-  const base = variant === 'choice' ? [s.choice, selected ? s.choiceOn : null] : [s.rowCard];
-  if (!onPress) return <View style={[...base, style]}>{children}</View>;
+  const base = variant === 'choice' ? [s.choice, selected ? s.choiceOn : null, disabled ? s.choiceOff : null] : [s.rowCard];
+  // T9h : une carte de choix sans action (choix imposé, par exemple le prestataire invité) reste un bouton radio coché.
+  if (!onPress) {
+    return variant === 'choice'
+      ? <View accessibilityRole="radio" aria-checked={!!selected} accessibilityState={{ checked: !!selected, disabled: !!disabled }}
+          accessibilityLabel={accessibilityLabel} aria-disabled={!!disabled} style={[...base, style]}>{children}</View>
+      : <View style={[...base, style]}>{children}</View>;
+  }
   return (
-    <Pressable onPress={onPress} accessibilityLabel={accessibilityLabel}
+    <Pressable onPress={onPress} accessibilityLabel={accessibilityLabel} disabled={disabled}
       accessibilityRole={variant === 'choice' ? 'radio' : 'button'}
-      accessibilityState={variant === 'choice' ? { selected: !!selected } : undefined}
-      style={({ pressed }) => [...base, pressed ? { opacity: 0.7 } : null, style]}>
+      aria-checked={variant === 'choice' ? !!selected : undefined} aria-disabled={!!disabled}
+      style={({ pressed }) => [...base, pressed ? s.pressed : null, style]}>
       {children}
     </Pressable>
   );
 }
 
-/** Indicateur de choix exclusif (dans une Card « choice »). */
-export function Radio({ on }: { on: boolean }) {
-  return <View style={[s.radio, on ? { borderColor: palette.green } : null]}>{on ? <View style={s.radioDot} /> : null}</View>;
-}
 
-type Tone = 'primary' | 'secondary' | 'accent' | 'danger' | 'destructive' | 'neutral' | 'text' | 'disabled';
-export function Button({ label, onPress, tone = 'primary', disabled, small, accessibilityLabel }: {
-  label: string; onPress?: () => void; tone?: Tone; disabled?: boolean; small?: boolean; accessibilityLabel?: string;
+/**
+ * Boutons (ui.py, btn) : 54 px, entièrement arrondis.
+ * - `primary` : bleu nuit, texte blanc (appuyé : bleu nuit appuyé) ;
+ * - `secondary` : contour bleu nuit de 1,5 px ;
+ * - `accent` : jaune, texte bleu nuit, sur fond bleu nuit seulement ;
+ * - `white` : blanc, texte bleu nuit, sur fond bleu nuit ;
+ * - `danger` : texte rouge sur contour gris (refus, F5-02) ; `destructive` : rouge texte plein (refus confirmé) ;
+ * - `neutral` : contour gris ; `text` : bouton discret gris, sans fond.
+ * `small` : 44 px (cibles tactiles minimales).
+ */
+type Tone = 'primary' | 'secondary' | 'accent' | 'white' | 'danger' | 'destructive' | 'neutral' | 'text' | 'disabled';
+export function Button({ label, onPress, tone = 'primary', disabled, small, icon, accessibilityLabel }: {
+  label: string; onPress?: () => void; tone?: Tone; disabled?: boolean; small?: boolean; icon?: IconName; accessibilityLabel?: string;
 }) {
   const st: Tone = disabled && tone !== 'text' ? 'disabled' : tone;
+  const fg = disabled && tone === 'text' ? palette.disabled : btnFg[st];
+  const h = small ? touchTarget : controls.button;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [s.btn, small ? s.btnSmall : null, btnBg[st], pressed ? { opacity: 0.8 } : null]}>
-      <Text style={[s.btnText, small ? { fontSize: fontSize.small + 1 } : null, { color: disabled && tone === 'text' ? palette.muted : btnFg[st] }]}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} aria-disabled={!!disabled} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [s.btn, { height: h, borderRadius: h / 2 }, small ? s.btnSmall : null, btnBg[st],
+        pressed ? (st === 'primary' ? { backgroundColor: palette.navyPressed } : s.pressed) : null]}>
+      {icon ? <Icon name={icon} size={20} color={fg} /> : null}
+      <Text style={[s.btnText, small ? { fontSize: fontSize.small + 1 } : null, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
 const btnBg: Record<Tone, ViewStyle> = {
-  primary: { backgroundColor: palette.green },
-  secondary: { borderWidth: 1.5, borderColor: palette.green },
+  primary: { backgroundColor: palette.navy },
+  secondary: { backgroundColor: palette.card, borderWidth: 1.5, borderColor: palette.navy },
   accent: { backgroundColor: palette.yellow },
-  // Charte : le rouge du drapeau est réservé au logo ; refus et suppressions prennent la teinte d’erreur (#9B1C1C).
-  danger: { borderWidth: 1.5, borderColor: semantic.error },
+  white: { backgroundColor: palette.card },
+  // Charte v2 : le rouge vif reste au logo et aux icônes d’erreur ; refus et suppressions prennent le rouge texte.
+  danger: { backgroundColor: palette.card, borderWidth: 1.5, borderColor: palette.fieldLine },
   destructive: { backgroundColor: semantic.error },
-  neutral: { borderWidth: 1.5, borderColor: palette.line },
+  neutral: { backgroundColor: palette.card, borderWidth: 1.5, borderColor: palette.line },
   text: {},
   disabled: { backgroundColor: neutralTint },
 };
-const btnFg: Record<Tone, string> = { primary: '#fff', secondary: palette.green, accent: palette.ink, danger: semantic.error, destructive: '#FFFFFF', neutral: palette.ink, text: palette.green, disabled: palette.muted };
+const btnFg: Record<Tone, string> = {
+  primary: palette.card, secondary: palette.navy, accent: palette.navy, white: palette.navy, danger: semantic.error,
+  destructive: palette.card, neutral: palette.ink, text: palette.muted, disabled: palette.muted,
+};
 
-export type StatusKind = keyof typeof chips;
-/** Libellé de statut : point de 7 px + texte 12 px gras, sans pastille. */
+export type StatusKind = keyof typeof statusDot;
+/** Libellé de statut : point de 7 px + texte 12 px gras, sans pastille (listes denses). Voir aussi Chip. */
 export function StatusLabel({ label, kind }: { label: string; kind: StatusKind }) {
   return (
     <View style={s.status}>
@@ -168,13 +205,9 @@ export function StatusLabel({ label, kind }: { label: string; kind: StatusKind }
   );
 }
 
+/** Bandeau d’information : encadré de la charte v2 (Callout), ton « en attente », « actif » ou « erreur ». */
 export function Banner({ text, tone = 'pending' }: { text: string; tone?: 'pending' | 'active' | 'error' }) {
-  const c = chips[tone];
-  return (
-    <View style={[s.banner, { backgroundColor: c.bg }]} accessibilityRole={tone === 'error' ? 'alert' : undefined} accessibilityLiveRegion="polite">
-      <Text style={{ color: c.fg, fontSize: fontSize.small, lineHeight: 18 }}>{text}</Text>
-    </View>
-  );
+  return <Callout text={text} tone={tone === 'active' ? 'success' : tone} />;
 }
 
 /** Ligne libellé / valeur séparée par un filet. */
@@ -190,32 +223,107 @@ export function Row({ label, value }: { label: string; value: string }) {
 /** Filet de séparation (sous un en-tête, comme la maquette). */
 export const Divider = () => <View style={s.divider} />;
 
-/** Interrupteur de la maquette (pilule verte, bouton blanc), identique sur toutes les plateformes ; zone tactile de 44 px. */
+/** Interrupteur (ui.py, toggle_row) : 50 × 30, bleu nuit si activé, bordure de champ sinon ; zone tactile de 44 px. */
 export function Toggle({ value, onChange, accessibilityLabel, disabled }: { value: boolean; onChange: (v: boolean) => void; accessibilityLabel: string; disabled?: boolean }) {
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel} accessibilityState={{ checked: value, disabled: !!disabled }}
-      disabled={disabled} onPress={() => onChange(!value)} hitSlop={6} style={[s.toggle, value ? s.toggleOn : null, disabled ? { opacity: 0.5 } : null]}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel} aria-checked={value} aria-disabled={!!disabled}
+      disabled={disabled} onPress={() => onChange(!value)} hitSlop={7} style={[s.toggle, value ? s.toggleOn : null, disabled ? { opacity: 0.5 } : null]}>
       <View style={[s.knob, value ? { alignSelf: 'flex-end' } : null]} />
     </Pressable>
   );
 }
 
 export const H2 = ({ children }: { children: ReactNode }) => <Text style={s.h2} accessibilityRole="header">{children}</Text>;
-export const Title = ({ children }: { children: ReactNode }) => <Text style={s.title} accessibilityRole="header">{children}</Text>;
-
-/** Champ de saisie : label 13 px gras au-dessus, champ 48 px, état d’erreur avec message. */
-export function Field({ label, error, style, containerStyle, ...input }: TextInputProps & { label: string; error?: string | null; containerStyle?: StyleProp<ViewStyle> }) {
+export const Title = ({ children, center, size }: { children: ReactNode; center?: boolean; size?: 24 | 26 | 28 }) => (
+  <Text style={[s.title, size ? { fontSize: size, lineHeight: size + 6 } : null, center ? { textAlign: 'center' } : null]} accessibilityRole="header">{children}</Text>
+);
+/** Texte d’introduction sous un titre (ui.py, lead) : 15 px, secondaire. `strong` : valeur mise en gras dans le texte. */
+export function Lead({ children, center, strong }: { children: ReactNode; center?: boolean; strong?: string }) {
+  const style = [s.lead, center ? { textAlign: 'center' as const } : null];
+  if (typeof children === 'string' && strong && children.includes(strong)) {
+    const i = children.indexOf(strong);
+    return <Text style={style}>{children.slice(0, i)}<Text style={s.leadStrong}>{strong}</Text>{children.slice(i + strong.length)}</Text>;
+  }
+  return <Text style={style}>{children}</Text>;
+}
+/** Note (ui.py, small) : 13 px, secondaire. */
+export const Small = ({ children, center }: { children: ReactNode; center?: boolean }) => (
+  <Text style={[s.small, center ? { textAlign: 'center' } : null]}>{children}</Text>
+);
+/** Lien textuel (ui.py, link) : bleu action, 14 px gras, zone tactile de 44 px. */
+export function TextLink({ label, onPress, accessibilityLabel }: { label: string; onPress: () => void; accessibilityLabel?: string }) {
   return (
-    <View style={[{ gap: 6 }, containerStyle]}>
+    <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.link, pressed ? { opacity: 0.7 } : null]}>
+      <Text style={s.linkText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Numéro de téléphone (ui.py, field avec indicatif) : un seul champ de 54 px, l’indicatif modifiable à gauche (« +237 »,
+ * séparé par un filet), le numéro national à droite. Chaque partie a son libellé lu par les lecteurs d’écran.
+ */
+export function PhoneField({ label, dialLabel, dial, onDialChange, value, onChangeText, placeholder, error, autoFocus, onSubmitEditing }: {
+  label: string; dialLabel: string; dial: string; onDialChange: (v: string) => void; value: string; onChangeText: (v: string) => void;
+  placeholder?: string; error?: string | null; autoFocus?: boolean; onSubmitEditing?: () => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const focus = { onFocus: () => setFocused(true), onBlur: () => setFocused(false) };
+  return (
+    <View style={{ gap: 6 }}>
       <Text style={s.fieldLabel}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={palette.muted}
-        {...input} style={[s.field, error ? s.fieldError : null, style]} />
-      {error ? <Text style={s.fieldErrorText} accessibilityLiveRegion="polite">{error}</Text> : null}
+      <View style={[s.fieldBox, focused ? s.fieldFocus : null, error ? s.fieldError : null]}>
+        <TextInput accessibilityLabel={dialLabel} value={dial} onChangeText={onDialChange} keyboardType="phone-pad" autoComplete="tel-country-code"
+          {...focus} style={s.dial} maxLength={5} />
+        <View style={s.prefixRule} />
+        <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={palette.muted}
+          keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel-national" returnKeyType="send"
+          onSubmitEditing={onSubmitEditing} autoFocus={autoFocus} {...focus} style={s.field} />
+      </View>
+      {error ? (
+        <View style={s.fieldErrorRow} accessibilityLiveRegion="polite">
+          <Icon name="warn" size={16} color={semantic.errorIcon} />
+          <Text style={s.fieldErrorText}>{error}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** Contrôle segmenté : choix exclusif, 44 px de haut. */
+/**
+ * Champ de saisie (ui.py, field) : libellé 14 px au-dessus, champ de 54 px arrondi à 16, bordure de champ, contour bleu
+ * nuit de 2 px au focus. `prefix` intègre un indicatif (« +237 ») séparé par un filet. Erreur : contour et message rouges,
+ * toujours avec une icône.
+ */
+export function Field({ label, error, style, containerStyle, prefix, onFocus, onBlur, ...input }: TextInputProps & {
+  label: string; error?: string | null; containerStyle?: StyleProp<ViewStyle>; prefix?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[{ gap: 6 }, containerStyle]}>
+      <Text style={s.fieldLabel}>{label}</Text>
+      <View style={[s.fieldBox, input.multiline ? s.fieldBoxMulti : null, focused ? s.fieldFocus : null, error ? s.fieldError : null]}>
+        {prefix ? (
+          <View style={s.prefix} aria-hidden importantForAccessibility="no-hide-descendants">
+            <Text style={s.prefixText}>{prefix}</Text>
+            <View style={s.prefixRule} />
+          </View>
+        ) : null}
+        <TextInput accessibilityLabel={prefix ? `${label} (${prefix})` : label} placeholderTextColor={palette.muted}
+          onFocus={(e) => { setFocused(true); onFocus?.(e); }} onBlur={(e) => { setFocused(false); onBlur?.(e); }}
+          {...input} style={[s.field, input.multiline ? s.fieldMulti : null, style]} />
+      </View>
+      {error ? (
+        <View style={s.fieldErrorRow} accessibilityLiveRegion="polite">
+          <Icon name="warn" size={16} color={semantic.errorIcon} />
+          <Text style={s.fieldErrorText}>{error}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Contrôle segmenté (choix de langue F1-01, filtres) : pilule ciel, segment actif bleu nuit ; 44 px de haut. */
 export function Segmented<K extends string>({ options, value, onChange, accessibilityLabel }: {
   options: ReadonlyArray<readonly [K, string]>; value: K; onChange: (k: K) => void; accessibilityLabel?: string;
 }) {
@@ -224,8 +332,8 @@ export function Segmented<K extends string>({ options, value, onChange, accessib
       {options.map(([k, label]) => {
         const on = k === value;
         return (
-          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(k)} style={[s.segItem, on ? s.segItemOn : null]}>
-            <Text style={[s.segText, on ? { color: '#fff' } : null]} numberOfLines={1}>{label}</Text>
+          <Pressable key={k} accessibilityRole="radio" aria-checked={on} onPress={() => onChange(k)} style={[s.segItem, on ? s.segItemOn : null]}>
+            <Text style={[s.segText, on ? { color: palette.card } : null]} numberOfLines={1}>{label}</Text>
           </Pressable>
         );
       })}
@@ -233,7 +341,7 @@ export function Segmented<K extends string>({ options, value, onChange, accessib
   );
 }
 
-/** Indicateur de pages : point actif allongé (24 px, vert), inactifs 8 px. */
+/** Indicateur de pages : point actif allongé (24 px, bleu nuit), inactifs 8 px. */
 export function StepDots({ count, index, accessibilityLabel }: { count: number; index: number; accessibilityLabel?: string }) {
   return (
     <View style={s.dots} accessible accessibilityLabel={accessibilityLabel}>
@@ -243,56 +351,89 @@ export function StepDots({ count, index, accessibilityLabel }: { count: number; 
 }
 
 /** Avatar d’initiales (décoratif : le nom est affiché à côté). */
-export function Avatar({ initials, size = 44 }: { initials: string; size?: number }) {
+export function Avatar({ initials, size = 44, bg = palette.navy, fg = palette.card }: { initials: string; size?: number; bg?: string; fg?: string }) {
   return (
-    <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Text style={[s.avatarText, { fontSize: Math.round(size * 0.38) }]}>{initials}</Text>
+    <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]} aria-hidden importantForAccessibility="no-hide-descendants">
+      <Text style={[s.avatarText, { fontSize: Math.round(size * 0.34), color: fg }]}>{initials}</Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: semantic.background },
-  scroll: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xxl },
-  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.sm },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -spacing.md },
-  backBtn: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { fontSize: fontSize.title, fontWeight: '600', color: semantic.text },
+  scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxl },
+  // En-tête fixe : même marge que le contenu ; l’écart avec la suite reste celui des blocs (spacing.lg).
+  head: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: spacing.xs },
+  scrollUnderHead: { paddingTop: spacing.lg - spacing.xs },
+  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: 10 },
+  footerBar: { backgroundColor: palette.card, borderTopWidth: 1, borderTopColor: palette.line },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  round: {
+    width: controls.backButton, height: controls.backButton, borderRadius: controls.backButton / 2, borderWidth: 1,
+    borderColor: palette.line, backgroundColor: palette.card, alignItems: 'center', justifyContent: 'center',
+  },
+  roundOnNavy: { backgroundColor: 'transparent', borderColor: palette.card },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: controls.backButton },
+  topTitleBox: { flex: 1, minWidth: 0 },
+  topTitle: { fontFamily: HEADING_FAMILY, fontSize: 17, fontWeight: '600', color: palette.navy },
   topSub: { fontSize: fontSize.caption, color: semantic.textMuted },
-  title: { fontSize: fontSize.headline, fontWeight: '700', color: semantic.text },
+  topStep: { fontSize: fontSize.small, fontWeight: '600', color: semantic.textMuted },
+  progress: { flexDirection: 'row', gap: 6 },
+  progressSeg: { flex: 1, height: controls.progress, borderRadius: 3, backgroundColor: palette.line },
+  progressOn: { backgroundColor: palette.navy },
+  title: { fontFamily: HEADING_FAMILY, fontSize: 26, lineHeight: 32, fontWeight: '700', color: palette.navy },
+  lead: { fontSize: fontSize.body, lineHeight: 22, color: semantic.textMuted },
+  leadStrong: { fontWeight: '600', color: semantic.text },
+  small: { fontSize: fontSize.small, lineHeight: 18, color: semantic.textMuted },
+  link: { minHeight: touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
+  linkText: { fontSize: 14, fontWeight: '600', color: semantic.link },
+  dial: { width: 72, minHeight: controls.field - 2, paddingLeft: spacing.lg, fontSize: 16, fontWeight: '600', color: semantic.text, outlineWidth: 0, outlineColor: 'transparent' },
   rowCard: { borderTopWidth: 1, borderTopColor: palette.line, paddingVertical: spacing.md, borderRadius: 0, minHeight: touchTarget },
-  choice: { backgroundColor: semantic.surface, borderWidth: 1, borderColor: semantic.border, borderRadius: 14, paddingHorizontal: 14, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  choiceOn: { borderWidth: 2, borderColor: palette.green },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: palette.muted, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.green },
-  btn: { height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg },
-  btnSmall: { height: touchTarget, flex: 1 },
+  choice: {
+    backgroundColor: semantic.surface, borderWidth: 1, borderColor: semantic.border, borderRadius: radius.lg,
+    paddingVertical: 14, paddingHorizontal: spacing.lg, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+  },
+  choiceOn: { borderWidth: 2, borderColor: palette.navy, backgroundColor: palette.sky, paddingVertical: 13, paddingHorizontal: 15 },
+  choiceOff: { backgroundColor: neutralTint, borderStyle: 'dashed', borderColor: palette.fieldLine },
+  btn: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
+  btnSmall: { flex: 1, paddingHorizontal: spacing.lg },
   btnText: { fontSize: 16, fontWeight: '600' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statusDot: { width: 7, height: 7, borderRadius: 3.5 },
   statusText: { fontSize: fontSize.caption, fontWeight: '700' },
-  banner: { borderRadius: radius.md, padding: 10 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingVertical: 7 },
   divider: { height: 1, backgroundColor: palette.line, alignSelf: 'stretch' },
-  toggle: { width: 52, height: 32, borderRadius: 16, padding: 3, backgroundColor: palette.line, justifyContent: 'center' },
-  toggleOn: { backgroundColor: palette.green },
-  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF' },
+  toggle: { width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: palette.fieldLine, justifyContent: 'center' },
+  toggleOn: { backgroundColor: palette.navy },
+  knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.card },
   rowLabel: { fontSize: 14, color: semantic.textMuted },
-  rowValue: { fontSize: 14, fontWeight: '500', color: semantic.text, flexShrink: 1, textAlign: 'right' },
-  h2: { fontSize: 16, fontWeight: '600', color: semantic.text, marginTop: spacing.sm },
-  fieldLabel: { fontSize: fontSize.small, fontWeight: '700', color: semantic.text },
-  field: { height: 48, borderWidth: 1, borderColor: palette.line, borderRadius: radius.md, paddingHorizontal: 14, fontSize: 16, backgroundColor: semantic.surface, color: semantic.text },
+  rowValue: { fontSize: 14, fontWeight: '600', color: semantic.text, flexShrink: 1, textAlign: 'right' },
+  h2: { fontFamily: HEADING_FAMILY, fontSize: 17, fontWeight: '700', color: palette.navy, marginTop: spacing.sm },
+  fieldLabel: { fontSize: 14, fontWeight: '600', color: semantic.text },
+  fieldBox: {
+    flexDirection: 'row', alignItems: 'center', minHeight: controls.field, borderWidth: 1, borderColor: palette.fieldLine,
+    borderRadius: radius.lg, backgroundColor: semantic.surface,
+  },
+  fieldBoxMulti: { alignItems: 'stretch' },
+  fieldFocus: { borderWidth: 2, borderColor: palette.navy },
+  // Le cadre (fieldBox) porte le focus : pas d’anneau du navigateur sur la zone de saisie elle-même (web).
+  field: { flex: 1, minWidth: 0, minHeight: controls.field - 2, paddingHorizontal: spacing.lg, fontSize: 16, color: semantic.text, outlineWidth: 0, outlineColor: 'transparent' },
+  fieldMulti: { minHeight: 112, paddingTop: 14, paddingBottom: 14, textAlignVertical: 'top' },
   fieldError: { borderColor: semantic.error, borderWidth: 1.5 },
-  fieldErrorText: { fontSize: fontSize.caption, color: semantic.error },
-  seg: { flexDirection: 'row', backgroundColor: neutralTint, borderRadius: radius.md, overflow: 'hidden' },
-  segItem: { flex: 1, height: touchTarget, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  segItemOn: { backgroundColor: palette.green },
-  segText: { fontSize: fontSize.small, fontWeight: '600', color: semantic.text },
+  fieldErrorRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fieldErrorText: { flex: 1, fontSize: fontSize.small, color: semantic.error },
+  prefix: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.lg },
+  prefixText: { fontSize: 16, fontWeight: '600', color: semantic.text },
+  prefixRule: { width: 1, height: 24, backgroundColor: palette.line, marginLeft: spacing.md },
+  seg: { flexDirection: 'row', backgroundColor: palette.sky, borderRadius: radius.pill, padding: 4, gap: 4 },
+  segItem: { flex: 1, minHeight: touchTarget - 8, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
+  segItemOn: { backgroundColor: palette.navy },
+  segText: { fontSize: fontSize.body, fontWeight: '600', color: palette.navy },
   dots: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   dotItem: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.line },
-  dotOn: { width: 24, backgroundColor: palette.green },
-  avatar: { backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '700' },
+  dotOn: { width: 24, backgroundColor: palette.navy },
+  avatar: { backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: palette.card, fontWeight: '700' },
   lang: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xl },
   langItem: { minHeight: touchTarget, minWidth: touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
   langText: { fontSize: fontSize.body, fontWeight: '400' },

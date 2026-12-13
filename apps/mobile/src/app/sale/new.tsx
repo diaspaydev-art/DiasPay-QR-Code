@@ -9,7 +9,8 @@ import { invalidateAll, useEnrolmentQuery } from '@/state/queries';
 import { useSession } from '@/state/auth';
 import { AmountField } from '@/features/need/AmountField';
 import { saleQr } from '@/features/sale/model';
-import { Banner, Button, Field, Icon, Screen, TopBar } from '@/ui';
+import { Avatar, Banner, Button, Callout, Chip, Field, Group, Screen, TopBar } from '@/ui';
+import { initials } from '@/lib/format';
 import { Text } from '@/ui/text';
 
 /**
@@ -51,30 +52,33 @@ export default function NewSale() {
 
   return (
     <Screen footer={
-      <Button label={busy ? t('loading') : t('showSaleQr')} onPress={() => void show()} disabled={!ready || busy} />
+      <Button icon="qr" label={busy ? t('loading') : t('showSaleQr')} onPress={() => void show()} disabled={!ready || busy} />
     }>
-      <TopBar title={session?.profile?.fullName || t('newSale')} />
-      {allowed ? (
-        <View style={st.verified}>
-          <Icon name="shield" size={18} color={palette.green} />
-          <Text style={st.verifiedText}>{t('merchantVerified', { level })}</Text>
+      <TopBar title={t('newSale')} />
+      <Group>
+        <View style={st.merchant}>
+          <Avatar initials={initials(session?.profile?.fullName ?? '')} size={44} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={st.name}>{session?.profile?.fullName ?? ''}</Text>
+            {allowed ? <Chip kind="active" icon="shieldok" label={t('merchantVerified', { level })} /> : null}
+          </View>
         </View>
-      ) : (
+      </Group>
+      {!allowed ? (
         <View style={{ gap: spacing.sm }}>
           <Banner tone="error" text={t('merchantLevelRequired')} />
           <Button tone="secondary" label={t('seeLevels')} onPress={() => router.push('/levels')} />
         </View>
-      )}
-      <AmountField label={t('amountFcfa')} value={amount} currency="XAF" onChange={setAmount} />
+      ) : null}
+      <AmountField large label={t('amountFcfa')} value={amount} currency="XAF" onChange={setAmount} />
       <Field label={t('saleDetail')} value={detail} onChangeText={setDetail} maxLength={SALE_DETAIL_MAX} />
-      <Text style={st.hint}>{t('saleHint')}</Text>
+      <Callout text={t('saleHint')} />
       {error ? <Banner tone="error" text={error} /> : null}
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  verified: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.green },
-  hint: { fontSize: fontSize.body, lineHeight: 22, color: palette.muted },
+  merchant: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 14, paddingHorizontal: spacing.lg },
+  name: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
 });

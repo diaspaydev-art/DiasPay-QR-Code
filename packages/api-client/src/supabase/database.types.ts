@@ -1897,6 +1897,9 @@ isOneToOne: false
 "_currency_decimals":
 { Args: { "p_currency": Database["public"]['Enums']["currency"] }; Returns: number
                            },
+"_dashboard_window":
+{ Args: { "p_from": string,"p_to": string }; Returns: Record<string, unknown>
+                           },
 "_dispute_notified_at":
 { Args: { "p_dispute": string }; Returns: string
                            },
@@ -2617,6 +2620,18 @@ isOneToOne: false
                            },
 "bo_audit_verify":
 { Args: { "p_tx": string }; Returns: Json
+                           },
+"bo_dashboard":
+{ Args: { "p_from"?: string,"p_module"?: string,"p_to"?: string }; Returns: Json
+                           },
+"bo_dashboard_activity":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"bo_dashboard_queues":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"bo_dashboard_services":
+{ Args: { "p_from"?: string,"p_to"?: string }; Returns: Json
                            },
 "bo_decisions":
 { Args: { "p_tranche"?: string,"p_tx": string }; Returns: {

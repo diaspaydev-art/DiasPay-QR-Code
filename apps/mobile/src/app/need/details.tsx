@@ -11,7 +11,7 @@ import { AmountField } from '@/features/need/AmountField';
 import { useNeedText } from '@/features/need/text';
 import { issueFor, stepIssues } from '@/features/need/wizard';
 import { WizardFrame } from '@/features/need/WizardFrame';
-import { Field, Segmented } from '@/ui';
+import { Callout, Field, Segmented, Small } from '@/ui';
 import { DateField } from '@/ui/DateField';
 
 /** G2 — Détails : montant, devise, objectif, bénéficiaire, date souhaitée (+ téléphone du payeur pour un demandeur). */
@@ -37,7 +37,7 @@ export default function NeedDetails() {
   const beneficiaryMode = findModule(d.vertical, getModules())?.beneficiaryMode ?? 'NAME';
 
   return (
-    <WizardFrame detail={d.vertical ? verticalLabel(d.vertical, locale) : undefined}>
+    <WizardFrame heading={t('needDetailsTitle')} detail={d.vertical ? verticalLabel(d.vertical, locale) : undefined}>
       <AmountField label={t('amount')} value={d.amountMinor} currency={currency}
         onChange={(v) => { touch('amountMinor'); patch({ amountMinor: v }); }} error={err('amountMinor')} />
       <Segmented<Currency> options={CURRENCIES.map((c) => [c, t(`cur_${c}`)] as const)} value={currency}
@@ -52,7 +52,7 @@ export default function NeedDetails() {
         <View style={{ gap: 4 }}>
           <Field label={t('beneficiaryReference')} value={d.beneficiaryReference ?? ''} autoCapitalize="characters" maxLength={16}
             onChangeText={(v) => patch({ beneficiaryReference: v })} onBlur={() => touch('beneficiaryReference')} error={err('beneficiaryReference')} />
-          <Text style={st.help}>{t('beneficiaryReferenceHint')}</Text>
+          <Small>{t('beneficiaryReferenceHint')}</Small>
         </View>
       ) : null}
       <DateField label={t('desiredDate')} value={d.desiredDate} minimumDate={toIsoDate(new Date())} clearable
@@ -63,10 +63,10 @@ export default function NeedDetails() {
           <Field label={t('payerPhone')} value={d.counterpartyPhone ?? ''} placeholder={t('phoneIntlPlaceholder')} keyboardType="phone-pad"
             textContentType="telephoneNumber" onChangeText={(v) => patch({ counterpartyPhone: v })} onBlur={() => touch('counterpartyPhone')}
             error={err('counterpartyPhone')} />
-          <Text style={st.help}>{t('payerPhoneHelp')}</Text>
+          <Small>{t('payerPhoneHelp')}</Small>
         </View>
       ) : null}
-      <Text style={st.help}>{t('earmarkNote')}</Text>
+      <Callout text={t('earmarkNote')} />
     </WizardFrame>
   );
 }

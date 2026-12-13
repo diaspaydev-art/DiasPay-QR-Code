@@ -260,8 +260,8 @@ async function signInByPhone(digits) {
   await page.goto(main.base, { waitUntil: 'networkidle' });
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-  await tap('Continuer avec mon numéro');
-  await fill('Téléphone', digits);
+  await click(page.getByRole('button', { name: 'Continuer avec mon numéro' }));
+  await fill('Numéro de téléphone', digits);
   await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
@@ -392,7 +392,7 @@ async function requestCodeInUi() {
 async function passBiometricsIfShown(next, timeout = 20_000) {
   const end = Date.now() + timeout;
   for (;;) {
-    if (page.url().includes('biometrics') && (await topmost(page.getByText('Sécurisez vos paiements', { exact: true })))) { await tap('Continuer'); return; }
+    if (page.url().includes('biometrics') && (await topmost(page.getByText('Confirmez vos paiements par votre visage ou votre empreinte', { exact: true })))) { await tap('Continuer'); return; }
     if (await topmost(page.getByText(next, { exact: false }))) return;
     if (Date.now() > end) throw new Error(`ni l’écran de biométrie ni « ${next} » après le profil`);
     await sleep(300);
@@ -418,11 +418,11 @@ try {
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
   // Lot B : choix du mode de connexion (F1-05), puis le numéro.
-  await see('Connectez-vous ou créez votre compte');
+  await see('Payez directement les dépenses de vos proches');
   if (await topmost(page.getByText('Continuer avec Google'))) throw new Error('bouton Google affiché sur le web');
   if (await topmost(page.getByText('Continuer avec Apple'))) throw new Error('bouton Apple affiché sur le web');
-  await tap('Continuer avec mon numéro');
-  await fill('Téléphone', '6 39 98 00 11');
+  await click(page.getByRole('button', { name: 'Continuer avec mon numéro' }));
+  await fill('Numéro de téléphone', '6 39 98 00 11');
   await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
@@ -502,9 +502,14 @@ try {
   await see('Ouvrir le PDF', 20_000);
   await click(page.locator('[aria-label="Retour"]'));
   await see('En cours de vérification', 20_000, false);
-  await see('Consultée le', 20_000, false);
-  await see('Pièce consultée par vous : Devis ou facture proforma', 20_000);
-  step('pièce ouverte (journalisée) : « Consultée », « En cours de vérification », historique');
+  // Refonte v2 (T9e) : l’état de la pièce dit qui l’a consultée ; nom et état forment le nom accessible de la carte.
+  await see('Consultée par vous le', 20_000, false);
+  if (!(await topmost(page.getByRole('button', { name: /^Devis ou facture proforma, Consultée par vous le / })))) {
+    throw new Error('carte de la pièce : nom accessible « Devis ou facture proforma, Consultée par vous le … » attendu');
+  }
+  // L’historique est sous la carte de l’émetteur, les pièces et le témoin (charte v2) : défiler jusqu’à lui.
+  await seeBelow('Pièce consultée par vous : Devis ou facture proforma');
+  step('pièce ouverte (journalisée) : « Consultée par vous », « En cours de vérification », historique');
 
   // Lot C (T5, T6) : devis détaillé, confirmation, paiement en cours, payée par le simulateur du serveur, reçu [P-03, P-04, P-07, P-11].
   await tap('Accepter et payer');
@@ -517,7 +522,7 @@ try {
   await click(page.getByRole('button', { name: /^Payer / }));
   await see('Confirmez le paiement', 10_000);
   await see('Clinique Sainte-Élise', 5_000);
-  await tap('Confirmer (Face ID, empreinte ou code)');
+  await tap('Confirmer avec le code du téléphone');
   await see('Paiement en cours de confirmation', 20_000);
   step('confirmation (montant, bénéficiaire), puis « Paiement en cours de confirmation »');
   await see('Demande payée', 120_000);
@@ -530,8 +535,8 @@ try {
   // Contestation après paiement : ouverture, libellé « Contestée », suivi.
   await click(page.locator('[aria-label="Retour"]'));
   await tap('Voir l’opération');
-  await tap('Ouvrir une contestation');
-  await fill('Décrivez le problème', 'Les soins prévus n’ont pas eu lieu (test de bout en bout).');
+  await tap('Contester la demande');
+  await fill('Expliquez', 'Les soins prévus n’ont pas eu lieu (test de bout en bout).');
   await tap('Ouvrir la contestation');
   await see('Contestée', 20_000, false);
   await tap('Voir la contestation');
@@ -544,8 +549,8 @@ try {
 
   // Alertes : celles du serveur (paiement, litige), tout marquer comme lu.
   await tap('Alertes');
-  await see('Tout marquer comme lu', 20_000);
-  await tap('Tout marquer comme lu');
+  await see('Tout marquer lu', 20_000);
+  await tap('Tout marquer lu');
   step('alertes du serveur, tout marquer comme lu');
 
   // Lot C (T4) : demande reçue d’un autre compte : question, puis refus avec un motif stable [P-09].
@@ -553,7 +558,7 @@ try {
   await tap('Cabinet Refus E2E (test) vous adresse une demande de paiement', false);
   await see('Demande de paiement', 20_000);
   await see('Demandeur', 20_000, false);
-  await tap('Informations');
+  await tap('Question');
   if (!(await topmost(page.getByText('Envoyer la question', { exact: true })))) throw new Error('bouton « Envoyer la question » absent');
   await fill('Votre question', 'Pouvez-vous joindre le devis signé ?');
   await tap('Envoyer la question');
@@ -581,7 +586,8 @@ try {
     await tap('Accepter et payer');
     await see('Total débité', 20_000);
     await click(page.getByRole('button', { name: /^Payer / }));
-    const confirm = visible(page.getByText('Confirmer (Face ID, empreinte ou code)', { exact: true }));
+    // Refonte v2 (T4) : libellé de la maquette F5-08 (« Confirmer avec le code du téléphone » sur le web, sans biométrie).
+    const confirm = visible(page.getByText('Confirmer avec le code du téléphone', { exact: true }));
     await confirm.waitFor({ timeout: 10_000 });
     await Promise.all([confirm.click(), confirm.click({ delay: 30 }).catch(() => undefined)]);   // double appui
     await see('Le paiement n’a pas abouti', 120_000);
@@ -593,7 +599,7 @@ try {
   await tap('Réessayer');
   await see('Total débité', 20_000);
   await click(page.getByRole('button', { name: /^Payer / }));
-  await tap('Confirmer (Face ID, empreinte ou code)');
+  await tap('Confirmer avec le code du téléphone');
   await see('Demande payée', 120_000);
   step('réessayer avec un nouveau devis : « Demande payée »');
 
@@ -672,8 +678,8 @@ try {
   await page.goto(main.base, { waitUntil: 'networkidle' });
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-  await tap('Continuer avec mon numéro');
-  await fill('Téléphone', '6 39 98 00 12');
+  await click(page.getByRole('button', { name: 'Continuer avec mon numéro' }));
+  await fill('Numéro de téléphone', '6 39 98 00 12');
   await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
@@ -732,18 +738,18 @@ try {
   await page.goto(main.base, { waitUntil: 'networkidle' });
   await sleep(1500);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-  await tap('Continuer avec mon numéro');
-  await fill('Téléphone', '6 39 98 00 11');
+  await click(page.getByRole('button', { name: 'Continuer avec mon numéro' }));
+  await fill('Numéro de téléphone', '6 39 98 00 11');
   await requestCodeInUi();
   await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
   await page.keyboard.type('123456'); await sleep(200);
   await tap('Valider');
   await passBiometricsIfShown('Nouvelle demande');
   await click(page.locator('[aria-label="Scanner un QR"]'));
-  await see('Seuls les QR DiasPay sont reconnus', 20_000, false);
+  await see('Seuls les QR DiasPayQR sont reconnus', 20_000, false);
   if (await topmost(page.locator('input'))) throw new Error('le lecteur affiche un champ de saisie');
   await injectScan('https://exemple.com/payer?montant=25000');
-  await see('Ce QR n’est pas un QR DiasPay de paiement en magasin.', 10_000);
+  await see('Ce QR n’est pas un QR DiasPayQR de paiement en magasin.', 10_000);
   await tap('Scanner de nouveau');
   step('client : lecteur ouvert depuis l’accueil, aucun champ ; QR étranger : message neutre, rien envoyé');
   const ref1 = await merchantQr(saleTr);
@@ -751,7 +757,7 @@ try {
   await see('Paiement en magasin', 20_000);
   await see(saleDetail, 10_000);
   if (merchant) await see(merchant, 5_000, false);
-  await see('ils viennent du serveur DiasPay, pas du QR', 5_000, false);
+  await see('ils viennent du serveur DiasPayQR, pas du QR', 5_000, false);
   step('client : QR pris en charge ; commerçant, montant et détail lus auprès du serveur [M-02]');
 
   page = merchantPage;
@@ -763,7 +769,7 @@ try {
   await see('Total débité', 20_000);
   await click(page.getByRole('button', { name: /^Payer / }));
   await see('Confirmez le paiement', 10_000);
-  await tap('Confirmer (Face ID, empreinte ou code)');
+  await tap('Confirmer avec le code du téléphone');
   await see('Demande payée', 120_000);
   await tap('Voir le reçu');
   await see(saleDetail, 20_000, false);
@@ -907,7 +913,7 @@ try {
     await page.goto(main.base, { waitUntil: 'networkidle' });
     await sleep(1500);
     if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-    await tap('Continuer avec un e-mail');
+    await tap('Se connecter');
     await see('E-mail');
     await click(page.getByRole('radio', { name: 'Se connecter' }));
     await fill('Adresse e-mail', 'lotb.e2e@diaspay.test');
@@ -919,7 +925,7 @@ try {
     await see('Ajoutez votre numéro de téléphone', 20_000);
     await see('Étape 1 sur 3', 5_000);
     step('connexion par e-mail et mot de passe ; message identique pour un mauvais mot de passe ; étape du téléphone imposée');
-    await fill('Téléphone', '6 39 98 00 22');
+    await fill('Numéro de téléphone', '6 39 98 00 22');
     await requestCodeInUi();
     await see('Code de vérification', 15_000);
     await visible(page.locator('input[aria-label="Chiffre 1 sur 6"]')).click();
@@ -935,8 +941,8 @@ try {
     await passBiometricsIfShown('Votre compte est prêt');
     await see('Votre compte est prêt', 20_000);
     await tap('Vérifier mon identité');
-    await see('N1, particulier', 15_000);
-    await tap('Passer au niveau N1');
+    await see('Particulier', 15_000);
+    await click(page.getByRole('button', { name: 'Passer au niveau N1' }));
     await see('Votre pièce d’identité', 15_000);
     for (const side of ['Recto', 'Verso']) {
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click(page.getByRole('button', { name: new RegExp(`^${side} :`) }))]);
@@ -950,7 +956,7 @@ try {
     await see('Vérifiez avant d’envoyer', 15_000);
     await see('Awa Ndongo (test e2e)', 5_000);
     await click(page.getByRole('checkbox'));
-    await tap('Envoyer ma demande');
+    await tap('Envoyer pour vérification');
     await see('Votre identité est vérifiée', 30_000);
     step('vérification N1 : pièce recto et verso, selfie, consentement ; KYC simulé ; « Identité vérifiée »');
   }

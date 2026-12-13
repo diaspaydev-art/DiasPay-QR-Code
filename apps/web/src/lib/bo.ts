@@ -338,3 +338,76 @@ export async function listSignals(): Promise<SignalRow[]> {
 export async function decideSignal(id: string, action: SignalAction, reason: string): Promise<void> {
   await call(sb().rpc('decide_signal', { p_signal: id, p_action: action, p_reason: reason }), 'decideSignal');
 }
+
+// ——— Tableau de bord (refonte v2, T8 ; 0059, maquette W-00) ———
+
+export interface DashboardSettled { currency: string; amountMinor: number; count: number }
+export interface DashboardDay { day: string; submitted: number; paid: number }
+export interface DashboardMethod { method: string; confirmed: number; failed: number; pending: number }
+export interface DashboardModule { code: string; label: string; submitted: number }
+/**
+ * Indicateurs d’une période (bo_dashboard). `disputes` est nul sans droit sur les litiges (administrateurs seulement,
+ * comme bo_disputes) : l’écran affiche « — ». Aucun solde : `settled` est le total des paiements confirmés, par devise.
+ */
+export interface Dashboard {
+  period: { from: string; to: string; timezone: string; days: number };
+  module: string | null;
+  submitted: number; paymentsConfirmed: number;
+  attempts: { confirmed: number; failed: number };
+  settled: DashboardSettled[];
+  decisionDelay: { medianHours: number | null; sample: number };
+  infoRequests: number; newN1: number;
+  disputes: { open: number; openAfterPayment: number; openedInPeriod: number } | null;
+  byModule: DashboardModule[];
+  payerDecisions: { accepted: number; rejected: number; info: number; disputed: number };
+  byMethod: DashboardMethod[];
+  series: DashboardDay[];
+}
+export type DashboardQueueKey = 'dossiers' | 'preuves' | 'enrolements' | 'signalements' | 'litiges';
+/** File de travail : `count` nul sans droit (litiges pour un validateur). */
+export interface DashboardQueue { queue: DashboardQueueKey; count: number | null; oldest: string | null }
+export interface DashboardActivity { event: string; at: string; reference: string | null }
+export interface DashboardServices { mockMode: boolean; requireStaffMfa: boolean; auditChain: { checked: number; invalid: number; cap: number } }
+export interface DashboardData { dashboard: Dashboard; queues: DashboardQueue[]; activity: DashboardActivity[]; services: DashboardServices }
+
+const nn = (v: unknown) => (v == null ? null : Number(v));
+const rec = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+const arr = (v: unknown) => (Array.isArray(v) ? (v as Array<Record<string, unknown>>) : []);
+
+export function toDashboard(raw: unknown): Dashboard {
+  const r = rec(raw); const p = rec(r.period); const a = rec(r.attempts); const d = rec(r.decisionDelay); const pd = rec(r.payerDecisions);
+  const disputes = r.disputes == null ? null : rec(r.disputes);
+  return {
+    period: { from: s(p.from), to: s(p.to), timezone: s(p.timezone), days: n(p.days) },
+    module: sn(r.module),
+    submitted: n(r.submitted), paymentsConfirmed: n(r.paymentsConfirmed),
+    attempts: { confirmed: n(a.confirmed), failed: n(a.failed) },
+    settled: arr(r.settled).map((x) => ({ currency: s(x.currency), amountMinor: n(x.amountMinor), count: n(x.count) })),
+    decisionDelay: { medianHours: nn(d.medianHours), sample: n(d.sample) },
+    infoRequests: n(r.infoRequests), newN1: n(r.newN1),
+    disputes: disputes ? { open: n(disputes.open), openAfterPayment: n(disputes.openAfterPayment), openedInPeriod: n(disputes.openedInPeriod) } : null,
+    byModule: arr(r.byModule).map((x) => ({ code: s(x.code), label: s(x.label), submitted: n(x.submitted) })),
+    payerDecisions: { accepted: n(pd.accepted), rejected: n(pd.rejected), info: n(pd.info), disputed: n(pd.disputed) },
+    byMethod: arr(r.byMethod).map((x) => ({ method: s(x.method), confirmed: n(x.confirmed), failed: n(x.failed), pending: n(x.pending) })),
+    series: arr(r.series).map((x) => ({ day: s(x.day), submitted: n(x.submitted), paid: n(x.paid) })),
+  };
+}
+
+/** Tableau de bord d’une période (dates locales AAAA-MM-JJ ; nulles : les 14 derniers jours) et d’un module (nul : tous). */
+export async function loadDashboard(from: string | null, to: string | null, module: string | null): Promise<DashboardData> {
+  const period = { p_from: from ?? undefined, p_to: to ?? undefined };
+  const [dashboard, queues, activity, services] = await Promise.all([
+    call<unknown>(sb().rpc('bo_dashboard', { ...period, p_module: module ?? undefined }), 'dashboard'),
+    call<unknown>(sb().rpc('bo_dashboard_queues'), 'dashboardQueues'),
+    call<unknown>(sb().rpc('bo_dashboard_activity', { p_limit: 6 }), 'dashboardActivity'),
+    call<unknown>(sb().rpc('bo_dashboard_services', period), 'dashboardServices'),
+  ]);
+  const sv = rec(services); const chain = rec(sv.auditChain);
+  return {
+    dashboard: toDashboard(dashboard),
+    queues: arr(queues).map((q) => ({ queue: s(q.queue) as DashboardQueueKey, count: nn(q.count), oldest: sn(q.oldest) })),
+    activity: arr(activity).map((x) => ({ event: s(x.event), at: s(x.at), reference: sn(x.reference) })),
+    services: { mockMode: sv.mockMode === true, requireStaffMfa: sv.requireStaffMfa === true,
+      auditChain: { checked: n(chain.checked), invalid: n(chain.invalid), cap: n(chain.cap) } },
+  };
+}

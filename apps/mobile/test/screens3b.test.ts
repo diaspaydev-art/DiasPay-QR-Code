@@ -126,7 +126,13 @@ describe('reçu : formateur et modèle PDF', () => {
   it('modèle HTML : couleurs de la charte, valeurs échappées, alerte si la chaîne ne se vérifie pas', () => {
     const html = receiptHtml(r, l, f, 'fr');
     expect(html).toContain('<html lang="fr">');
-    expect(html).toContain('#0A7C3E');
+    expect(html).toContain('#0B1A63'); // charte v2 : bleu nuit
+    expect(html).not.toContain('#0A7C3E');
+    // Sans logo chargé, la marque reste écrite ; avec, l’image porte le nom en texte de remplacement.
+    expect(html).toContain('<div class="brand">DiasPay<span>QR</span></div>');
+    const withLogo = receiptHtml(r, l, f, 'fr', { logoSrc: 'data:image/png;base64,AAAA' });
+    expect(withLogo).toContain('<img class="logo" src="data:image/png;base64,AAAA" alt="DiasPayQR">');
+    expect(withLogo).not.toContain('class="brand"');
     expect(html).toContain('École &lt;Les&gt; Palmiers');
     expect(html).not.toContain('<Les>');
     expect(html).toContain(r.lastHash);

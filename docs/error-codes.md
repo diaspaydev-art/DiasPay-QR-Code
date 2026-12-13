@@ -203,6 +203,14 @@ Aucun code nouveau. `signal_queue` et `signal_history` exigent un validateur (`V
 (`VALIDATOR_IS_PARTY`), signalement déjà traité (`ALREADY_DECIDED`), opération qui n’est plus active ou suspension
 impossible (`TX_NOT_ACTIVE`, `TRANSITION_UNKNOWN`), contestation en cours (`DISPUTE_OPEN`).
 
+## Tableau de bord du bureau (refonte v2, 0059)
+
+| Code | Origine | Signification |
+|---|---|---|
+| `PERIOD_INVALID` | S | Période demandée à `bo_dashboard` ou `bo_dashboard_services` invalide : début après la fin, ou plus longue que `app_config.dashboard_max_days` (92 jours par défaut) |
+
+Les quatre fonctions `bo_dashboard*` exigent un validateur (`VALIDATOR_ONLY`) ; anon n’a aucun droit d’exécution. Les indicateurs des litiges sont nuls pour un validateur qui n’est pas administrateur (comme la vue `bo_disputes`), sans erreur.
+
 ## Démonstration
 
 | Code | Origine | Signification |

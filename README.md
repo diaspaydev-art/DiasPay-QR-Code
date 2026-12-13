@@ -3,7 +3,7 @@
 Monorepo pnpm + Turborepo.
 
 - `packages/domain` : types, règles de déblocage, plan de tranches, machines d'états (transaction et tranche). Miroir du schéma SQL v0.2.
-- `packages/ui-tokens` : charte validée (couleurs, points de statut, espacements, contrastes testés).
+- `packages/ui-tokens` : charte DiasPayQR v2 (couleurs, pastilles et encadrés, graphiques, dimensions, icônes, contrastes testés) : seule source des couleurs de l’application, du reçu PDF et du bureau.
 - `packages/api-client` : contrats `TransactionApi` et `AuthApi`, implémentations simulées `MockApi` (données de démonstration, minuteur de déblocage automatique) et `MockAuth` (connexion par code OTP). Le TrustEngine et Supabase Auth les remplaceront derrière les mêmes interfaces.
 - `apps/mobile` : application Expo (SDK 58, Expo Router, TypeScript). Aperçu web inclus.
 
@@ -54,8 +54,8 @@ prestation sont refusés, sauf en développement (`expo start`) et dans l’expo
 - **Vérification d’identité** : niveaux (Profil > Niveau de vérification), N1 par pièce et selfie (KYC simulé en
   développement, `kyc_simulated_result`), N2 en revue interne dans le bureau de contrôle (page « Enrôlements »).
 - **Tests** : `scripts/db.sh seed-staff` avant `pnpm test:supabase` et `pnpm test:e2e:supabase`, avec la variable
-  `E2E_STAFF_PASSWORD` (`.env.local` à la racine, seul endroit lu) transmise par l’environnement
-  (`( set -a; . ./.env.local; set +a; pnpm test:supabase )`) ; voir docs/supabase-setup.md §12.
+  `E2E_STAFF_PASSWORD` du `.env.local` à la racine (seul endroit lu ; `scripts/test-env.sh` la reprend, aucun préfixe
+  à ajouter ; une valeur déjà présente dans l’environnement l’emporte) ; voir docs/supabase-setup.md §12.
 
 ## Payer une demande (lot C)
 
@@ -136,6 +136,23 @@ Migration 0058 (décision SEC-1) : ni TRUNCATE, ni TRIGGER, ni REFERENCES pour `
 existantes et futures ; aucune purge de `audit_log` ni de `ledger_entries`, quel que soit le rôle. Tests : `15_securite.sql` ;
 `scripts/prod-readiness.sql` signale toute réapparition.
 
+## Identité visuelle v2 (refonte-v2)
+
+Charte DiasPayQR v2 et maquettes v2 (`docs/maquette/charte-v2`) appliquées à l’application et au bureau, sans règle
+métier modifiée. Décisions V2-1 à V2-8 dans `docs/decisions.md`.
+
+- **Charte** : jetons de `packages/ui-tokens` (bleu nuit, bleu action, vert, jaune, rouges, fonds de statut, focus,
+  graphiques) ; titres en Poppins 600 et 700 (embarquée, SIL OFL 1.1), texte en Inter ; logo DiasPayQR v2, icônes et
+  écran de lancement.
+- **Application** : composants de la charte (en-tête, carte mise en avant, groupes de lignes, cartes radio, encadrés,
+  pastilles, marque de fin, barre de navigation) et les dix parcours F1 à F10 repris des maquettes, textes compris.
+- **Bureau** : menu bleu nuit (Pilotage, Traitement, Traçabilité), barre du haut, badge « Bac à sable » tant que
+  `mock_mode` est actif, connexion en deux panneaux, écrans de traitement en cartes ; **tableau de bord**
+  (`/tableau-de-bord`, migration 0059, lecture seule) : indicateurs de la période, courbe par jour, files de travail,
+  activité récente, état des services. Les litiges n’y apparaissent que pour les administrateurs.
+- **Captures** : `docs/captures/v2` (chaque parcours à côté de sa maquette, avant / après, bureau W-00 et W-01).
+- **Tests** : `supabase/tests/16_v2_tableau.sql` ; `apps/web/test/tableau.test.ts` ; tests de rendu des composants mobiles.
+
 ## Parcours de démarrage (lot 1)
 | Situation | Parcours |
 |---|---|
@@ -192,7 +209,7 @@ pnpm test:supabase     # suite de contrat contre le simulateur et le projet Supa
 
 ## Bureau de contrôle (lot 5)
 
-Application web Next.js 16 dans `apps/web`, pour les validateurs et les administrateurs. Elle s’appuie sur le même projet Supabase, avec la migration `0006_lot5.sql`. Ses quatre écrans :
+Application web Next.js 16 dans `apps/web`, pour les validateurs et les administrateurs. Elle s’appuie sur le même projet Supabase, avec la migration `0006_lot5.sql`. Ses quatre écrans d’origine (depuis : enrôlements au lot B, signalements à la finition, tableau de bord en v2) :
 
 - Dossiers à valider (double validation, case « J’ai vérifié que le montant correspond aux pièces », motif obligatoire au rejet) ;
 - Preuves de jalons ;
@@ -275,6 +292,8 @@ Les deux appareils ont chacun leur propre jeu de données simulé : pour que l�
 
 ## Police
 **Inter** (graisses 400, 500, 600, 700), chargée avec `expo-font` depuis `@expo-google-fonts/inter` ; l’écran de lancement reste affiché tant qu’elle n’est pas prête. Licence : **SIL Open Font License 1.1** (copyright The Inter Project Authors), compatible avec une application commerciale ; le paquet `@expo-google-fonts/inter` est sous licence MIT. Le texte de la licence est fourni dans `node_modules/@expo-google-fonts/inter/LICENSE_FONT`. Sur Android 9 et antérieur, seule la graisse normale est chargée (limite de la plateforme).
+
+**Poppins** (600, 700 et 700 italique, refonte v2) pour les titres : fichiers embarqués dans `apps/mobile/assets/fonts` et `apps/web/src/app/fonts`, avec leur licence **SIL OFL 1.1** (`OFL.txt`) ; aucune police chargée depuis un service externe.
 
 ## Écrans livrés
 - **Lot 3 bis** : Alertes (liste groupée par jour et état vide), Profil, Sécurité, Suivi de litige (en cours et résolu), Reçu (PDF et partage), modification du profil ; écrans des lots 1 à 3 alignés sur la maquette v5.

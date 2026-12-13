@@ -19,7 +19,7 @@ test('validation simple : prise en charge à l’ouverture, case obligatoire, ap
   const purpose = `Scolarité simple ${RUN}`;
   const tx = await submittedDossier({ amountMinor: 450_000, purpose, provider: await college() });
   await signIn(page, STAFF.A.email);
-  await expect(page.getByRole('heading', { name: 'Dossiers à valider', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Revue de risque', level: 1 })).toBeVisible();
   const line = row(page, purpose);
   await expect(line).toContainText('450 000 FCFA');
   await expect(line).toContainText('0 sur 1');

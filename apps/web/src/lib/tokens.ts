@@ -1,4 +1,4 @@
-import { backoffice, chips, fontSize, palette, radius, semantic, spacing, statusDot } from '@diaspay/ui-tokens';
+import { backoffice, callouts, chart, chips, fontSize, palette, radius, semantic, spacing, statusDot } from '@diaspay/ui-tokens';
 
 /**
  * Variables CSS de la charte, générées depuis @diaspay/ui-tokens (seule source de vérité : aucune couleur n’est
@@ -13,6 +13,8 @@ export function tokenVariables(): Record<string, string> {
   for (const [k, v] of Object.entries(chips)) { vars[`--chip-${k}-bg`] = v.bg; vars[`--chip-${k}-fg`] = v.fg; }
   for (const [k, v] of Object.entries(statusDot)) vars[`--dot-${k}`] = v;
   for (const [k, v] of Object.entries(backoffice)) vars[`--bo-${kebab(k)}`] = v;
+  for (const [k, v] of Object.entries(callouts)) { vars[`--callout-${k}-bg`] = v.bg; vars[`--callout-${k}-fg`] = v.fg; vars[`--callout-${k}-icon`] = v.icon; }
+  chart.forEach((v, i) => { vars[`--chart-${i + 1}`] = v; });
   for (const [k, v] of Object.entries(spacing)) vars[`--sp-${k}`] = `${v}px`;
   for (const [k, v] of Object.entries(radius)) vars[`--r-${k}`] = `${v}px`;
   for (const [k, v] of Object.entries(fontSize)) vars[`--fs-${k}`] = `${v}px`;

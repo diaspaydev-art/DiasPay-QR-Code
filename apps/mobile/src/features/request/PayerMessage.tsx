@@ -48,7 +48,7 @@ export function PayerMessage({ tr }: { tr: Tranche }): ReactNode {
 }
 
 const st = StyleSheet.create({
-  box: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: palette.yellowTint, marginBottom: spacing.sm },
+  box: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: palette.pendingTint, marginBottom: spacing.sm },
   boxError: { backgroundColor: semantic.errorTint },
   label: { fontSize: fontSize.small, fontWeight: '700', color: palette.ink },
   reason: { fontSize: fontSize.body, fontWeight: '600', color: palette.ink },

@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/text';
 import { toIsoDate } from '@diaspay/domain';
-import { disabledSurface, fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import { dispatch, useWizard } from '@/state/needWizard';
 import { useNeedText } from '@/features/need/text';
 import { WizardFrame } from '@/features/need/WizardFrame';
-import { Card } from '@/ui';
+import { Card, Chip, Icon, IconTile } from '@/ui';
+import { verticalIcon } from '@/features/requests/RequestRow';
 import { useModuleList } from '@/state/modules';
 import { useModulesQuery } from '@/state/queries';
 import { en } from '@/i18n/messages';
@@ -25,25 +26,25 @@ export default function NeedType() {
   if (!wiz) return null;
   const selected = wiz.draft.vertical;
   return (
-    <WizardFrame>
-      <Text style={st.question} accessibilityRole="header">{t('whatToFund')}</Text>
-      <View style={st.grid} accessibilityRole="radiogroup" accessibilityLabel={t('whatToFund')}>
+    <WizardFrame heading={t('whatToFund')}>
+      <View style={st.list} accessibilityRole="radiogroup" accessibilityLabel={t('whatToFund')}>
         {modules.map((m) => {
           const v = m.code;
           const open = m.enabled;
           const label = verticalLabel(v, locale);
           const desc = `vdesc_${v}` in en ? t(`vdesc_${v}` as Key) : m.descriptions?.[locale] ?? '';
+          const on = selected === v;
           return (
-            <View key={v} style={st.cell}>
-              <Card variant="choice" selected={selected === v} style={[st.card, !open ? st.cardOff : null]}
-                accessibilityLabel={open ? label : `${label}, ${t('soon')}`}
-                onPress={open ? () => dispatch({ type: 'patch', patch: { vertical: v }, labels: planLabels, today: toIsoDate(new Date()) }) : undefined}>
-                <View style={{ gap: 4, flex: 1 }}>
-                  <Text style={[st.name, !open ? { color: palette.muted } : null]}>{label}</Text>
-                  <Text style={st.desc}>{open ? desc : t('soon')}</Text>
-                </View>
-              </Card>
-            </View>
+            <Card key={v} variant="choice" selected={on} disabled={!open} style={st.card}
+              accessibilityLabel={open ? [label, desc].filter(Boolean).join(', ') : `${label}, ${t('soon')}`}
+              onPress={open ? () => dispatch({ type: 'patch', patch: { vertical: v }, labels: planLabels, today: toIsoDate(new Date()) }) : undefined}>
+              <IconTile name={verticalIcon(v)} size={48} rounded={14} iconSize={24} color={open ? palette.navy : palette.muted} bg={open ? (on ? palette.card : palette.sky) : palette.neutralTint} />
+              <View style={{ gap: 2, flex: 1 }}>
+                <Text style={[st.name, !open ? { color: palette.muted, fontWeight: '600' } : null]}>{label}</Text>
+                {open && desc ? <Text style={st.desc}>{desc}</Text> : null}
+              </View>
+              {open ? <Icon name="chevron" size={18} color={palette.muted} /> : <Chip kind="draft" label={t('soon')} />}
+            </Card>
           );
         })}
       </View>
@@ -52,11 +53,8 @@ export default function NeedType() {
 }
 
 const st = StyleSheet.create({
-  question: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -spacing.xs },
-  cell: { width: '50%', padding: spacing.xs },
-  card: { minHeight: 96, alignItems: 'flex-start', paddingVertical: spacing.md },
-  cardOff: { backgroundColor: disabledSurface },
-  name: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
-  desc: { fontSize: fontSize.caption, lineHeight: 16, color: palette.muted },
+  list: { gap: spacing.md },
+  card: { borderRadius: radius.card, minHeight: 76 },
+  name: { fontSize: 16, fontWeight: '700', color: palette.ink },
+  desc: { fontSize: fontSize.small, lineHeight: 18, color: palette.muted },
 });

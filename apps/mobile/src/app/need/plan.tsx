@@ -10,9 +10,9 @@ import { AmountField } from '@/features/need/AmountField';
 import { useNeedText } from '@/features/need/text';
 import { issueFor, planGap, stepIssues } from '@/features/need/wizard';
 import { WizardFrame } from '@/features/need/WizardFrame';
-import { Button, Divider, Field, Icon, Segmented } from '@/ui';
+import { Button, Callout, Divider, Field, Group, Icon, RadioCards, Segmented, Small, Title } from '@/ui';
 import { DateField } from '@/ui/DateField';
-import { Text } from '@/ui/text';
+import { Text, tabularNums } from '@/ui/text';
 import { sheetAnimation, useReducedMotion } from '@/ui/motion';
 
 /** Plan proposé à l’ouverture selon le type de besoin (modifiable). */
@@ -74,16 +74,15 @@ export default function NeedPlan() {
   const current = editing !== null ? tranches[editing] : undefined;
 
   return (
-    <WizardFrame title={t('planTitle')}
+    <WizardFrame heading={t('needPlanTitle')}
       extraFooter={!recurring ? <Button tone="secondary" label={t('addTranche')} onPress={() => { dispatch({ type: 'addTranche', label: t('labelInstallment') }); setEditing(tranches.length); }} /> : undefined}>
-      <Segmented<PlanType> options={(['SINGLE', 'PARTIAL', 'INSTALLMENTS', 'RECURRING'] as const).map((p) => [p, planName(p)] as const)} value={d.planType ?? 'SINGLE'}
-        onChange={(p) => dispatch({ type: 'setPlanType', planType: p, labels: planLabels, today: ctx.today })} accessibilityLabel={t('planTitle')} />
-      {d.planType ? <Text style={st.note}>{t(PLAN_HELP[d.planType])}</Text> : null}
+      <RadioCards<PlanType> accessibilityLabel={t('planTitle')} value={d.planType ?? 'SINGLE'}
+        onChange={(p) => dispatch({ type: 'setPlanType', planType: p, labels: planLabels, today: ctx.today })}
+        options={(['SINGLE', 'PARTIAL', 'INSTALLMENTS', 'RECURRING'] as const).map((p) => ({ key: p, title: planName(p), sub: (d.planType ?? 'SINGLE') === p ? t(PLAN_HELP[p]) : undefined }))} />
 
-      <Divider />
       <View>
         <Text style={st.totalLabel}>{t('totalAmount')}</Text>
-        <Text style={st.total}>{m(total)}</Text>
+        <Text style={[st.total, tabularNums]}>{m(total)}</Text>
       </View>
 
       {recurring ? (
@@ -97,7 +96,7 @@ export default function NeedPlan() {
         </View>
       ) : null}
 
-      <View>
+      <Group>
         {tranches.map((tr, i) => {
           const isDefault = !tr.label.trim() || tr.label.trim() === `${planLabels.installment} ${i + 1}`;
           const title = isDefault ? t('trancheN', { n: i + 1 }) : t('trancheTitleLabel', { n: i + 1, label: tr.label.trim() });
@@ -113,34 +112,27 @@ export default function NeedPlan() {
             </>
           );
           return recurring
-            ? <View key={i} style={st.trRow}>{content}</View>
+            ? <View key={i} style={[st.trRow, i < tranches.length - 1 ? st.trSep : null]}>{content}</View>
             : (
               <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${title}, ${tr.dueDate ? date(tr.dueDate) : ''}, ${m(tr.amountMinor)}`}
-                onPress={() => setEditing(i)} style={({ pressed }) => [st.trRow, pressed ? { opacity: 0.7 } : null]}>
+                onPress={() => setEditing(i)} style={({ pressed }) => [st.trRow, i < tranches.length - 1 ? st.trSep : null, pressed ? { opacity: 0.7 } : null]}>
                 {content}
               </Pressable>
             );
         })}
-      </View>
+      </Group>
 
-      <View style={st.sum} accessibilityLiveRegion="polite">
-        <View style={[st.sumIcon, { backgroundColor: gap === 0 ? palette.greenTint : semantic.errorTint }]}>
-          <Icon name={gap === 0 ? 'check' : 'alert'} size={14} color={gap === 0 ? palette.green : semantic.error} />
-        </View>
-        <Text style={[st.sumText, { color: gap === 0 ? palette.greenDark : semantic.error }]}>
-          {t('plan_sum_ok', { sum: n(total - gap), total: m(total) })}
-          {gap > 0 ? ` ${t('plan_sum_under', { gap: m(gap) })}` : gap < 0 ? ` ${t('plan_sum_over', { gap: m(-gap) })}` : ''}
-        </Text>
-      </View>
+      <Callout tone={gap === 0 ? 'success' : 'error'} icon={gap === 0 ? 'check' : 'warn'}
+        text={`${t('plan_sum_ok', { sum: n(total - gap), total: m(total) })}${gap > 0 ? ` ${t('plan_sum_under', { gap: m(gap) })}` : gap < 0 ? ` ${t('plan_sum_over', { gap: m(-gap) })}` : ''}`} />
       {planLevel.map((i) => <Text key={i.code} style={st.error}>{issueText(i)}</Text>)}
-      <Text style={st.note}>{t('plan_note')}</Text>
+      <Small>{t('plan_note')}</Small>
 
       <Modal visible={current !== undefined} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={() => setEditing(null)}>
         <KeyboardAvoidingView style={st.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <SafeAreaView edges={['bottom']} style={st.sheet}>
             {current && editing !== null ? (
               <>
-                <Text style={st.sheetTitle} accessibilityRole="header">{t('trancheN', { n: editing + 1 })}</Text>
+                <Title size={24}>{t('trancheN', { n: editing + 1 })}</Title>
                 <Field label={t('trancheLabel')} value={current.label}
                   onChangeText={(v) => dispatch({ type: 'updateTranche', index: editing, patch: { label: v } })}
                   error={issueText(issueFor(issues, `tranches.${editing}.label`))} />
@@ -171,14 +163,15 @@ export default function NeedPlan() {
 
 const st = StyleSheet.create({
   totalLabel: { fontSize: 13, color: palette.muted },
-  total: { fontSize: 28, fontWeight: '700', color: palette.ink, letterSpacing: -0.5 },
+  total: { fontSize: 28, fontWeight: '700', color: palette.navy },
   fieldLabel: { fontSize: fontSize.small, fontWeight: '700', color: palette.ink },
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  stepBtn: { width: touchTarget, height: touchTarget, borderRadius: 22, borderWidth: 1.5, borderColor: palette.green, alignItems: 'center', justifyContent: 'center' },
-  stepTxt: { fontSize: 22, color: palette.green, fontWeight: '600' },
+  stepBtn: { width: touchTarget, height: touchTarget, borderRadius: 22, borderWidth: 1.5, borderColor: palette.navy, alignItems: 'center', justifyContent: 'center' },
+  stepTxt: { fontSize: 22, color: palette.navy, fontWeight: '600' },
   stepValue: { minWidth: 32, textAlign: 'center', fontSize: fontSize.title, fontWeight: '700', color: palette.ink },
-  trRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 64, paddingVertical: spacing.md, borderTopWidth: 1, borderTopColor: palette.line },
+  trRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 64, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  trSep: { borderBottomWidth: 1, borderBottomColor: palette.divider },
   trTitle: { fontSize: fontSize.body, fontWeight: '600', color: palette.ink },
   trSub: { fontSize: fontSize.caption + 1, color: palette.muted },
   trAmount: { fontSize: fontSize.body + 1, fontWeight: '600', color: palette.ink },
@@ -188,7 +181,7 @@ const st = StyleSheet.create({
   sumText: { flex: 1, fontSize: fontSize.small, fontWeight: '700' },
   error: { fontSize: fontSize.caption, color: semantic.error },
   note: { fontSize: fontSize.small, color: palette.muted, lineHeight: 19 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,35,26,0.4)' },
-  sheet: { backgroundColor: semantic.background, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.xl, gap: spacing.md },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: semantic.overlay },
+  sheet: { backgroundColor: palette.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.xl, gap: spacing.md },
   sheetTitle: { fontSize: fontSize.title, fontWeight: '700', color: palette.ink },
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { fontSize, palette, radius, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { requestOtp, verifyOtp } from '@/state/auth';
 import { CodeInput } from '@/ui/CodeInput';
@@ -42,7 +42,7 @@ export function StepUpSheet({ visible, phone, onVerified, onCancel }: {
     <Modal visible={visible} transparent animationType={sheetAnimation(reducedMotion)} onRequestClose={onCancel}>
       <Pressable accessibilityRole="button" style={st.backdrop} onPress={busy ? undefined : onCancel} accessibilityLabel={t('cancel')} />
       <View style={st.sheet} accessibilityViewIsModal>
-        <View style={st.icon}><Icon name="shield" size={40} color={palette.green} /></View>
+        <View style={st.icon}><Icon name="shield" size={40} color={palette.navy} /></View>
         <Text style={st.title} accessibilityRole="header">{t('stepUpTitle')}</Text>
         <Text style={st.text}>{sent ? t('stepUpText', { phone }) : t('loading')}</Text>
         <CodeInput digits={digits} onChange={setDigits} onSubmit={() => void verify()} error={!!error} label={t('stepUpCodeLabel')}
@@ -56,8 +56,8 @@ export function StepUpSheet({ visible, phone, onVerified, onCancel }: {
 }
 
 const st = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(20, 35, 26, 0.45)' },
-  sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: radius.xl + 8, borderTopRightRadius: radius.xl + 8, padding: spacing.xl, paddingBottom: spacing.xxl + 8, gap: spacing.md },
+  backdrop: { flex: 1, backgroundColor: semantic.overlay },
+  sheet: { backgroundColor: palette.card, borderTopLeftRadius: radius.xl + 8, borderTopRightRadius: radius.xl + 8, padding: spacing.xl, paddingBottom: spacing.xxl + 8, gap: spacing.md },
   icon: { alignItems: 'center' },
   title: { fontSize: fontSize.headline, fontWeight: '800', color: palette.ink },
   text: { fontSize: fontSize.body, color: palette.ink, lineHeight: 21 },

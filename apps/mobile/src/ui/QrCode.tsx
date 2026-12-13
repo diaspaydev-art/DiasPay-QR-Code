@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { ComponentRef, Ref } from 'react';
 import { View } from 'react-native';
+import { palette } from '@diaspay/ui-tokens';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { QUIET_ZONE, qrMatrix, qrPath } from '@/lib/qr';
 
@@ -16,11 +17,11 @@ export function QrCode({ value, size = 276, accessibilityLabel, innerRef }: {
     return { path: qrPath(m), units: m.length + 2 * QUIET_ZONE };
   }, [value]);
   return (
-    <View ref={innerRef} collapsable={false} style={{ width: size, height: size, backgroundColor: '#FFFFFF' }}
+    <View ref={innerRef} collapsable={false} style={{ width: size, height: size, backgroundColor: palette.card }}
       accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
       <Svg width={size} height={size} viewBox={`0 0 ${units} ${units}`}>
-        <Rect x={0} y={0} width={units} height={units} fill="#FFFFFF" />
-        <Path d={path} fill="#000000" />
+        <Rect x={0} y={0} width={units} height={units} fill={palette.card} />
+        <Path d={path} fill={palette.black} />
       </Svg>
     </View>
   );

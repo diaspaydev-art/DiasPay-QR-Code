@@ -13,7 +13,7 @@ test('compte signalé (trop de références inconnues) : « Classer sans suite �
   const s = seedSignal(STAFF.USER.email);
   await signIn(page, STAFF.A.email, '/signalements');
   await expect(page.getByRole('heading', { name: 'Signalements', level: 1 })).toBeVisible();
-  await expect(page.getByText('Comportements suspects et suspensions pour fraude')).toBeVisible();
+  await expect(page.getByText('Comportements suspects et suspensions pour fraude', { exact: true })).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Signalements' })).toHaveAttribute('aria-current', 'page');
   const line = row(page, `Compte ${s.account}…`).first();
   await expect(line).toContainText('Trop de références inconnues');

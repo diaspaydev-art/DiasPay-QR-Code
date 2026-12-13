@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { requestPasswordReset } from '@/state/auth';
-import { Text } from '@/ui/text';
-import { Banner, Button, Field, Screen, TopBar } from '@/ui';
+import { Banner, Button, Field, IconTile, Lead, Screen, Small, Title, TopBar } from '@/ui';
 
 /** F1-08 — Mot de passe oublié : un code par e-mail ; même suite que l’adresse ait un compte ou non (critère C-03). */
 export default function Forgot() {
@@ -36,11 +35,13 @@ export default function Forgot() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen style={st.content} footer={<Button label={t('receiveCode')} onPress={submit} disabled={!ready || busy} />}>
         <TopBar title={t('forgotTitle')} onBack={() => router.back()} />
-        <Text style={st.text}>{t('forgotText')}</Text>
+        <IconTile name="lock" size={64} iconSize={30} />
+        <Title>{t('forgotHeading')}</Title>
+        <Lead>{t('forgotText')}</Lead>
         <Field label={t('emailLabel')} value={email} onChangeText={setEmail} placeholder={t('emailPlaceholder')}
           keyboardType="email-address" autoCapitalize="none" autoCorrect={false} textContentType="emailAddress" autoComplete="email"
           returnKeyType="send" onSubmitEditing={submit} />
-        <Text style={st.note}>{t('forgotNote')}</Text>
+        <Small>{t('forgotNote')}</Small>
         {error ? <Banner tone="error" text={error} /> : null}
       </Screen>
     </KeyboardAvoidingView>
@@ -49,6 +50,4 @@ export default function Forgot() {
 
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
-  text: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink },
-  note: { fontSize: fontSize.small + 1, lineHeight: 20, color: palette.muted },
 });

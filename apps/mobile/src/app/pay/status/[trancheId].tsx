@@ -1,13 +1,13 @@
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { useRequestViewQuery } from '@/state/queries';
 import { payPhase } from '@/features/request/payment';
 import { receiptAvailableForView } from '@/features/request/model';
 import { QueryGate } from '@/ui/states';
-import { Banner, Button, Icon, Logo, Screen, TopBar } from '@/ui';
-import { Text } from '@/ui/text';
+import { Banner, Button, Chip, EndMark, Group, Lead, Screen, Steps, Title, TopBar } from '@/ui';
+import { HEADING_FAMILY, Text, tabularNums } from '@/ui/text';
 
 /**
  * F5-09 — Paiement en cours, mis à jour par le temps réel : la demande ne passe à « payée » que sur l’événement signé du
@@ -31,12 +31,11 @@ export default function PaymentStatus() {
         : <Button tone="secondary" label={t('reqSeeOperation')} onPress={() => router.replace(`/tx/${v.txId}`)} />}>
         <TopBar title={t('paymentTitle')} onBack={() => router.replace(`/request/${v.trancheId}`)} />
         <View style={st.hero} accessibilityLiveRegion="polite">
-          <Logo size={88} accessibilityLabel={t('appName')} />
-          <View style={st.check}><Icon name="check" size={36} color="#FFFFFF" /></View>
-          <Text style={st.heroTitle} accessibilityRole="header">{t(v.trancheCount > 1 ? 'instalmentPaid' : 'requestPaid')}</Text>
-          <Text style={st.heroAmount}>{amount}</Text>
-          {paidAt ? <Text style={st.muted}>{t('paidOn', { date: dateTime(paidAt) })}</Text> : null}
-          <Text style={st.muted}>{t('paidTo', { name: v.provider.name })}</Text>
+          <EndMark kind="success" />
+          <Title center size={24}>{t(v.trancheCount > 1 ? 'instalmentPaid' : 'requestPaid')}</Title>
+          <Text style={[st.heroAmount, tabularNums]}>{amount}</Text>
+          {paidAt ? <Chip center kind="active" icon="check" label={t('paidOn', { date: dateTime(paidAt) })} /> : null}
+          <Lead center>{t('paidTo', { name: v.provider.name })}</Lead>
         </View>
       </Screen>
     );
@@ -46,62 +45,47 @@ export default function PaymentStatus() {
     return (
       <Screen footer={<Button label={t('retryPayment')} onPress={() => router.replace(`/pay/${v.trancheId}`)} />}>
         <TopBar title={t('paymentTitle')} onBack={() => router.replace(`/request/${v.trancheId}`)} />
-        <View style={st.failIcon}><Icon name="alert" size={40} color="#9B1C1C" /></View>
-        <Text style={st.title} accessibilityRole="header">{t('paymentFailedTitle')}</Text>
+        <View style={st.hero}>
+          <EndMark kind="error" icon="close" />
+          <Title center size={24}>{t('paymentFailedTitle')}</Title>
+        </View>
         <Banner tone="error" text={t('paymentFailedText')} />
       </Screen>
     );
   }
 
   const accepted = [...v.timeline].reverse().find((e) => e.trancheId === v.trancheId && e.event === 'REQUEST_ACCEPTED');
+  const inProgress = phase === 'IN_PROGRESS';
   return (
-    <Screen footer={<Button tone="text" label={t('backToRequest')} onPress={() => router.replace(`/request/${v.trancheId}`)} />}>
+    <Screen footer={(
+      <>
+        <Button tone="secondary" label={t('discoverHome')} onPress={() => router.replace('/home')} />
+        <Button tone="text" small label={t('backToRequest')} onPress={() => router.replace(`/request/${v.trancheId}`)} />
+      </>
+    )}>
       <TopBar title={t('paymentTitle')} onBack={() => router.replace(`/request/${v.trancheId}`)} />
-      <Text style={st.title} accessibilityRole="header" accessibilityLiveRegion="polite">
-        {phase === 'IN_PROGRESS' ? t('paymentPendingTitle') : t('paymentNotStarted')}
-      </Text>
-      {phase === 'IN_PROGRESS' ? <Text style={st.text}>{t('paymentPendingText')}</Text> : null}
-      <View style={st.steps}>
-        <Step done label={t('stepAcceptedByYou')} sub={accepted ? dateTime(accepted.at) : ''} />
-        <Step current={phase === 'IN_PROGRESS'} label={t('stepPartner')} sub={phase === 'IN_PROGRESS' ? t('stepPartnerSub') : ''} />
-        <Step last label={t('stepPaid')} />
+      <View style={st.hero}>
+        <View style={st.wait}><ActivityIndicator size="large" color={palette.navy} accessibilityElementsHidden importantForAccessibility="no" /></View>
+        <Text style={st.title} accessibilityRole="header" accessibilityLiveRegion="polite">
+          {inProgress ? t('paymentPendingTitle') : t('paymentNotStarted')}
+        </Text>
+        {inProgress ? <Lead center>{t('paymentPendingText')}</Lead> : null}
       </View>
+      <Group style={st.card}>
+        <Steps items={[
+          { title: t('stepAcceptedByYou'), sub: accepted ? dateTime(accepted.at) : undefined, state: 'done' },
+          { title: t('stepPartner'), sub: inProgress ? t('stepPartnerSub') : undefined, state: inProgress ? 'now' : 'todo' },
+          { title: t('stepPaid'), state: 'todo' },
+        ]} />
+      </Group>
     </Screen>
   );
 }
 
-function Step({ label, sub, done, current, last }: { label: string; sub?: string; done?: boolean; current?: boolean; last?: boolean }) {
-  return (
-    <View style={st.step}>
-      <View style={st.rail}>
-        <View style={[st.dot, done ? st.dotDone : current ? st.dotCurrent : null]} />
-        {last ? null : <View style={[st.line, done ? st.lineDone : null]} />}
-      </View>
-      <View style={{ flex: 1, paddingBottom: spacing.lg }}>
-        <Text style={[st.stepLabel, done || current ? null : st.stepFuture]}>{label}</Text>
-        {sub ? <Text style={st.muted}>{sub}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
 const st = StyleSheet.create({
-  hero: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.xl },
-  check: { width: 64, height: 64, borderRadius: 32, backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center' },
-  heroTitle: { fontSize: fontSize.headline + 2, fontWeight: '800', color: palette.ink },
-  heroAmount: { fontSize: 34, fontWeight: '800', color: palette.ink },
-  failIcon: { paddingTop: spacing.lg },
-  title: { fontSize: 26, fontWeight: '800', color: palette.ink, lineHeight: 32 },
-  text: { fontSize: fontSize.body + 1, color: palette.ink, lineHeight: 23 },
-  steps: { marginTop: spacing.md },
-  step: { flexDirection: 'row', gap: spacing.md },
-  rail: { alignItems: 'center', width: 22 },
-  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, borderColor: palette.disabled, backgroundColor: '#FFFFFF', marginTop: 3 },
-  dotDone: { backgroundColor: palette.green, borderColor: palette.green },
-  dotCurrent: { borderColor: palette.green, borderWidth: 4 },
-  line: { flex: 1, width: 2, backgroundColor: palette.line, marginTop: 2 },
-  lineDone: { backgroundColor: palette.green },
-  stepLabel: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
-  stepFuture: { fontWeight: '400', color: palette.muted },
-  muted: { fontSize: fontSize.small, color: palette.muted },
+  hero: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.md },
+  heroAmount: { fontSize: 32, lineHeight: 38, fontWeight: '700', color: palette.navy },
+  wait: { width: 96, height: 96, borderRadius: 48, backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: HEADING_FAMILY, fontSize: 24, lineHeight: 30, fontWeight: '700', color: palette.navy, textAlign: 'center' },
+  card: { padding: spacing.lg },
 });

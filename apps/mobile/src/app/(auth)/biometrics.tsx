@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { Text } from '@/ui/text';
 import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { setBiometric, useSession } from '@/state/auth';
 import { setupSteps } from '@/lib/flow';
-import { bioIcon, bioKind, capitalize } from '@/lib/biometry';
+import { bioIcon, bioKind } from '@/lib/biometry';
 import type { BioKind } from '@/lib/biometry';
-import { Banner, Button, Icon, Screen, TopBar } from '@/ui';
+import { Banner, Button, Callout, IconTile, Lead, ProgressSteps, Screen, Title, TopBar } from '@/ui';
 
 type Availability = 'checking' | 'ready' | 'unavailable';
 
@@ -41,7 +40,8 @@ export default function Biometrics() {
     return () => { alive = false; };
   }, []);
 
-  const method = t(`bio_${kind}`);
+  const steps = setupSteps(session);
+  const stepLabel = t('stepOf', { n: steps.biometrics, total: steps.total });
 
   async function finish(enabled: boolean) {
     setBusy(true); setError(null);
@@ -69,30 +69,26 @@ export default function Biometrics() {
     ? <Button label={t('continue')} onPress={() => void finish(false)} disabled={busy} />
     : (
       <>
-        <Button label={t('enableBio', { method })} onPress={enable} disabled={busy || availability === 'checking'} />
+        <Button icon={bioIcon(kind)} label={t('enableBio')} onPress={enable} disabled={busy || availability === 'checking'} />
         <Button tone="text" label={t('useCodeInstead')} onPress={() => void finish(false)} disabled={busy} />
       </>
     );
 
   return (
-    <Screen footer={footer} scroll={false}>
-      <TopBar title={t('security')} subtitle={t('stepOf', { n: setupSteps(session).biometrics, total: setupSteps(session).total })} onBack={() => router.replace('/profile-setup')} />
+    <Screen footer={footer}>
+      <TopBar title={t('security')} step={stepLabel} onBack={() => router.replace('/profile-setup')} />
+      <ProgressSteps step={steps.biometrics} total={steps.total} accessibilityLabel={stepLabel} />
       <View style={st.hero}>
-        <Icon name={bioIcon(kind)} size={72} color={palette.green} />
-        <Text style={st.heading}>{t('secureTitle')}</Text>
-        <Text style={st.text}>{t('secureText', { method: capitalize(method) })}</Text>
+        <IconTile name={bioIcon(kind)} size={104} rounded={32} iconSize={56} bg={palette.card} />
       </View>
-      {availability === 'unavailable' ? <Banner text={t('bioUnavailable')} /> : null}
+      <Title size={24}>{t('bioHeading')}</Title>
+      <Lead>{t('secureText', { method: t(`bio_${kind}`) })}</Lead>
+      {availability === 'unavailable' ? <Banner text={t('bioUnavailable')} /> : <Callout tone="pending" icon="lock" text={t('bioLockNote')} />}
       {error ? <Banner tone="error" text={error} /> : null}
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  title: { fontSize: 28, fontWeight: '700', color: palette.ink },
-  step: { fontSize: fontSize.small, color: palette.muted, marginTop: 2 },
-  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.md },
-  iconWrap: { width: 112, height: 112, borderRadius: 56, backgroundColor: palette.greenTint, alignItems: 'center', justifyContent: 'center' },
-  heading: { fontSize: 22, fontWeight: '700', color: palette.ink, textAlign: 'center', marginTop: spacing.sm },
-  text: { fontSize: fontSize.body, lineHeight: 22, color: palette.muted, textAlign: 'center' },
+  hero: { height: 200, borderRadius: 28, backgroundColor: palette.sky, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs },
 });

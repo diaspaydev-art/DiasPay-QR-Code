@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import type { Receipt } from '@diaspay/api-client';
-import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
+import { palette, spacing } from '@diaspay/ui-tokens';
 import { useI18n, verticalLabel } from '@/i18n';
 import { useReceiptQuery, useRequestViewQuery, useTransactions } from '@/state/queries';
 import { getCurrentUser } from '@/state/api';
 import { useSession } from '@/state/auth';
 import { placeIn } from '@diaspay/api-client';
 import { receiptHtml, receiptRows, receiptShareText } from '@/features/receipt/receipt';
+import { receiptLogoSrc } from '@/features/receipt/logo';
 import type { ReceiptExtra, ReceiptFormat, ReceiptLabels } from '@/features/receipt/receipt';
-import { Banner, Button, Icon, Row, Screen, TopBar } from '@/ui';
-import { Text } from '@/ui/text';
+import { Banner, Button, Callout, Chip, EndMark, KeyValueCard, Screen, TopBar } from '@/ui';
+import { Text, tabularNums } from '@/ui/text';
 
 /** H7 — Reçu d’une tranche payée (règlement direct) ou débloquée (conditionnel) : vérification réelle du journal chaîné, export PDF et partage. */
 export default function ReceiptScreen() {
@@ -48,7 +49,7 @@ export default function ReceiptScreen() {
   async function exportPdf() {
     if (!receipt) return;
     setError(null);
-    const html = receiptHtml(receipt, labels, fmt, locale, extra);
+    const html = receiptHtml(receipt, labels, fmt, locale, { ...extra, logoSrc: await receiptLogoSrc() });
     try {
       if (Platform.OS === 'web') {
         // Web : expo-print imprime la page courante ; on ouvre le reçu seul et on lance l’impression (« Enregistrer en PDF »).
@@ -76,27 +77,21 @@ export default function ReceiptScreen() {
   return (
     <Screen footer={receipt ? (
       <>
-        <Button label={t('exportPdf')} onPress={() => void exportPdf()} />
-        <Button tone="secondary" label={t('share')} onPress={() => void share()} />
+        <Button tone="secondary" icon="doc" label={t('exportPdf')} onPress={() => void exportPdf()} />
+        <Button label={t('discoverHome')} onPress={() => router.replace('/home')} />
+        <Button tone="text" small label={t('shareText')} onPress={() => void share()} />
       </>
     ) : undefined}>
       <TopBar title={t('receiptTitle')} subtitle={subtitle} />
       {receipt ? (
         <>
           <View style={st.hero}>
-            <View style={st.badge}><Icon name="check" size={34} color="#fff" /></View>
-            <Text style={st.title}>{t('trancheReleased')}</Text>
-            <Text style={st.amount}>{money({ amountMinor: receipt.amountMinor, currency: receipt.currency })}</Text>
+            <EndMark kind="success" />
+            <Text style={[st.amount, tabularNums]} accessibilityRole="header">{money({ amountMinor: receipt.amountMinor, currency: receipt.currency })}</Text>
+            <Chip center kind="active" icon="check" label={t('trancheReleased')} />
           </View>
-          <View>
-            {receiptRows(receipt, labels, fmt, extra).map(([k, v]) => <Row key={k} label={k} value={v} />)}
-          </View>
-          {receipt.chainValid ? (
-            <View style={st.verified} accessibilityRole="text">
-              <View style={st.verifiedIcon}><Icon name="check" size={14} color={palette.green} /></View>
-              <Text style={st.verifiedText}>{t('auditVerified')}</Text>
-            </View>
-          ) : <Banner tone="error" text={t('auditNotVerified')} />}
+          <KeyValueCard rows={receiptRows(receipt, labels, fmt, extra)} />
+          {receipt.chainValid ? <Callout tone="success" icon="shieldok" text={t('auditVerifiedLong')} /> : <Banner tone="error" text={t('auditNotVerified')} />}
         </>
       ) : null}
       {error ? <Banner tone="error" text={error} /> : null}
@@ -105,11 +100,6 @@ export default function ReceiptScreen() {
 }
 
 const st = StyleSheet.create({
-  hero: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.lg, borderBottomWidth: 1, borderBottomColor: palette.line },
-  badge: { width: 64, height: 64, borderRadius: 32, backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  title: { fontSize: fontSize.title, fontWeight: '600', color: palette.ink },
-  amount: { fontSize: 30, fontWeight: '700', color: palette.ink, letterSpacing: -0.5 },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
-  verifiedIcon: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.greenTint, alignItems: 'center', justifyContent: 'center' },
-  verifiedText: { fontSize: fontSize.body, fontWeight: '600', color: semantic.primary },
+  hero: { alignItems: 'center', gap: 10, paddingTop: spacing.xs },
+  amount: { fontSize: 32, lineHeight: 38, fontWeight: '700', color: palette.navy },
 });

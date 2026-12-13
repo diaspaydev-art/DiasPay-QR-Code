@@ -228,12 +228,34 @@ Détail : `docs/decisions.md`, décisions FIN-1 à FIN-9 et SEC-1.
 | Mouvement réduit respecté ; clés de traduction mortes interdites par un test | Accessibilité |
 | `TRUNCATE`, `TRIGGER`, `REFERENCES` retirés à `anon` et `authenticated` sur tout le schéma et pour les futures tables ; purge de `audit_log` et `ledger_entries` refusée quel que soit le rôle | SEC-1 |
 
-### 5.6 Identité visuelle
+### 5.6 Identité visuelle (v2, branche `refonte-v2`, fusionnée dans `main`, étiquette `pilote-rc3`)
+
+Détail : `docs/decisions.md`, décisions V2-1 à V2-8.
 
 | Règle | Source |
 |---|---|
-| **Le logo DiasPay est celui du dépôt** (symbole de QR à trois modules et coche rouge ; versions normale et inversée, icône d’application, écran de lancement) ; les maquettes de Claude ne le remplacent jamais | Jean-Baptiste, 20 nov. |
-| **Couleurs de marque, issues du logo** : vert `#0A7C3E`, jaune `#FCD116` (décor seulement, contraste insuffisant pour du texte), rouge `#CE1126` (la coche du logo), crème `#F7F4EA` (fond de la version inversée). Erreur : `#9B1C1C`, **toujours accompagnée d’une icône et d’un texte explicite** ; le rouge de marque `#CE1126` reste réservé au logo | Logo du dépôt ; décision interne `[NOUS]`, sans sollicitation du Dr |
+| **Charte DiasPayQR v2** : bleu nuit `#0B1A63` (couleur principale), bleu action `#0A47C4`, vert `#047A1E`, jaune `#FFD100` (accent, jamais de texte jaune sur fond clair), rouge `#D70A0A` (pastille et icône d’erreur, toujours avec un texte) et rouge de texte `#B00808` ; titres en Poppins, texte en Inter ; valeurs exactes dans `docs/maquette/charte-v2/generateur/ui.py`, reprises par `packages/ui-tokens` | Planche S2-Charte-v2, validée le 4 déc. |
+| **Logo DiasPayQR v2** (normal et inversé) ; versions PNG tirées de la planche en attendant le SVG officiel | Planche v2 ; liste de contrôle, point 86 |
+| Textes des maquettes v2 repris quand ils diffèrent du code (français, anglais traduit) ; règles et enchaînements du code inchangés | Jean-Baptiste, 4 déc. |
+| Aucun élément sans fonction ; accueil à trois accès rapides | Jean-Baptiste, 5 déc. |
+| Graphiques : chaque valeur écrite en clair (couleurs 2 à 4 sous 3:1) | Jean-Baptiste, 5 déc. |
+| Tableau de bord du bureau en lecture seule, mêmes droits que les écrans (litiges : administrateurs) ; montant réglé par devise, jamais un solde | V2-7, migration 0059 |
+| Marque, slogan et « Une solution de COFIDIAS » : textes des maquettes, **à confirmer par le Dr** | Liste de contrôle, point 88 |
+
+L’ancienne règle (couleurs issues du premier logo : vert `#0A7C3E`, jaune `#FCD116`, rouge `#CE1126`, crème `#F7F4EA`) est remplacée.
+
+### 5.6 bis Corrections avant la fusion de la v2 (T9c à T9i, étiquette `pilote-rc3`)
+
+Détail : `docs/decisions.md`, décisions V2-9 à V2-14 ; revue des étapes : `docs/e2e-mobile-revue-v2.md`.
+
+| Règle | Source |
+|---|---|
+| **Bouton « Retour »** : tout écran qui n’est pas un onglet principal a un bouton retour visible, hors du défilement, nommé exactement « Retour » ; exceptions : onglets principaux, lancement, présentation, connexion | Jean-Baptiste, 12 déc. ; V2-11 |
+| **Cases accessibles** : cases, interrupteurs et boutons radio avec rôle, nom (texte entier) et état annoncé ; aucun champ dans une case ; case de consentement au premier plan avant le bouton qu’elle débloque | Jean-Baptiste, 12 déc. ; V2-12 |
+| Invitation du témoin : « aucun lien d’intérêt » (ou lien déclaré) et « pas une certification officielle » cochés avant « Accepter et déclarer » (règle de conformité, inchangée) | Lot F ; V2-12 |
+| Le code fait foi face à une maquette qui retire une information (validité du devis, « Total » de l’échéancier, état « consulté » des pièces) | Jean-Baptiste, T9f ; V2-9, V2-10 |
+| Biométrie : elle valide chaque paiement **et chaque confirmation de prestation** ; les données biométriques restent sur le téléphone (dit à l’inscription et dans Sécurité) | Jean-Baptiste, 13 déc. ; V2-13 |
+| Présentation : paiement direct à l’établissement ou au prestataire ; pour une prestation à venir, le paiement peut attendre la preuve ; reçus et confirmations horodatés. **« Verrouillé chez un partenaire agréé » refusé** : paiement direct par défaut, agrément non confirmé par écrit | Jean-Baptiste, 13 déc. ; V2-13 |
 
 ## 6. Décisions remplacées (à ne pas réutiliser)
 

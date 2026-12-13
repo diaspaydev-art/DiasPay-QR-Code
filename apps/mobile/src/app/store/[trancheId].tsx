@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { invalidateAll, useRequestViewQuery } from '@/state/queries';
 import { initials } from '@/lib/format';
 import { storeDecisionState } from '@/features/store/reader';
 import { QueryGate } from '@/ui/states';
-import { Banner, Button, Icon, Row, Screen, TopBar } from '@/ui';
-import { Text } from '@/ui/text';
+import { Avatar, Banner, Button, Callout, Chip, Hero, KeyValueCard, Screen, TopBar } from '@/ui';
+import { Text, tabularNums } from '@/ui/text';
 
 /**
  * F9-03 (lot E, T4) — Le client décide, après une prise en charge valide. Commerçant (nom, identité vérifiée), montant et
@@ -58,8 +58,8 @@ export default function StoreDecision() {
     <Screen footer={v ? (
       open ? (
         <View style={{ gap: spacing.sm }}>
-          <Button label={t('payAmount', { amount })} onPress={() => router.push(`/pay/${v.trancheId}`)} disabled={busy} />
-          <Button tone="text" label={busy ? t('loading') : t('storeRefuse')} onPress={() => void refuse()} disabled={busy} />
+          <Button icon="lock" label={t('payAmount', { amount })} onPress={() => router.push(`/pay/${v.trancheId}`)} disabled={busy} />
+          <Button tone="text" small label={busy ? t('loading') : t('storeRefuse')} onPress={() => void refuse()} disabled={busy} />
         </View>
       ) : state === 'PAID' ? <Button label={t('viewReceipt')} onPress={() => router.push(`/receipt/${v.trancheId}`)} />
         : state === 'PAYING' ? <Button label={t('paymentPendingTitle')} onPress={() => router.push(`/pay/status/${v.trancheId}`)} />
@@ -69,30 +69,23 @@ export default function StoreDecision() {
       <QueryGate query={q} rows={3}>
         {v ? (
           <>
-            <View style={st.who}>
-              <View style={st.avatar}><Text style={st.avatarText}>{initials(name)}</Text></View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={st.name}>{name}</Text>
-                <Text style={st.sub}>{t('storeMerchant')}</Text>
-                {verified ? (
-                  <View style={st.verified}>
-                    <Icon name="shield" size={16} color={palette.green} />
-                    <Text style={st.verifiedText}>{t('identityVerified')}</Text>
-                  </View>
-                ) : null}
+            <Hero>
+              <View style={st.who}>
+                <Avatar initials={initials(name)} size={44} bg={palette.card} fg={palette.navy} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={st.name}>{name}</Text>
+                  <Text style={st.onNavy}>{t('storeMerchant')}</Text>
+                </View>
+                {verified ? <Chip kind="active" icon="shieldok" label={t('identityVerified')} /> : null}
               </View>
-            </View>
-            <View>
-              <Text style={st.amount}>{amount}</Text>
-              <Text style={st.sub}>{v.purpose}</Text>
-            </View>
-            <Row label={t('storePaidTo')} value={name} />
-            {open ? (
-              <View style={st.note}>
-                <Icon name="shield" size={18} color={palette.green} />
-                <Text style={st.noteText}>{t('storeServerNote')}</Text>
+              <View>
+                <Text style={[st.amount, tabularNums]} accessibilityRole="header">{amount}</Text>
+                <Text style={st.onNavy}>{v.purpose}</Text>
               </View>
-            ) : state === 'REFUSED' ? <Banner tone="active" text={t('storeRefused')} />
+            </Hero>
+            <KeyValueCard rows={[[t('storePaidTo'), name]]} />
+            {open ? <Callout icon="shieldok" text={t('storeServerNote')} />
+              : state === 'REFUSED' ? <Banner tone="active" text={t('storeRefused')} />
               : <Banner tone="pending" text={t('storeNotOpen')} />}
           </>
         ) : null}
@@ -104,13 +97,7 @@ export default function StoreDecision() {
 
 const st = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#ECEDEA', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: fontSize.body + 2, fontWeight: '700', color: palette.ink },
-  name: { fontSize: fontSize.body + 4, fontWeight: '700', color: palette.ink },
-  sub: { fontSize: fontSize.body, color: palette.muted },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  verifiedText: { fontSize: fontSize.body, fontWeight: '700', color: palette.green },
-  amount: { fontSize: 40, fontWeight: '800', color: palette.ink, letterSpacing: -0.5 },
-  note: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderRadius: 14, backgroundColor: palette.greenTint },
-  noteText: { flex: 1, fontSize: fontSize.body, lineHeight: 22, color: palette.ink },
+  name: { fontSize: fontSize.body, fontWeight: '700', color: palette.card },
+  onNavy: { fontSize: fontSize.small, color: semantic.onPrimaryMuted, marginTop: 2 },
+  amount: { fontSize: 34, lineHeight: 40, fontWeight: '700', color: palette.card },
 });

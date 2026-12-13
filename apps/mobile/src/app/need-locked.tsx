@@ -1,9 +1,9 @@
 import { StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
-import { Text } from '@/ui/text';
-import { Button, IllustrationLock, Screen, TopBar } from '@/ui';
+import { Button, IconTile, Lead, Screen, Title, TopBar } from '@/ui';
+import { LevelCard } from '@/features/enrolment/LevelCard';
 
 /**
  * B1 — Nouveau besoin pour un utilisateur N0 (lot B, critère V-01) : explique le niveau requis et comment l’obtenir, au
@@ -15,22 +15,18 @@ export default function NeedLocked() {
     <Screen style={st.content} footer={(
       <>
         <Button label={t('verifyIdentity')} onPress={() => router.replace('/levels')} />
-        <Button tone="text" label={t('backHome')} onPress={() => router.replace('/home')} />
+        <Button tone="text" small label={t('backHome')} onPress={() => router.replace('/home')} />
       </>
     )}>
       <TopBar title={t('newNeed')} />
-      <IllustrationLock />
-      <Text style={st.title} accessibilityRole="header">{t('needLockedHeading')}</Text>
-      <Text style={st.text}>{t('needLockedText')}</Text>
-      <Text style={st.text}><Text style={{ fontWeight: '700' }}>{t('level_N1')}</Text> : {t('levelText_N1')}</Text>
-      <Text style={st.need}>{t('levelNeed_N1')}</Text>
+      <IconTile name="lock" size={64} iconSize={30} />
+      <Title>{t('needLockedHeading')}</Title>
+      <Lead>{t('needLockedText')}</Lead>
+      <LevelCard level="N1" next state="review" stateLabel={t('levelTodo')} />
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
-  title: { fontSize: 28, fontWeight: '700', color: palette.ink, lineHeight: 34 },
-  text: { fontSize: fontSize.body + 1, lineHeight: 24, color: palette.ink },
-  need: { fontSize: fontSize.body, color: palette.muted },
 });

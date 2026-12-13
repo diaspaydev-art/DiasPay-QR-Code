@@ -1,13 +1,12 @@
-/** Logo du bureau de contrôle (maquette) : carré vert, modules de QR jaunes et coche rouge. Décoratif. */
-export function Logo({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" focusable="false" className="logo">
-      <rect width="28" height="28" rx="7" className="logo-bg" />
-      <rect x="5.5" y="5.5" width="6" height="6" rx="1.2" className="logo-mod" />
-      <rect x="16.5" y="5.5" width="6" height="6" rx="1.2" className="logo-mod" />
-      <rect x="5.5" y="16.5" width="6" height="6" rx="1.2" className="logo-mod" />
-      <circle cx="19.5" cy="19.5" r="4" className="logo-check-bg" />
-      <path d="M17.6 19.6l1.3 1.3 2.4-2.6" className="logo-check" />
-    </svg>
-  );
+import logo from '@/assets/brand/logo.png';
+import logoInverse from '@/assets/brand/logo-inverse.png';
+
+/**
+ * Logo DiasPayQR v2 (4 décembre 2026), dérivé de l’image reçue : valable pour le pilote, remplacé par le SVG du client.
+ * `inverse` : version pour fond bleu nuit (« Dias » en blanc). Servi depuis /_next/static (hors du proxy, sans
+ * session). `alt` vide par défaut : le nom du bureau est écrit à côté.
+ */
+export function Logo({ height = 32, inverse = false, alt = '' }: { height?: number; inverse?: boolean; alt?: string }) {
+  const img = inverse ? logoInverse : logo;
+  return <img src={img.src} width={Math.round((height * img.width) / img.height)} height={height} alt={alt} className="logo" decoding="async" />;
 }

@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PASSWORD_MIN_LENGTH } from '@diaspay/api-client';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { afterSignIn, resendEmailCode, signInWithPassword, signUpWithEmail } from '@/state/auth';
-import { Text } from '@/ui/text';
-import { Banner, Button, Field, Screen, Segmented, TopBar } from '@/ui';
+import { Banner, Button, Field, Screen, Segmented, TextLink, Title, TopBar } from '@/ui';
 import { PasswordField } from '@/features/auth/PasswordField';
 
 type Mode = 'signin' | 'signup';
@@ -57,6 +56,7 @@ export default function EmailScreen() {
         <Button label={mode === 'signup' ? t('createAccount') : t('signInBtn')} onPress={submit} disabled={!ready || busy} />
       )}>
         <TopBar title={t('emailTitle')} onBack={() => router.replace('/login')} />
+        <Title>{mode === 'signup' ? t('emailHeadingSignup') : t('emailHeadingSignin')}</Title>
         <Segmented<Mode> accessibilityLabel={t('emailMode')} value={mode} onChange={(m) => { setMode(m); setError(null); }}
           options={[['signin', t('signInTab')], ['signup', t('signUpTab')]]} />
         <Field label={t('emailLabel')} value={email} onChangeText={setEmail} placeholder={t('emailPlaceholder')}
@@ -64,9 +64,7 @@ export default function EmailScreen() {
         <PasswordField label={t('passwordLabel')} value={password} onChangeText={setPassword} meter={mode === 'signup'}
           newPassword={mode === 'signup'} onSubmitEditing={submit} />
         {error ? <Banner tone="error" text={error} /> : null}
-        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} style={st.link}>
-          <Text style={st.linkText}>{t('forgotLink')}</Text>
-        </Pressable>
+        <TextLink label={t('forgotLink')} onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} />
       </Screen>
     </KeyboardAvoidingView>
   );
@@ -74,6 +72,4 @@ export default function EmailScreen() {
 
 const st = StyleSheet.create({
   content: { gap: spacing.lg },
-  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  linkText: { fontSize: fontSize.body, color: palette.green, fontWeight: '700' },
 });

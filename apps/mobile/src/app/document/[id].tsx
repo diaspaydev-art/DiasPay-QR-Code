@@ -8,7 +8,7 @@ import type { Key } from '@/i18n/messages';
 import { api } from '@/state/api';
 import { queryClient, useRequestViewQuery } from '@/state/queries';
 import { openInPhoneReader } from '@/lib/openDocument';
-import { Banner, Button, Divider, Icon, Row, Screen, TopBar } from '@/ui';
+import { Banner, Button, Callout, IconTile, KeyValueCard, Screen, TopBar } from '@/ui';
 import { Text } from '@/ui/text';
 
 /**
@@ -52,28 +52,27 @@ export default function DocumentViewer() {
           <Image source={{ uri: access!.url }} style={st.image} resizeMode="contain" accessibilityLabel={title} />
         ) : (
           <View style={st.placeholder}>
-            <Icon name="doc" size={48} color={palette.muted} />
+            <IconTile name="doc" size={72} iconSize={34} />
             <Text style={st.placeholderText}>{access ? t('docPdfNote') : t('loading')}</Text>
             {access ? <Button tone="secondary" label={busy ? t('loading') : t('docOpenReader')} onPress={() => void openPdf()} disabled={busy} /> : null}
           </View>
         )}
       </View>
       {error ? <Banner tone="error" text={error} /> : null}
-      <Divider />
       {meta ? (
-        <View>
-          <Row label={t('docUploadedBy')} value={t('docUploadedValue', { who: t(`actorCap_${meta.uploadedBy}` as Key), date: shortDate(meta.uploadedAt) })} />
-          <Row label={t('fingerprint')} value={meta.reuseCount > 0 ? t('docReusedShort', { n: meta.reuseCount }) : t('docUnique')} />
-        </View>
+        <KeyValueCard rows={[
+          [t('docUploadedBy'), t('docUploadedValue', { who: t(`actorCap_${meta.uploadedBy}` as Key), date: shortDate(meta.uploadedAt) })],
+          [t('fingerprint'), meta.reuseCount > 0 ? t('docReusedShort', { n: meta.reuseCount }) : t('docUnique')],
+        ]} />
       ) : null}
-      {meta && meta.reuseCount > 0 ? <Banner text={t('docReused', { n: meta.reuseCount })} /> : null}
-      <Text style={st.note}>{t('docLogged')}</Text>
+      {meta && meta.reuseCount > 0 ? <Callout tone="pending" icon="warn" text={t('docReused', { n: meta.reuseCount })} /> : null}
+      <Text style={st.note} accessibilityLiveRegion="polite">{t('docLogged')}</Text>
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  preview: { minHeight: 360, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line, backgroundColor: '#F1F2EF', overflow: 'hidden' },
+  preview: { minHeight: 360, borderRadius: radius.xl, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card, overflow: 'hidden' },
   image: { width: '100%', height: 420 },
   placeholder: { flex: 1, minHeight: 360, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
   placeholderText: { fontSize: fontSize.body, color: palette.muted, textAlign: 'center', lineHeight: 21 },

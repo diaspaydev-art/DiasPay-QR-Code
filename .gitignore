@@ -13,3 +13,6 @@ apps/mobile/dist/
 # Projets natifs générés (expo run:android, expo run:ios) : jamais suivis
 apps/mobile/android/
 apps/mobile/ios/
+
+# Écrit et recréé par `next dev` (Next.js 16) : non versionné.
+apps/web/AGENTS.md

@@ -12,7 +12,7 @@ import { pickFile } from '@/features/need/pickFile';
 import type { PickedFile } from '@/features/need/pickFile';
 import { invitationStage } from '@/features/witness/model';
 import { QueryGate } from '@/ui/states';
-import { Banner, Button, Field, Icon, Radio, Screen, TopBar } from '@/ui';
+import { Banner, Button, Callout, Field, Group, Icon, IconTile, ListItem, RadioCards, Screen, TopBar } from '@/ui';
 import { showToast } from '@/ui/Toast';
 import { Text } from '@/ui/text';
 
@@ -64,32 +64,28 @@ export default function WitnessStatement() {
         {w ? (
           open ? (
             <>
-              <Text style={st.subject}>{w.subject}</Text>
-              <View accessibilityRole="radiogroup">
-                {WITNESS_OUTCOMES.map((o) => (
-                  <Pressable key={o} accessibilityRole="radio" accessibilityState={{ checked: outcome === o }} onPress={() => setOutcome(o)} style={st.option}>
-                    <Radio on={outcome === o} />
-                    <Text style={st.optionText}>{t(`witnessOutcome_${o}` as Key)}</Text>
-                  </Pressable>
-                ))}
+              <View style={st.subject}>
+                <IconTile name="docok" bg={palette.card} />
+                <Text style={st.subjectText}>{w.subject}</Text>
               </View>
-              <Field label={t('witnessSeen')} value={text} onChangeText={setText} multiline maxLength={2000} style={st.area} />
-              {files.map((f, i) => (
-                <View key={`${f.uri}-${i}`} style={st.file}>
-                  <Icon name="doc" size={22} color={palette.green} />
-                  <Text style={st.fileName} numberOfLines={1}>{f.name}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={t('witnessRemoveFile', { name: f.name })} onPress={() => setFiles((x) => x.filter((_, j) => j !== i))} style={st.remove}>
-                    <Icon name="close" size={18} color={palette.muted} />
-                  </Pressable>
-                </View>
-              ))}
-              {files.length < WITNESS_MAX_FILES ? (
-                <Pressable accessibilityRole="button" onPress={() => void attach()} style={st.attach}>
-                  <Text style={st.attachText}>{t('witnessAttach')}</Text>
-                  <Icon name="plus" size={22} color={palette.muted} />
-                </Pressable>
-              ) : null}
-              <Text style={st.note}>{t('witnessNotCertification')}</Text>
+              <RadioCards accessibilityLabel={t('witnessStatementTitle')} value={outcome} onChange={setOutcome}
+                options={WITNESS_OUTCOMES.map((o) => ({ key: o, title: t(`witnessOutcome_${o}` as Key) }))} />
+              <Field label={t('witnessSeen')} value={text} onChangeText={setText} multiline maxLength={2000} />
+              <Group>
+                {files.map((f, i) => (
+                  <View key={`${f.uri}-${i}`} style={[st.file, st.sep]}>
+                    <IconTile name="doc" />
+                    <Text style={st.fileName} numberOfLines={1}>{f.name}</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('witnessRemoveFile', { name: f.name })} onPress={() => setFiles((x) => x.filter((_, j) => j !== i))} style={st.remove}>
+                      <Icon name="close" size={18} color={palette.muted} />
+                    </Pressable>
+                  </View>
+                ))}
+                {files.length < WITNESS_MAX_FILES ? (
+                  <ListItem icon="camera" title={t('witnessAttach')} sub={t('docOptional')} last onPress={() => void attach()} />
+                ) : null}
+              </Group>
+              <Callout tone="pending" icon="info" text={t('witnessNotCertification')} />
             </>
           ) : <Banner tone="pending" text={t('witnessClosed')} />
         ) : null}
@@ -100,15 +96,10 @@ export default function WitnessStatement() {
 }
 
 const st = StyleSheet.create({
-  subject: { fontSize: fontSize.body + 1, color: palette.muted, lineHeight: 23 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
-  optionText: { fontSize: fontSize.body + 2, color: palette.ink },
-  area: { height: 130, textAlignVertical: 'top', paddingTop: 12 },
-  file: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.line },
+  subject: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.sky, borderRadius: radius.card, paddingVertical: spacing.md, paddingHorizontal: 14 },
+  subjectText: { flex: 1, fontSize: 14, fontWeight: '600', color: palette.ink },
+  file: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
+  sep: { borderBottomWidth: 1, borderBottomColor: palette.divider },
   fileName: { flex: 1, fontSize: fontSize.body, color: palette.ink },
   remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  attach: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, paddingHorizontal: spacing.lg,
-    borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.line },
-  attachText: { fontSize: fontSize.body + 1, color: palette.muted },
-  note: { fontSize: fontSize.small, lineHeight: 19, color: palette.muted },
 });

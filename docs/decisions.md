@@ -759,3 +759,124 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
   - Aucun écran, aucune fonction ni aucun script n’utilisait ces droits. Aucun code d’erreur nouveau.
 - **Contrôles** : `supabase/tests/15_securite.sql` ; `scripts/prod-readiness.sql` signale toute réapparition de ces droits et l’absence des déclencheurs.
 - **Limite** : les privilèges par défaut ne changent que pour le rôle qui applique les migrations (`postgres`). Une table créée par un autre rôle (tableau de bord de Supabase, par exemple) les recevrait encore : `prod-readiness.sql` la signalerait.
+
+## V2-1 — Identité visuelle v2 : la charte et les maquettes v2 font foi pour l’apparence et les textes
+
+- **Date** : 4 décembre 2026 (branche `refonte-v2` ; planche S2-Charte-v2 validée ; réponse de Jean-Baptiste au point d’arrêt T1)
+- **Choisi** : jetons de `packages/ui-tokens` réécrits sur les valeurs exactes de `docs/maquette/charte-v2/generateur/ui.py` (bleu nuit `#0B1A63`, bleu action, vert, jaune, rouges, fonds de statut, focus, quatre couleurs de graphique) ; seule source des couleurs de l’application, du reçu PDF et du bureau (un test refuse toute couleur écrite ailleurs). Titres en Poppins 600 et 700 (SIL OFL 1.1, fichiers embarqués : `expo-font` sur mobile, `next/font/local` au bureau), le reste en Inter. Logo DiasPayQR v2 (normal et inversé), icône, icône adaptative Android et écran de lancement.
+- **Textes** : quand une maquette v2 dit autrement que le code, le texte de la maquette est repris (français, et anglais traduit) ; les règles et les enchaînements du code ne changent pas. Chaque texte changé est listé dans les comptes rendus T5 et T9.
+- **Remplace** la section 5.6 du dossier (couleurs issues de l’ancien logo : vert `#0A7C3E`, crème, rouge `#CE1126`).
+- **Paquet** : `expo-asset` déclaré dans `apps/mobile/package.json` (module du SDK Expo 58 déjà installé, requis par `expo-font` pour charger les polices) ; aucun autre paquet.
+
+## V2-2 — Connexion (F1-05) organisée comme la maquette
+
+- **Date** : 4 décembre 2026 (réponse au point d’arrêt T1)
+- **Choisi** : « Se connecter » et « Créer un compte » mènent à l’écran e-mail, sur l’onglet choisi ; Google, Apple et le numéro de téléphone sont des tuiles « Ou se connecter avec », selon la plateforme et les fournisseurs activés. Les fournisseurs et leurs règles (lot B) sont inchangés.
+
+## V2-3 — Accueil : trois accès rapides, aucun élément sans fonction
+
+- **Date** : 5 décembre 2026 (validation des écarts T5)
+- **Choisi** : l’accueil du payeur garde trois accès rapides (Scanner un QR, Nouvelle demande, Mes demandes) ; la tuile « Témoins » de la maquette n’est pas reprise, faute d’écran propre. Règle générale de la refonte : aucun bouton, lien ou tuile sans fonction (le bouton « Exporter le rapport » du tableau de bord n’est pas repris, V2-7).
+
+## V2-4 — Vocabulaire aligné sur les maquettes et sur FIN-5
+
+- **Date** : 5 décembre 2026 (T5b)
+- **Choisi** : « besoin » devient « demande » sur les écrans restés à l’ancienne (accueil vide, types, erreurs, dossier clos) ; l’application est nommée DiasPayQR (« l’équipe DiasPay » reste) ; contestation : « Contester la demande », « Expliquez », « Autre motif ». Les clés et les noms de la base ne changent pas.
+
+## V2-5 — Écarts de charte acceptés
+
+- **Date** : 5 décembre 2026 (validation des écarts T5)
+- **Boutons et champs** : 54 px (valeur de `ui.py`) et non 52 (planche).
+- **Focus** : anneau `#8FB0F0` décalé de 2 px, doublé d’un contour bleu nuit au ras du contrôle (l’anneau seul est à 2,2:1 sur blanc).
+- **Graphiques** : les couleurs 2 à 4 sont sous 3:1 sur blanc ; chaque valeur est donc écrite en clair (légende, libellé, tableau des données), jamais portée par la couleur seule.
+- **Prestataire** : l’onglet Scanner est conservé (cinq onglets) ; écran de lancement natif : symbole seul (cercle imposé par Android 12).
+
+## V2-6 — Coque et écrans du bureau
+
+- **Date** : 5 décembre 2026 (T6, T7)
+- **Choisi** : menu latéral bleu nuit en trois sections (Pilotage, Traitement, Traçabilité) avec compteurs par file ; barre du haut (titre, recherche vers le journal, notifications des files à traiter) ; connexion en deux panneaux (W-01). Le badge « Bac à sable · partenaires simulés » s’affiche tant que `app_config.mock_mode = 'true'` (lu par la mise en page, aucun réglage nouveau). La note de connexion ne promet pas un second facteur obligatoire : `require_staff_mfa` n’est pas lisible avant la connexion. Écrans de traitement : tuiles de compteurs calculées sur la file chargée, « Délai cible : à fixer ».
+- **Non repris** : les filtres par motif de revue de W-02 (la donnée n’existe pas).
+- **Page d’accueil du bureau** : inchangée (`/dossiers`) ; le tableau de bord est la première entrée du menu.
+
+## V2-7 — Tableau de bord du bureau (W-00) : migration 0059, lecture seule
+
+- **Date** : 5 décembre 2026 (T8 ; relevé des indicateurs validé, conditions de Jean-Baptiste)
+- **Fonctions** : `bo_dashboard(du, au, module)`, `bo_dashboard_queues()`, `bo_dashboard_activity(n)`, `bo_dashboard_services(du, au)`. Toutes `stable`, `security definer`, `search_path` fixé ; droits retirés à `public` et `anon`, exécution accordée à `authenticated` seulement ; contrôle de rôle dans la fonction (`_require_validator`).
+- **Mêmes droits que les écrans** : les indicateurs des litiges (et la file des litiges) sont réservés aux administrateurs, comme `bo_disputes` ; sans droit, la valeur est nulle et l’écran affiche « — » avec « Réservé aux administrateurs ».
+- **Période** : découpage par jour dans le fuseau `app_config.dashboard_timezone` (`Africa/Douala` par défaut, repli s’il est inconnu) ; par défaut les 14 derniers jours ; plafond `dashboard_max_days` (92), au-delà `PERIOD_INVALID`. Choix : aujourd’hui, 7, 14, 30 jours ou dates choisies ; filtre par module.
+- **Indicateurs** :
+  - **montant réglé** : total des paiements confirmés, **une ligne par devise**, jamais additionné, jamais présenté comme un solde ;
+  - **délai médian** « jusqu’à la première décision (question, refus, contestation ou paiement) », mesuré depuis la première ouverture de la demande par le payeur, avec le nombre de demandes mesurées écrit sous la valeur ;
+  - taux de réussite des paiements sur les tentatives terminées, demandes d’informations, nouveaux comptes N1, décisions des payeurs, demandes par module, tentatives par moyen.
+- **État des services** : mode simulé, second facteur exigé du personnel, vérification de la chaîne du journal (`verify_audit`) sur les opérations touchées dans la période, plafonnée par `dashboard_chain_check_max` (200, plafond écrit à côté). Partenaire de paiement, KYC, SMS et e-mails : « — » (donnée non disponible).
+- **Graphiques** : courbe par jour (info-bulle à la souris et au clavier, flèches gauche et droite, tableau des données), barres aux valeurs écrites, couleurs des jetons `chart`, un seul axe.
+- **Index** (filtres par date) : `audit_log(event, created_at)`, `payment_attempts(status, completed_at)`, `payment_attempts(created_at)`, `request_messages(kind, created_at)`, `enrolment_events(event, created_at)`, `disputes(status)`.
+- **Écarts avec la maquette** : ni variation par rapport à la période précédente ni mini-courbes dans les indicateurs ; pas de ligne « Expirées sans décision » ni « en attente du partenaire » (données absentes) ; files de travail avec nombre et ancienneté du plus ancien (pas de « au-delà de 24 h » par file) ; pas de bouton « Exporter le rapport » ; délais cibles « à fixer avec le client ».
+- **Contrôles** : `supabase/tests/16_v2_tableau.sql` (24 vérifications : anon sans droit, utilisateur non personnel refusé, validateur sans les comptes des litiges, administrateur, période, fuseau ; comptes vérifiés par écart avant / après les données du test, donc indépendants des données déjà présentes).
+- **Mise en œuvre** : `supabase/migrations/0059_v2_tableau_de_bord.sql`, `apps/web/src/features/tableau/`, page `/tableau-de-bord`.
+
+## V2-8 — `apps/web/AGENTS.md` n’est pas suivi
+
+- **Date** : 5 décembre 2026 (T8)
+- **Choisi** : ce fichier est écrit par `next dev` (Next.js 16) et dépend de la version installée ; il est retiré du suivi et ignoré (`.gitignore`).
+
+## V2-9 — Pièces de l’espace de vérification : état « consulté » écrit et lu
+
+- **Date** : 12 décembre 2026 (T9e)
+- **Constat** : la refonte n’a pas retiré l’état des pièces ni l’historique. La carte d’en-tête, les lignes de détail et la section Témoin ont fait descendre l’historique sous le pied fixe des décisions ; le bout en bout ne le trouvait plus sans défiler.
+- **Choisi** : sous le nom de chaque pièce, « Consultée par vous le {date} » (en anglais « Opened by you on {date} »), au lieu de « Consultée le {date} ». La date est celle de la première consultation de l’utilisateur connecté (`viewedAt` : `actor_id = auth.uid()`), donc « par vous » est exact. Le nom accessible de la carte réunit le nom, l’état et, s’il y a lieu, la réutilisation (« Devis ou facture proforma, Consultée par vous le 12 déc. »). Sur l’écran de la pièce, « Votre consultation est enregistrée… » est annoncé (zone `polite`). L’historique garde « Pièce consultée par vous : {pièce} ».
+- **Écart de maquette** : F5-02 montre la pièce avant consultation avec « Déposée le 20 nov. » et pas d’historique. L’application affiche « Non consultée, touchez pour l’ouvrir », puis « Consultée par vous le… », et garde l’historique (lot C, P-02). L’image de la maquette n’est pas régénérée : ses sources (`*.dc.html`) ne sont pas dans le dépôt.
+
+## V2-10 — Revue du bout en bout mobile après la refonte : informations rétablies
+
+- **Date** : 12 décembre 2026 (T9f)
+- **Principe** : le code fait foi quand une maquette v2 omet une information ou une fonction. Seul un libellé changé volontairement modifie le script, sans l’affaiblir.
+- **Devis (F5-07)** : la validité du devis (« Devis valable encore 4:56 ; au-delà, il est recalculé. ») passe sous le tableau des frais, visible sans défiler. Les cartes des moyens de paiement l’avaient poussée sous le pied fixe. Le compte à rebours n’est pas une zone annoncée : le lecteur d’écran le lit quand il y arrive (« 4 min 56 s »). À l’échéance, « Ce devis a expiré… » est annoncé une fois (zone `polite` toujours présente, vide avant) et le bouton devient « Recalculer le devis », comme avant.
+- **Échéancier consolidé (F6-03)** : le mot « Total » était tombé (le total ne restait que sous la forme « / 450 000 FCFA ») ; la carte écrit « Total : … · Restant : … ».
+- **Accueil** : les accès rapides portent de nouveau un nom accessible explicite (« Scanner un QR »), comme avant la refonte.
+- **Témoin** : après l’invitation, l’espace de vérification défile jusqu’à la carte du témoin ; son état (« Invité, pas encore de réponse ») était sous le pied fixe.
+- **Script** : dans le scénario d’échec, « Confirmer (Face ID, empreinte ou code) » devient « Confirmer avec le code du téléphone » (libellé changé en T4, déjà utilisé à l’étape 11).
+
+## V2-11 — Bouton « Retour » toujours visible hors des onglets principaux
+
+- **Date** : 12 décembre 2026 (T9g)
+- **Règle** : tout écran qui n’est pas un onglet principal (Accueil, Transactions, Scanner, Alertes, Profil) a un bouton retour visible, dont le nom accessible est exactement « Retour ».
+- **Constat** : l’en-tête faisait partie du contenu qui défile. Un écran laissé défilé (l’espace de vérification, après la lecture de l’historique) cachait son « Retour ».
+- **Choisi** : `Screen` affiche l’en-tête hors du défilement. Un `TopBar` placé en premier y est placé tout seul ; sinon la propriété `header` le fournit (formulaire de profil, écran du QR de vente). Les écrans de fin (compte prêt, demande envoyée, demande du prestataire envoyée, identité vérifiée, vente payée, refusée ou annulée) ont un « Retour » qui mène à l’accueil, ou à la liste pour une demande envoyée. Le lecteur de QR en magasin remplace sa croix « Fermer » par « Retour ». L’écran d’ouverture d’une échéance a un en-tête pendant le chargement et en cas d’erreur.
+- **Exceptions** : les onglets principaux, ainsi que le lancement, la présentation et la connexion, qui sont les premiers écrans et n’ont pas d’écran précédent.
+- **Revue du bout en bout** : `docs/e2e-mobile-revue-v2.md` (étapes 16 à 49).
+
+## V2-12 — Cases de l’invitation du témoin, contrôles accessibles
+
+- **Date** : 12 décembre 2026 (T9h)
+- **Constat** : les cases de l’invitation n’avaient pas disparu. Le champ « Lequel ? (facultatif) » s’ouvrait à l’intérieur de la case « J’ai un lien… » et poussait la case « Je comprends que ma déclaration n’est pas une certification officielle » sous le pied fixe. Un champ placé dans une case à cocher n’est pas non plus atteignable par un lecteur d’écran.
+- **Choisi** : le champ est placé sous la case ; à son ouverture, l’écran descend jusqu’en bas. Le composant `Checkbox` n’accepte plus de contenu ; il annonce l’état par `aria-checked` et `accessibilityState`. La règle de conformité est inchangée : « Accepter et déclarer » reste inactif tant que le témoin n’a pas coché l’absence de lien ou déclaré un lien, ni reconnu que sa déclaration n’est pas une certification (`witnessAcceptError`, vérifiée aussi par le serveur).
+- **Autres contrôles** : les consentements de la vérification d’identité utilisent `Checkbox` ; les deux lampes sont des interrupteurs nommés « Lampe » ; les groupes de la langue et du pays ont un nom ; une carte de choix sans action garde son rôle de radio.
+- **Revue** : `docs/e2e-mobile-revue-v2.md`, sections T9h.
+
+## V2-13 — Informations rétablies avant la fusion (T9i)
+
+- **Date** : 13 décembre 2026 (T9i)
+- **Constat** : la comparaison des textes de `pilote-rc2` et de la branche (22 retirés, 62 modifiés) a montré trois informations perdues avec les textes des maquettes : la biométrie protège aussi la confirmation de prestation (le code l’exige toujours) ; les données biométriques restent sur le téléphone (plus dit à l’inscription) ; les reçus et confirmations sont horodatés et vérifiables.
+- **Rétabli** (textes de Jean-Baptiste, équivalents anglais) :
+  - écran Sécurité de l’inscription : « Chaque paiement et chaque confirmation de prestation seront validés par {méthode} de votre téléphone, ou à défaut par son code. Vos données biométriques restent sur votre téléphone. » ({méthode} : Face ID, Touch ID, la reconnaissance faciale, l’empreinte digitale ou la biométrie, selon le téléphone) ;
+  - Profil, Sécurité, sous l’interrupteur : « Demandé à chaque paiement et à chaque confirmation de prestation ; sinon, le code du téléphone. » ;
+  - présentation, page 3 : « Le partenaire de paiement règle directement l’établissement ou le prestataire. Pour une prestation à venir, le paiement peut attendre la preuve de sa réalisation. », puis en petit « Reçus et confirmations sont horodatés et vérifiables. »
+- **Refusé** : la phrase de `pilote-rc2` « L’argent est verrouillé chez un partenaire agréé jusqu’à ce que la prestation soit confirmée » n’est pas rétablie. Le paiement direct à l’établissement ou au prestataire est la règle par défaut, et l’agrément du partenaire n’est pas confirmé par écrit. Ne pas la réintroduire sans ces deux confirmations.
+- **Tests** : aucun test (bout en bout mobile, Playwright, tests unitaires) ne cherche ces textes.
+
+## V2-14 — Corrections avant la fusion (T9c à T9i) et règles retenues
+
+- **Date** : 13 décembre 2026 ; fusion de `refonte-v2` dans `main`, étiquette `pilote-rc3`.
+- **Résultats sur la base hébergée avant T9i** : SQL 00 à 16 (16 : 24 sur 24), contrat 89 sur 89, Playwright du bureau 37 sur 37, bout en bout mobile 49 sur 49. T9i ne change que des textes qu’aucune suite ne cherche.
+- **Corrections** :
+  - T9c : test 16_v2_tableau mesuré par écart, indépendant des données présentes ; types régénérés ; mot de passe des tests lu dans le `.env.local` de la racine ;
+  - T9d (bureau) : région « Agent connecté », filtre « Filtrer la liste », sous-titre des signalements (W-06) ;
+  - T9e : état « Consultée par vous le {date} » de chaque pièce (V2-9) ;
+  - T9f : validité du devis, « Total » de l’échéancier, nom « Scanner un QR », défilement vers la carte du témoin (V2-10) ;
+  - T9g : bouton « Retour » toujours visible (V2-11) ;
+  - T9h : cases de l’invitation du témoin et contrôles accessibles (V2-12) ;
+  - T9i : informations rétablies (V2-13).
+- **Règle « Retour »** : tout écran qui n’est pas un onglet principal a un bouton retour visible, hors du défilement, dont le nom accessible est exactement « Retour ». Exceptions : onglets principaux, lancement, présentation, connexion (V2-11).
+- **Règle « cases accessibles »** : toute case, tout interrupteur et tout bouton radio a un rôle accessible (checkbox, switch, radio, dans un groupe nommé), un nom (le texte entier de la case) et un état annoncé (coché, désactivé) ; aucun champ à l’intérieur d’une case ; une case de consentement reste atteignable au premier plan avant le bouton qu’elle débloque (V2-12).
+- **Revue des étapes** : `docs/e2e-mobile-revue-v2.md` (étapes 16 à 49, contrôles accessibles). Une étape ne compte comme vérifiée à l’écran que si elle est rejouée avec les données du script.

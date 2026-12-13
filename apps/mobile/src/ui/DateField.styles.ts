@@ -10,8 +10,8 @@ export const dateFieldStyles = StyleSheet.create({
   clear: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   clearText: { fontSize: 22, color: palette.muted },
   error: { fontSize: fontSize.caption, color: semantic.error },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,35,26,0.4)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: semantic.overlay },
   sheet: { backgroundColor: semantic.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, paddingBottom: spacing.xxl },
-  done: { height: 48, borderRadius: radius.md, backgroundColor: palette.green, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md },
-  doneText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  done: { height: 48, borderRadius: radius.md, backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md },
+  doneText: { color: palette.card, fontSize: 16, fontWeight: '600' },
 });

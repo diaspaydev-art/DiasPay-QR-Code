@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/ui/text';
+import { Text, tabularNums } from '@/ui/text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { filterTransactions } from '@diaspay/api-client';
 import type { Transaction, TxFilter } from '@diaspay/api-client';
 import type { NeedDraft } from '@diaspay/domain';
 import { fontSize, palette, radius, spacing, touchTarget } from '@diaspay/ui-tokens';
+import type { ReactNode } from 'react';
 import { useI18n, verticalLabel } from '@/i18n';
 import { api } from '@/state/api';
 import { useTransactionsQuery } from '@/state/queries';
@@ -16,9 +17,10 @@ import { openDraft, removeLocalDraft } from '@/state/needWizard';
 import { showToast } from '@/ui/Toast';
 import { stepIndex, STEP_COUNT } from '@/features/need/wizard';
 import { trackingKey, trackingKind } from '@/features/tx/tracking';
+import { SectionTitle } from '@/features/profile/rows';
 import { isTxTabFilter, txRow } from '@/features/tx/row';
 import type { Key } from '@/i18n/messages';
-import { Card, Icon, Screen, StatusLabel, Title } from '@/ui';
+import { Chip, Group, Icon, ListItem, Screen, TopBar } from '@/ui';
 import { Dialog } from '@/ui/Dialog';
 import { openRoute } from '@/features/request/model';
 import { RequesterDashboard } from '@/features/requests/Dashboard';
@@ -47,17 +49,33 @@ export default function Transactions() {
     router.push(`/need/${step}`);
   }
 
+  // F3-02 (charte v2) : en « Toutes », les opérations sont rangées par place (à payer, envoyées, autres).
+  const rows = txs.map((tx) => ({ tx, place: txRow(tx, uid, new Date()).place.kind }));
+  const toPay = rows.filter((r) => r.place === 'TO_PAY').map((r) => r.tx);
+  const sent = rows.filter((r) => r.place === 'SENT' || r.place === 'SENT_TO').map((r) => r.tx);
+  const other = rows.filter((r) => !['TO_PAY', 'SENT', 'SENT_TO'].includes(r.place)).map((r) => r.tx);
+  const draftRows = filter === 'ALL' ? drafts.map((d, i) => <DraftRow key={d.id} d={d} last={i === drafts.length - 1 && sent.length === 0} onResume={resume} onDelete={setToDelete} />) : [];
+  const section = (title: string | null, list: Transaction[], before: ReactNode[] = []) => (list.length + before.length === 0 ? null : (
+    <View style={{ gap: spacing.sm }}>
+      {title ? <SectionTitle>{title}</SectionTitle> : null}
+      <Group>
+        {before}
+        {list.map((tx, i) => <TxRow key={tx.id} tx={tx} uid={uid} last={i === list.length - 1} />)}
+      </Group>
+    </View>
+  ));
+
   return (
     <Screen refreshing={q.isRefetching || dq.isRefetching} onRefresh={() => { void q.refetch(); void dq.refetch(); }}>
-      <Title>{t('tabTx')}</Title>
-      {/* Filtres en pastilles (maquette C1) : contour, pastille active verte. */}
+      <TopBar title={t('tabTx')} hideBack />
+      {/* Filtres en pastilles (F3-02) : contour, pastille active bleu nuit. */}
       <View style={st.chips} accessibilityRole="radiogroup" accessibilityLabel={t('filter')}>
         {filters.map(([k, label]) => {
           const on = k === filter;
           return (
-            <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setFilter(k)} hitSlop={4}
+            <Pressable key={k} accessibilityRole="radio" aria-checked={on} onPress={() => setFilter(k)} hitSlop={3}
               style={[st.chip, on ? st.chipOn : null]}>
-              <Text style={[st.chipText, on ? { color: '#FFFFFF' } : null]}>{label}</Text>
+              <Text style={[st.chipText, on ? { color: palette.card } : null]}>{label}</Text>
             </Pressable>
           );
         })}
@@ -65,33 +83,14 @@ export default function Transactions() {
       {/* Lot D (T3) : « Envoyées » = tableau de bord du demandeur (P4) : trois groupes, libellés du Dr, « En retard ». */}
       {filter === 'SENT' ? <RequesterDashboard focus={params.focus} /> : (
       <QueryGate query={q} rows={4}>
-      <View>
-        {filter === 'ALL' ? drafts.map((d) => {
-          const title = d.vertical ? `${verticalLabel(d.vertical, locale)} · ${d.purpose?.trim() || t('untitledDraft')}` : t('untitledDraft');
-          const amount = d.amountMinor ? money({ amountMinor: d.amountMinor, currency: d.currency ?? 'XAF' }) : '';
-          const step = t('stepOf', { n: stepIndex(d.step ?? 'type'), total: STEP_COUNT });
-          return (
-            <View key={d.id} style={st.draftRow}>
-              <Card style={[st.row, { flex: 1 }]} onPress={() => resume(d)}
-                accessibilityLabel={`${title}, ${t('txDraft')}, ${step}. ${t('resume')}`}>
-                <View style={{ flexShrink: 1, gap: 2 }}>
-                  <Text style={st.rowTitle}>{title}</Text>
-                  <Text style={st.sub}>{[amount, step, t('draftUpdated', { date: date(d.updatedAt) })].filter(Boolean).join(' · ')}</Text>
-                  <StatusLabel kind="draft" label={d.correctionOf ? `${t('txDraft')} · ${t('correctionLabel')}` : t('txDraft')} />
-                </View>
-              </Card>
-              {/* Décision D4 : seul un brouillon jamais soumis se supprime ; une correction appartient à un dossier audité. */}
-              {d.correctionOf ? null : (
-                <Pressable accessibilityRole="button" accessibilityLabel={`${t('deleteDraft')} : ${title}`} onPress={() => setToDelete(d)} style={st.trash}>
-                  <Icon name="close" size={18} color={palette.muted} />
-                </Pressable>
-              )}
-            </View>
-          );
-        }) : null}
-        {txs.map((tx) => <TxRow key={tx.id} tx={tx} uid={uid} />)}
-        {txs.length === 0 && (filter !== 'ALL' || drafts.length === 0) ? <Text style={[st.sub, { paddingVertical: spacing.md }]}>{t(filter === 'TO_PAY' ? 'noTxToPay' : 'noTx')}</Text> : null}
-      </View>
+        {filter === 'TO_PAY' ? section(null, txs) : (
+          <>
+            {section(t('sectionToPay'), toPay)}
+            {section(t('sectionSent'), sent, draftRows)}
+            {section(t('sectionOther'), other)}
+          </>
+        )}
+        {txs.length === 0 && (filter !== 'ALL' || drafts.length === 0) ? <Text style={st.sub}>{t(filter === 'TO_PAY' ? 'noTxToPay' : 'noTx')}</Text> : null}
       </QueryGate>
       )}
 
@@ -103,11 +102,34 @@ export default function Transactions() {
   );
 }
 
+/** Brouillon (« Toutes ») : reprise au clic ; suppression à part (décision D4 : jamais pour une correction de dossier audité). */
+function DraftRow({ d, last, onResume, onDelete }: { d: NeedDraft; last: boolean; onResume: (d: NeedDraft) => void; onDelete: (d: NeedDraft) => void }) {
+  const { t, locale, money, date } = useI18n();
+  const title = d.vertical ? `${verticalLabel(d.vertical, locale)} · ${d.purpose?.trim() || t('untitledDraft')}` : t('untitledDraft');
+  const amount = d.amountMinor ? money({ amountMinor: d.amountMinor, currency: d.currency ?? 'XAF' }) : '';
+  const step = t('stepOf', { n: stepIndex(d.step ?? 'type'), total: STEP_COUNT });
+  return (
+    <View style={[st.draftRow, last ? null : st.sep]}>
+      <View style={{ flex: 1 }}>
+        <ListItem icon={d.vertical ? verticalIcon(d.vertical) : 'doc'} title={title} last onPress={() => onResume(d)}
+          sub={[amount, step, t('draftUpdated', { date: date(d.updatedAt) })].filter(Boolean).join(' · ')}
+          chip={<Chip kind="draft" label={d.correctionOf ? `${t('txDraft')} · ${t('correctionLabel')}` : t('txDraft')} />}
+          accessibilityLabel={`${title}, ${t('txDraft')}, ${step}. ${t('resume')}`} />
+      </View>
+      {d.correctionOf ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${t('deleteDraft')} : ${title}`} onPress={() => onDelete(d)} style={st.trash}>
+          <Icon name="close" size={18} color={palette.muted} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 /**
  * Ligne d’une opération (F3-02) : icône du type, « Scolarité, échéance 1 sur 3 » (ou « Loyer, objet »), place de l’utilisateur
  * (« À payer par vous », « Envoyée à … »), pastille de suivi du Dr et « En retard » à part, montant de l’échéance à droite.
  */
-function TxRow({ tx, uid }: { tx: Transaction; uid: string | undefined }) {
+function TxRow({ tx, uid, last }: { tx: Transaction; uid: string | undefined; last?: boolean }) {
   const { t, locale, money } = useI18n();
   const r = txRow(tx, uid, new Date());
   const type = verticalLabel(tx.vertical, locale);
@@ -118,34 +140,28 @@ function TxRow({ tx, uid }: { tx: Transaction; uid: string | undefined }) {
   const label = r.evidence ? t('evidenceToValidate') : r.tracking ? t(trackingKey(r.tracking) as Key) : '';
   const amount = money({ amountMinor: r.amountMinor, currency: tx.amount.currency });
   return (
-    <Card style={st.row} onPress={() => router.push(openRoute(tx, uid))}
-      accessibilityLabel={[title, place, label, r.tracking?.overdue ? t('overdue') : '', amount].filter(Boolean).join(', ')}>
-      <View style={st.icon}><Icon name={verticalIcon(tx.vertical)} size={22} color={palette.green} /></View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={st.rowTitle} numberOfLines={2}>{title}</Text>
-        {place ? <Text style={st.sub} numberOfLines={1}>{place}</Text> : null}
+    <ListItem icon={verticalIcon(tx.vertical)} title={title} sub={place || undefined} last={last} onPress={() => router.push(openRoute(tx, uid))}
+      accessibilityLabel={[title, place, label, r.tracking?.overdue ? t('overdue') : '', amount].filter(Boolean).join(', ')}
+      chip={label || r.tracking?.overdue ? (
         <View style={st.pills}>
-          {label ? <StatusLabel kind={r.evidence ? 'pending' : trackingKind({ ...r.tracking!, overdue: false })} label={label} /> : null}
-          {r.tracking?.overdue ? <StatusLabel kind="error" label={t('overdue')} /> : null}
+          {label ? <Chip kind={r.evidence ? 'pending' : trackingKind({ ...r.tracking!, overdue: false })} label={label} /> : null}
+          {r.tracking?.overdue ? <Chip kind="error" icon="warn" label={t('overdue')} /> : null}
         </View>
-      </View>
-      <Text style={st.amount}>{amount}</Text>
-    </Card>
+      ) : undefined}
+      right={<Text style={[st.amount, tabularNums]}>{amount}</Text>} />
   );
 }
 
 const st = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: '#EEF1EC', alignItems: 'center', justifyContent: 'center' },
-  pills: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap', marginTop: 2 },
-  amount: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  // 36 px visibles + 4 px de hitSlop de chaque côté = 44 px de zone tactile.
-  chip: { minHeight: 36, paddingHorizontal: 11, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card, justifyContent: 'center' },
-  chipOn: { backgroundColor: palette.green, borderColor: palette.green },
-  chipText: { fontSize: fontSize.small, fontWeight: '600', color: palette.ink },
+  pills: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  amount: { fontSize: fontSize.body, fontWeight: '700', color: palette.ink },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  // 38 px visibles + 3 px de hitSlop de chaque côté = 44 px de zone tactile.
+  chip: { minHeight: 38, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card, justifyContent: 'center' },
+  chipOn: { backgroundColor: palette.navy, borderColor: palette.navy },
+  chipText: { fontSize: 14, fontWeight: '600', color: palette.navy },
   draftRow: { flexDirection: 'row', alignItems: 'stretch' },
-  trash: { width: touchTarget, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: palette.line },
-  rowTitle: { fontSize: fontSize.body + 1, fontWeight: '700', color: palette.ink },
-  sub: { fontSize: fontSize.small, color: palette.muted },
+  sep: { borderBottomWidth: 1, borderBottomColor: palette.divider },
+  trash: { width: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  sub: { fontSize: fontSize.small, color: palette.muted, paddingVertical: spacing.md },
 });

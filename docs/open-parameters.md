@@ -37,3 +37,6 @@ Les valeurs ci-dessous ne sont pas fournies par le client, le partenaire de paie
 | `app_config.password_min_length` | `10` (lot B, 0036) | doit rester égal à `minimum_password_length` de `supabase/config.toml` |
 | `app_config.limits_when_missing` | absent (REFUSE) | ALLOW seulement par décision explicite (ligne 1) |
 | `app_config.sim_payment_scenario`, `sim_payment_delay_seconds`, `sim_payment_late_seconds` | `SUCCESS`, `5`, `60` (mock_mode seulement, 0033) | simulateur du partenaire côté serveur (lot A, `docs/supabase-setup.md` §10) ; absents en production |
+| `app_config.dashboard_timezone` | `Africa/Douala` (refonte v2, 0059) | fuseau du découpage par jour du tableau de bord du bureau ; nom inconnu de PostgreSQL : repli sur `Africa/Douala` |
+| `app_config.dashboard_max_days` | `92` (0059) | plafond de la période d’un tableau de bord (`PERIOD_INVALID` au-delà) ; par défaut, les 14 derniers jours |
+| `app_config.dashboard_chain_check_max` | `200` (0059) | nombre maximal d’opérations dont la chaîne du journal est vérifiée par `bo_dashboard_services` (le plafond s’affiche à côté du résultat) |

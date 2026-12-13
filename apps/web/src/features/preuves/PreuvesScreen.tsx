@@ -16,6 +16,8 @@ import { useLoad } from '@/hooks/useLoad';
 import { useNow } from '@/hooks/useNow';
 import { useRealtime } from '@/hooks/useRealtime';
 import { errorMessage, t, tMaybe, tn } from '@/i18n';
+import { PageHeader } from '@/components/PageHeader';
+import { StatTiles, older24h } from '@/components/StatTiles';
 import { decideEvidence, evidenceDetail, listEvidence, openDocument } from '@/lib/bo';
 import type { DocumentInfo, EvidenceDetail, EvidenceRow } from '@/lib/bo';
 import { formatAmount, formatTime, relativeTime } from '@/lib/format';
@@ -54,13 +56,18 @@ export function PreuvesScreen() {
     ) },
   ];
 
+  const tiles = [
+    { value: list.data ? rows.length : null, label: t('stat.preuves'), icon: 'docok' as const },
+    { value: list.data ? rows.filter((r) => older24h(r.submittedAt)).length : null, label: t('stat.over24h'), icon: 'clock' as const, tone: 'pending' as const },
+    { value: list.data ? rows.filter((r) => !r.decidedByMe && !r.isParty).length : null, label: t('stat.toDecide'), icon: 'check' as const },
+    { value: t('stat.toBeSet'), label: t('stat.target'), icon: 'cal' as const, tone: 'neutral' as const },
+  ];
   return (
+    <>
+    <PageHeader title={t('preuves.title')} sub={`${t('page.preuves.sub')} · ${tn('preuves.count', rows.length)}`} />
+    <StatTiles items={tiles} label={t('stat.label')} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
-        <div className="page-head">
-          <h1 id="page-title">{t('preuves.title')}</h1>
-          <p className="page-meta">{tn('preuves.count', rows.length)}</p>
-        </div>
         {list.error && !list.data ? <ErrorState error={list.error} onRetry={() => void list.reload()} />
           : list.loading && !list.data ? <LoadingRows />
           : <DataTable caption={t('preuves.table')} rows={rows} columns={columns} rowKey={(r) => r.trancheId} selectedKey={selectedId}
@@ -72,6 +79,7 @@ export function PreuvesScreen() {
         : <PanelEmpty text={t('common.selectHint')} />}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </>
   );
 }
 

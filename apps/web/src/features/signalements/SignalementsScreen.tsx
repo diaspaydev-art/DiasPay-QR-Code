@@ -12,6 +12,8 @@ import { useLoad } from '@/hooks/useLoad';
 import { useNow } from '@/hooks/useNow';
 import { useRealtime } from '@/hooks/useRealtime';
 import { errorMessage, t, tMaybe, tn } from '@/i18n';
+import { PageHeader } from '@/components/PageHeader';
+import { StatTiles, older24h } from '@/components/StatTiles';
 import { decideSignal, listSignals } from '@/lib/bo';
 import type { SignalAction, SignalRow } from '@/lib/bo';
 import { formatShortDateTime, relativeTime } from '@/lib/format';
@@ -50,13 +52,19 @@ export function SignalementsScreen() {
     { key: 'since', header: t('sig.col.since'), render: (r) => <span className="muted">{relativeTime(r.since, now)}</span> },
   ];
 
+  const tiles = [
+    { value: list.data ? rows.filter((r) => r.state === 'OPEN').length : null, label: t('stat.signalOpen'), icon: 'warn' as const, tone: 'error' as const },
+    { value: list.data ? rows.filter((r) => r.state === 'SUSPENDED').length : null, label: t('stat.suspended'), icon: 'lock' as const, tone: 'pending' as const },
+    { value: list.data ? rows.filter((r) => r.source === 'DOCUMENT').length : null, label: t('stat.reused'), icon: 'doc' as const },
+    { value: t('stat.toBeSet'), label: t('stat.target'), icon: 'cal' as const, tone: 'neutral' as const },
+  ];
   return (
+    <>
+    <PageHeader title={t('sig.title')} sub={`${t('page.signalements.sub')} · ${tn('sig.count', rows.length)}`} />
+    <StatTiles items={tiles} label={t('stat.label')} />
     <div className="workspace">
       <main className="main" aria-labelledby="page-title">
-        <div className="page-head">
-          <h1 id="page-title">{t('sig.title')}</h1>
-          <p className="page-meta">{t('sig.subtitle')} · {tn('sig.count', rows.length)}</p>
-        </div>
+        <p className="list-sub">{t('sig.subtitle')}</p>
         {list.error && !list.data ? <ErrorState error={list.error} onRetry={() => void list.reload()} />
           : list.loading && !list.data ? <LoadingRows />
           : <DataTable caption={t('sig.table')} rows={rows} columns={columns} rowKey={(r) => r.id} selectedKey={selectedId}
@@ -68,6 +76,7 @@ export function SignalementsScreen() {
         : <PanelEmpty text={t('common.selectHint')} />}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </>
   );
 }
 

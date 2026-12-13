@@ -19,7 +19,7 @@ test.describe.configure({ mode: 'serial' });
 test('connexion : message identique que le compte existe ou non', async ({ page }) => {
   for (const email of [STAFF.A.email, 'personne-inconnue@diaspay.test']) {
     await page.goto('/connexion');
-    await page.getByLabel('Adresse e-mail').fill(email);
+    await page.getByLabel('E-mail professionnel').fill(email);
     await page.getByLabel('Mot de passe', { exact: true }).fill('mauvais-mot-de-passe-123');
     await page.getByRole('button', { name: 'Se connecter' }).click();
     await expect(page.locator('#login-error')).toHaveText('Adresse e-mail ou mot de passe incorrect.');
@@ -44,8 +44,10 @@ test('sans session : toute page renvoie à la connexion ; déconnexion', async (
   await expect(page).toHaveURL(/\/connexion\?suite=%2Fjournal$/);
   await signIn(page, STAFF.A.email, '/journal');
   await expect(page).toHaveURL(/\/journal$/);
-  await expect(page.getByRole('navigation')).toContainText(STAFF.A.name);
-  await expect(page.getByRole('navigation')).toContainText('Validateur');
+  // Carte de l’agent : hors du menu (voulu), région nommée « Agent connecté ».
+  const agent = page.getByRole('region', { name: 'Agent connecté', exact: true });
+  await expect(agent).toContainText(STAFF.A.name);
+  await expect(agent).toContainText('Validateur');
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page).toHaveURL(/\/connexion\?motif=deconnecte$/);
   await expect(page.getByRole('status').filter({ hasText: 'Vous êtes déconnecté.' })).toBeVisible();
@@ -71,7 +73,7 @@ test('second facteur exigé (require_staff_mfa = true) : aucun accès sans aal2,
 
     // Interface : renvoi vers le second facteur, quelle que soit la page demandée.
     await page.goto('/connexion');
-    await page.getByLabel('Adresse e-mail').fill(STAFF.PARTY.email);
+    await page.getByLabel('E-mail professionnel').fill(STAFF.PARTY.email);
     await page.getByLabel('Mot de passe', { exact: true }).fill(STAFF_PASSWORD);
     await page.getByRole('button', { name: 'Se connecter' }).click();
     await expect(page).toHaveURL(/\/connexion\/second-facteur$/);
@@ -89,7 +91,7 @@ test('second facteur exigé (require_staff_mfa = true) : aucun accès sans aal2,
     await page.getByLabel('Code à 6 chiffres').fill(totp(secret));
     await page.getByRole('button', { name: 'Vérifier' }).click();
     await expect(page).toHaveURL(/\/dossiers$/);
-    await expect(page.getByRole('heading', { name: 'Dossiers à valider', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Revue de risque', level: 1 })).toBeVisible();
 
     // API au second niveau : un nouveau jeton aal2 (code de la fenêtre suivante) rend les droits.
     const aal2 = await staffClient(STAFF.PARTY.email);

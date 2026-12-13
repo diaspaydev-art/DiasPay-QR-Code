@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { fontSize, palette } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import { api } from '@/state/api';
 import { invalidateAll } from '@/state/queries';
 import { designateFormError } from '@/features/witness/model';
-import { Banner, Button, Field, Screen, TopBar } from '@/ui';
-import { Checkbox } from '@/ui/Checkbox';
+import { Banner, Button, Callout, Field, Group, Screen, Small, Toggle, TopBar } from '@/ui';
+import { SettingsRow } from '@/features/profile/rows';
+import { requestWitnessFocus } from '@/features/witness/focus';
 import { showToast } from '@/ui/Toast';
-import { Text } from '@/ui/text';
 
 /**
  * F10-01 (lot F, T3) — Ajouter un témoin : téléphone du témoin, ce qu’il doit confirmer, « Attendre sa déclaration avant de
@@ -35,6 +33,7 @@ export default function DesignateWitness() {
       await api.designateWitness(String(trancheId), { phone: phone.trim(), subject: subject.trim(), blocking });
       invalidateAll();
       showToast(t('witnessInvited'));
+      requestWitnessFocus(String(trancheId));
       router.back();
     } catch (e) {
       setError(errorText(e));
@@ -44,22 +43,19 @@ export default function DesignateWitness() {
   }
 
   return (
-    <Screen footer={<Button label={busy ? t('loading') : t('witnessInvite')} onPress={() => void invite()} disabled={busy} />}>
+    <Screen footer={<Button icon="people" label={busy ? t('loading') : t('witnessInvite')} onPress={() => void invite()} disabled={busy} />}>
       <TopBar title={t('witnessAdd')} />
-      <Text style={st.intro}>{t('witnessIntro')}</Text>
+      <Callout icon="people" text={t('witnessIntro')} />
       <Field label={t('witnessPhone')} value={phone} onChangeText={setPhone} placeholder={t('phoneIntlPlaceholder')} keyboardType="phone-pad"
         textContentType="telephoneNumber" error={touched && formError === 'phone' ? t('err_PHONE_INVALID') : null} />
       <Field label={t('witnessSubject')} value={subject} onChangeText={setSubject} placeholder={t('witnessSubjectPlaceholder')} maxLength={2000}
-        multiline style={st.area} error={touched && formError === 'subject' ? t('witnessSubjectRequired') : null} />
-      <Checkbox checked={blocking} onChange={setBlocking} label={t('witnessBlocking')} />
-      <Text style={st.note}>{t('witnessIdentifiedNote')}</Text>
+        multiline error={touched && formError === 'subject' ? t('witnessSubjectRequired') : null} />
+      <Group>
+        <SettingsRow label={t('witnessBlocking')} last accessory={<Toggle value={blocking} onChange={setBlocking} accessibilityLabel={t('witnessBlocking')} />} />
+      </Group>
+      <Small>{t('witnessIdentifiedNote')}</Small>
       {error ? <Banner tone="error" text={error} /> : null}
     </Screen>
   );
 }
 
-const st = StyleSheet.create({
-  intro: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.ink },
-  note: { fontSize: fontSize.small, lineHeight: 19, color: palette.muted },
-  area: { height: 96, textAlignVertical: 'top', paddingTop: 12 },
-});

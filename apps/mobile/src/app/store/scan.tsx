@@ -4,14 +4,14 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { router, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fontSize, palette, spacing } from '@diaspay/ui-tokens';
+import { fontSize, palette, radius, semantic, spacing } from '@diaspay/ui-tokens';
 import { useI18n } from '@/i18n';
 import type { Key } from '@/i18n/messages';
 import { api } from '@/state/api';
 import { invalidateAll } from '@/state/queries';
 import { readScanned, readerError, shouldHandle } from '@/features/store/reader';
-import { Button, Icon } from '@/ui';
-import { Text } from '@/ui/text';
+import { Button, Icon, RoundButton } from '@/ui';
+import { HEADING_FAMILY, Text } from '@/ui/text';
 
 const FRAME = 260;
 const CORNER = 40;
@@ -82,10 +82,8 @@ export default function StoreScan() {
           onBarcodeScanned={({ data }) => void handle(data)} accessibilityLabel={t('storeAim')} />
       ) : null}
       <View style={st.head}>
+        <RoundButton icon="back" tone="onNavy" accessibilityLabel={t('back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
         <Text style={st.title} accessibilityRole="header">{t('scanQrTitle')}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('scanClose')} hitSlop={12} onPress={() => router.back()}>
-          <Icon name="close" size={26} color="#FFFFFF" />
-        </Pressable>
       </View>
       <View style={st.body}>
         {!native ? (
@@ -99,10 +97,10 @@ export default function StoreScan() {
           <>
             <Text style={st.lead}>{phase.kind === 'checking' ? t('storeChecking') : t('storeAim')}</Text>
             <View style={st.frame} pointerEvents="none">
-              <View style={[st.corner, { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 14 }]} />
-              <View style={[st.corner, { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 14 }]} />
-              <View style={[st.corner, { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 14 }]} />
-              <View style={[st.corner, { bottom: 0, right: 0, borderBottomWidth: 5, borderRightWidth: 5, borderBottomRightRadius: 14 }]} />
+              <View style={[st.corner, { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 24 }]} />
+              <View style={[st.corner, { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 24 }]} />
+              <View style={[st.corner, { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 24 }]} />
+              <View style={[st.corner, { bottom: 0, right: 0, borderBottomWidth: 5, borderRightWidth: 5, borderBottomRightRadius: 24 }]} />
               <View style={st.line} />
             </View>
           </>
@@ -114,15 +112,15 @@ export default function StoreScan() {
           </View>
         ) : (
           <View style={st.noteRow}>
-            <Icon name="shield" size={16} color="#CFE3D6" />
+            <Icon name="shield" size={22} color={palette.yellow} />
             <Text style={st.note}>{t('storeScanNote')}</Text>
           </View>
         )}
       </View>
       {cameraOn ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={torch ? t('torchOff') : t('torchOn')} accessibilityState={{ selected: torch }}
+        <Pressable accessibilityRole="switch" accessibilityLabel={t('torch')} aria-checked={torch} accessibilityState={{ checked: torch }}
           onPress={() => setTorch((v) => !v)} style={[st.torch, torch ? { backgroundColor: palette.yellow } : null]}>
-          <Icon name="bolt" size={26} color={torch ? palette.ink : '#FFFFFF'} />
+          <Icon name="bolt" size={26} color={torch ? palette.ink : palette.card} />
         </Pressable>
       ) : null}
     </View>
@@ -130,16 +128,17 @@ export default function StoreScan() {
 }
 
 const st = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#101412' },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },
-  title: { fontSize: 22, fontWeight: '700', color: '#FFFFFF' },
-  body: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.xl, paddingHorizontal: spacing.xl },
-  lead: { fontSize: fontSize.body + 3, lineHeight: 26, color: '#FFFFFF', textAlign: 'center' },
+  // Charte v2 (F9-02b) : fond sombre, coins jaunes arrondis, note dans une carte translucide.
+  screen: { flex: 1, backgroundColor: palette.ink },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
+  title: { flex: 1, fontFamily: HEADING_FAMILY, fontSize: 17, fontWeight: '600', color: palette.card },
+  body: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.xxl, paddingHorizontal: 32 },
+  lead: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: palette.card, textAlign: 'center' },
   frame: { width: FRAME, height: FRAME },
-  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: '#FFFFFF' },
-  line: { position: 'absolute', left: 16, right: 16, bottom: 26, height: 3, borderRadius: 2, backgroundColor: palette.yellow },
-  noteRow: { flexDirection: 'row', gap: spacing.sm, maxWidth: 320 },
-  note: { flex: 1, fontSize: fontSize.body, lineHeight: 21, color: '#E3E7E4' },
-  message: { fontSize: fontSize.body + 1, lineHeight: 23, color: '#FFFFFF', textAlign: 'center', maxWidth: 320 },
-  torch: { alignSelf: 'center', marginBottom: spacing.xl, width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#2A2F2C' },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: palette.yellow },
+  line: { position: 'absolute', left: 24, right: 24, top: FRAME / 2, height: 2, backgroundColor: palette.yellow },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, maxWidth: 360, padding: spacing.lg, borderRadius: radius.card, backgroundColor: semantic.scrimButton },
+  note: { flex: 1, fontSize: fontSize.small, lineHeight: 19, color: palette.reviewTint },
+  message: { fontSize: fontSize.body + 1, lineHeight: 23, color: palette.card, textAlign: 'center', maxWidth: 320 },
+  torch: { alignSelf: 'center', marginBottom: spacing.xl, width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: semantic.scrimButton },
 });

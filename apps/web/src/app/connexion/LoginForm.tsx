@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 import { t } from '@/i18n';
+import { Icon } from '@/components/Icon';
 import { safeNext } from '@/lib/access';
 import { browserClient } from '@/lib/supabase/browser';
 
@@ -46,7 +47,7 @@ export function LoginForm({ next }: { next: string | null }) {
           aria-invalid={error ? true : undefined} required />
       </div>
       {error ? <p id="login-error" className="banner err" role="alert">{error}</p> : null}
-      <button type="submit" className="btn btn-primary btn-block" disabled={busy}>{busy ? t('login.submitting') : t('login.submit')}</button>
+      <button type="submit" className="btn btn-primary btn-block" disabled={busy}><Icon name="lock" size={18} />{busy ? t('login.submitting') : t('login.submit')}</button>
       <Link href="/mot-de-passe-oublie" className="btn-link">{t('login.forgot')}</Link>
     </form>
   );

@@ -96,7 +96,7 @@ async function signIn({ firstTime }) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await sleep(1700);
   if (await byText('Passer').isVisible().catch(() => false)) await tap('Passer');
-  await fill('Téléphone', '6 12 34 56 78');
+  await fill('Numéro de téléphone', '6 12 34 56 78');
   await tap('Recevoir le code');
   await page.locator('input[aria-label="Chiffre 1 sur 6"]').click();
   await page.keyboard.type('123456'); await sleep(200);
@@ -112,11 +112,11 @@ try {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await sleep(250); await shot('01_Splash');
   await sleep(1600); await shot('02_Onboarding1');
-  await tap('Suivant', { wait: 700 }); await shot('03_Onboarding2');
-  await tap('Suivant', { wait: 700 }); await shot('04_Onboarding3');
+  await tap('Continuer', { wait: 700 }); await shot('03_Onboarding2');
+  await tap('Continuer', { wait: 700 }); await shot('04_Onboarding3');
   // A3 — connexion et code
-  await tap('Commencer', { wait: 700 });
-  await fill('Téléphone', '6 12 34 56 78'); await shot('05_Login');
+  await tap('Créer mon compte ou me connecter', { wait: 700 });
+  await fill('Numéro de téléphone', '6 12 34 56 78'); await shot('05_Login');
   await tap('Recevoir le code', { wait: 700 });
   await page.locator('input[aria-label="Chiffre 1 sur 6"]').click();
   await page.keyboard.type('48271'); await sleep(300); await shot('06_Otp');
