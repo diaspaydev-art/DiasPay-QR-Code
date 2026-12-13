@@ -9,6 +9,7 @@ test('en-têtes de sécurité sur les pages et les fichiers statiques', async ({
   expect(h['x-frame-options']).toBe('DENY');
   expect(h['referrer-policy']).toBe('no-referrer');
   expect(h['x-content-type-options']).toBe('nosniff');
+  expect(h['x-robots-tag']).toBe('noindex, nofollow');
   const csp = h['content-security-policy']!;
   expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
   expect(csp).toMatch(/style-src 'self' 'nonce-[A-Za-z0-9+/=]+'/);
@@ -22,6 +23,7 @@ test('en-têtes de sécurité sur les pages et les fichiers statiques', async ({
   expect(h['cache-control']).toContain('no-store');
   const icon = await request.get('/icon.png');
   expect(icon.headers()['x-frame-options']).toBe('DENY');
+  expect(icon.headers()['x-robots-tag']).toBe('noindex, nofollow');
 });
 
 test('aucune violation de la CSP sur les écrans du personnel', async ({ page }) => {
