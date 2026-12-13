@@ -82,3 +82,25 @@ describe('paramètres des textes (T5b)', () => {
     expect(fillParams('Sans paramètre')).toBe('Sans paramètre');
   });
 });
+
+describe('date abrégée en fin de phrase (correctifs-rc3)', () => {
+  const dec = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(new Date(2026, 11, 12));
+  it('« Payée le 12 déc. » : un seul point', async () => {
+    const { fillParams } = await import('../src/i18n/params');
+    expect(dec).toBe('12 déc.');
+    expect(fillParams(fr.paidOn, { date: dec })).toBe('Payée le 12 déc.');
+    expect(fillParams('Le {date}, payée.', { date: dec })).toBe('Le 12 déc., payée.');   // virgule gardée
+    expect(fillParams(fr.paidOn, { date: '12 mai 2026' })).toBe('Payée le 12 mai 2026.');   // mois non abrégé : point de phrase gardé
+  });
+  it('aucun texte (fr et en) ne produit « .. » avec une valeur abrégée', async () => {
+    const { fillParams } = await import('../src/i18n/params');
+    for (const dict of [fr, en] as Array<Record<string, string>>) {
+      for (const [k, text] of Object.entries(dict)) {
+        const names = [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
+        if (!names.length) continue;
+        const out = fillParams(text, Object.fromEntries(names.map((n) => [n, dec])));
+        expect(out.includes('..') && !text.includes('..') ? k : null).toBeNull();
+      }
+    }
+  });
+});
