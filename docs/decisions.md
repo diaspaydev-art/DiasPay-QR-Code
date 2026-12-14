@@ -898,3 +898,13 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
   - **rien n’est intercepté sur le web** (le crochet bloquerait aussi le rechargement de la page) ; le retour du navigateur suit l’historique, d’où les formulaires ont été retirés.
 - **Reçu ouvert après un paiement** (décision de Jean-Baptiste, 13 décembre) : « Retour » continue de ramener à la demande, qui n’est pas un formulaire envoyé (contestation possible) ; le retour système mène à l’onglet d’origine. Ouvert depuis une demande, le reçu n’est pas un écran de fin.
 - **Contestation ouverte** : inchangée ; le formulaire est retiré de la pile à l’envoi (retour à la demande).
+
+## DEP-1 — Bureau de contrôle en ligne : préproduction protégée sur la base de test
+
+- **Date** : 13 décembre 2026 (décision de Jean-Baptiste, révisable)
+- **Décision** : première mise en ligne du bureau de contrôle (`apps/web`) sur Vercel en **préproduction protégée**, sur l’unique base Supabase, qui est la base de test (comptes d’agents de test, `mock_mode` actif, second facteur non exigé). L’accès est réservé à l’équipe par la protection de Vercel (Vercel Authentication, portée « All Deployments »). Une base de production distincte sera créée avant tout accès d’un tiers.
+- **Configuration** : région des fonctions `pdx1` (AWS us-west-2, celle de la base) ; Node 22 ou plus (supabase-js 2.119) ; deux variables publiques seulement, jamais de clé secrète ni `service_role` ; le build échoue si l’une manque ; en-tête `X-Robots-Tag: noindex, nofollow` sur toutes les réponses ; aucune adresse de redirection Supabase (réinitialisation par code).
+- **CSP** : non relâchée pour la barre d’outils de Vercel (`vercel.live`) ; la barre est désactivée dans le projet.
+- **Aucun déploiement par l’assistant** : création du projet Vercel et saisie des variables par Jean-Baptiste, d’après `docs/deploiement-vercel.md`.
+- **Avant tout accès d’un tiers** : `docs/deploiement-vercel.md` §6.
+

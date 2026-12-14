@@ -47,7 +47,7 @@
     - Après `pnpm --filter @diaspay/web build`, `pnpm --filter @diaspay/web test` inclut le contrôle de `.next/static` : ni `sb_secret_`, ni JWT `service_role`.
 20. **Aucun numéro de test actif** en production : `sms_test_otp` vide dans Supabase Auth (voir aussi le point 13). Les numéros +33 6 39 98 00 11 à 14 n’existent que sur le projet de développement.
 21. ~~`auto_issue_token`~~ : réglage supprimé par 0031 (lot X-C). Le TrustToken est émis à la soumission de chaque demande, sans réglage.
-22. **Domaine du bureau de contrôle** déclaré dans Supabase Auth (Site URL et Redirect URLs, `…/auth/confirm`). En-têtes vérifiés : `curl -sI https://<domaine>/connexion` doit montrer la CSP à nonce, `X-Frame-Options: DENY` et `Referrer-Policy: no-referrer`.
+22. **Domaine du bureau de contrôle** : aucune adresse de redirection à déclarer dans Supabase Auth (réinitialisation du mot de passe par code, aucune route `/auth/confirm`). En-têtes vérifiés : `curl -sI https://<domaine>/connexion` doit montrer la CSP à nonce, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` et `X-Robots-Tag: noindex, nofollow`.
 23. **`supabase/seed-evidence.sql` jamais exécuté** en production. Il refuse de toute façon si `mock_mode <> 'true'`.
 24. **Longueur minimale des mots de passe** : dans Supabase Auth, `password_min_length` est à 12 (6 par défaut). Le bureau de contrôle impose déjà 12 caractères lors d’une réinitialisation.
 
@@ -157,3 +157,9 @@
 89. **Délais cibles de traitement** fixés avec le client (revue, preuves, enrôlements, litiges, signalements) : ils s’affichent « à fixer » dans les tuiles des écrans du bureau et sous les files du tableau de bord ; aucune valeur n’est inventée.
 90. **Tableau de bord du bureau** (décision V2-7, 0059) appliqué au projet : `select has_function_privilege('anon', 'bo_dashboard(date, date, text)', 'execute')` renvoie `false` ; `supabase/tests/16_v2_tableau.sql` passe sur l’environnement de recette ; `dashboard_timezone`, `dashboard_max_days` et `dashboard_chain_check_max` revus (paramètres ouverts). En production, le badge « Bac à sable » disparaît (`mock_mode = 'false'`) et l’état des services affiche le second facteur « Exigé ».
 91. **Contrastes et accessibilité** relus sur un appareil réel : textes sur bleu nuit, pastilles de statut, anneau de focus du bureau, réglage « Réduire les animations » (marque de fin et feuilles sans mouvement).
+
+## Déploiement sur Vercel (deploiement-vercel)
+
+92. **Préproduction protégée** (décision DEP-1) : tant que la base de test est la seule base, Vercel Authentication couvre **All Deployments** (Production et Preview) ; aucun lien de partage laissé actif après une démonstration. Avant tout accès d’un tiers : liste à cocher de `docs/deploiement-vercel.md` §6 (base de production distincte, `require_staff_mfa` actif, aucun compte d’agent de test, `mock_mode` selon les partenaires).
+93. **Variables de Vercel** : seulement `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clé publique), pour Production et Preview ; le build s’arrête si l’une manque, si l’adresse est invalide ou si la clé est secrète. Après un changement de variable, redéployer.
+94. **Configuration versionnée** : région `pdx1` (`apps/web/vercel.json`), Node 22 ou plus (`engines`), barre d’outils Vercel désactivée (la CSP n’est pas relâchée pour elle) ; aucune page d’aperçu ni route de test dans la liste des routes de `next build`.

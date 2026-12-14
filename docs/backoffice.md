@@ -111,22 +111,9 @@ Une personne du personnel ne doit jamais être partie à un dossier qu’elle tr
 
 ## Déploiement sur Vercel
 
-1. **Projet** : importer le dépôt dans Vercel.
-   - **Root Directory** : `apps/web` (Vercel détecte pnpm et le monorepo).
-   - **Framework** : Next.js.
-   - **Build Command** : `pnpm --filter @diaspay/web build`, ou laisser la valeur par défaut depuis `apps/web`.
-   - **Install Command** : `pnpm install --frozen-lockfile`.
-   - **Node.js** : 22 ou plus (supabase-js 2.119 exige Node 22).
-2. **Variables** (Settings → Environment Variables) : seulement `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-   - En production, ce sont celles du projet Supabase de production.
-   - Les environnements *Preview* pointent vers le projet de développement, jamais vers la production.
-3. **Domaine** : **à définir**, par exemple `controle.<domaine DiasPay>`, avec HTTPS imposé (HSTS déjà posé).
-   - L’ajouter dans Supabase : Authentication → URL Configuration, dans **Site URL** et **Redirect URLs** (`https://<domaine>/auth/confirm`), pour les liens de réinitialisation du mot de passe.
-4. **Protection** recommandée : *Vercel Authentication* ou une liste d’adresses IP autorisées sur les environnements *Preview*.
-5. **Après le déploiement** :
-   - vérifier les en-têtes (`curl -sI https://<domaine>/connexion`) ;
-   - se connecter avec un compte du personnel ;
-   - vérifier l’exigence du second facteur.
+Voir [`docs/deploiement-vercel.md`](deploiement-vercel.md) : projet Vercel (Root Directory `apps/web`), deux variables
+publiques, région `pdx1`, protection de l’accès, liste à cocher avant tout accès d’un tiers, retour en arrière.
+Aucune adresse de redirection Supabase n’est nécessaire : la réinitialisation du mot de passe se fait par code.
 
 ## Rotation des clés
 

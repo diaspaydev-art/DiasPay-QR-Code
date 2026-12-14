@@ -46,6 +46,8 @@ export const STATIC_SECURITY_HEADERS: ReadonlyArray<{ key: string; value: string
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  // Le bureau de contrôle n’a pas à être indexé ni suivi par les moteurs de recherche (deploy T3).
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];
 
 /** Nonce aléatoire (128 bits) en base64. */
