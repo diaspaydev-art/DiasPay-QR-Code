@@ -12,8 +12,8 @@ Ce que le dépôt fixe déjà, sans réglage dans Vercel :
 | Fichier | Contenu |
 |---|---|
 | `apps/web/vercel.json` | région des fonctions `pdx1` |
-| `package.json` (racine) | `packageManager` `pnpm@9.12.0`, `engines.node` `>=22.0.0` |
-| `apps/web/package.json` | `engines.node` `>=22.0.0` (lu par Vercel dans le Root Directory) |
+| `package.json` (racine) | `packageManager` `pnpm@9.12.0`, `engines.node` `22.x` |
+| `apps/web/package.json` | `engines.node` `22.x` (lu par Vercel dans le Root Directory) |
 | `turbo.json` | tâche `build` : sorties `.next/**`, variables `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` dans l’empreinte du cache |
 | `apps/web/next.config.ts` | en-têtes de sécurité et `X-Robots-Tag: noindex, nofollow` sur toutes les réponses ; `next build` s’arrête si une variable manque |
 | `apps/web/src/proxy.ts` | CSP à nonce, session, règles d’accès, `Cache-Control: private, no-store` |
@@ -29,8 +29,9 @@ Ce que le dépôt fixe déjà, sans réglage dans Vercel :
    - **Build Command** : `turbo run build` ; le filtre `@diaspay/web` est déduit du Root Directory (vérifié en local :
      `cd apps/web && pnpm exec turbo build` ne construit que le bureau).
    - **Output Directory** : par défaut (`.next`).
-5. **Node.js Version** : rien à régler. `engines.node` (`>=22.0.0`) prime sur le réglage du projet ; Vercel prend la
-   dernière version majeure disponible (26.x aujourd’hui). Exigence : Node 22 ou plus (supabase-js 2.119).
+5. **Node.js Version** : rien à régler. `engines.node` (`22.x`) prime sur le réglage du projet : Vercel reste sur la
+   dernière version 22, sans passer seul à une version majeure non testée. Minimum : Node 22 (supabase-js 2.119) ; un
+   passage à une autre version majeure se décide et se teste avant de changer `engines`.
 6. **Branche de production** : `main` (Settings → Environments → Production → Branch Tracking). Les autres branches
    donnent des déploiements *Preview*.
 7. **Ignored Build Step** (facultatif) : `npx turbo-ignore --fallback=HEAD^1`, pour ne pas reconstruire le bureau quand
@@ -69,14 +70,18 @@ semblent lentes.
 Tant que la base de test est utilisée (comptes d’agents de test au mot de passe partagé, second facteur non exigé) :
 
 1. Settings → **Deployment Protection** → **Vercel Authentication** : activé, portée **All Deployments** (Production et
-   Preview). « Standard Protection » ne suffit pas : elle laisse le domaine de production ouvert.
+   Preview). **C’est le réglage obligatoire.** « Standard Protection » ne suffit pas : elle laisse le domaine de
+   production ouvert. Sur l’offre Hobby (compte actuel), « All Deployments » est incluse (journal des changements de
+   Vercel, 9 septembre 2026).
+   - La protection par mot de passe de déploiement (*Password Protection*) n’existe pas sur l’offre Hobby : ne pas la
+     chercher, Vercel Authentication suffit.
 2. Ne pas activer « Protection Bypass for Automation » sans besoin ; si elle l’est (tests automatiques), le secret reste
    dans Vercel et ne s’écrit nulle part.
-3. **Accès ponctuel pour une démonstration** :
-   - personne de l’équipe : l’inviter dans l’équipe Vercel (Settings → Members), puis la retirer après ;
-   - personne extérieure : **Shareable Link** d’un déploiement (bouton *Share* du déploiement) ; le lien donne accès sans
-     compte Vercel, le révoquer après la démonstration. Ne jamais publier ce lien.
-   - dans les deux cas, la personne se connecte ensuite au bureau avec un compte du personnel, comme en local.
+3. **Accès ponctuel pour une démonstration** : par l’**unique lien de partage** (*Shareable Link*, bouton *Share* du
+   déploiement), seul moyen d’accès ponctuel sur l’offre Hobby.
+   - Le lien donne accès sans compte Vercel : le transmettre à la seule personne concernée, ne jamais le publier.
+   - **Le révoquer après usage** (même bouton *Share*), puis vérifier qu’il ne donne plus accès.
+   - La personne se connecte ensuite au bureau avec un compte du personnel, comme en local.
 4. **Ne pas lancer la suite Playwright** contre ce projet pendant une démonstration : un test passe quelques secondes
    `require_staff_mfa` à `'true'` (`docs/backoffice.md`, Tests de bout en bout).
 

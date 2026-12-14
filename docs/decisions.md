@@ -907,4 +907,4 @@ Source : état des lieux du 16 novembre 2026 (`docs/etat-des-lieux/ETAT-DES-LIEU
 - **CSP** : non relâchée pour la barre d’outils de Vercel (`vercel.live`) ; la barre est désactivée dans le projet.
 - **Aucun déploiement par l’assistant** : création du projet Vercel et saisie des variables par Jean-Baptiste, d’après `docs/deploiement-vercel.md`.
 - **Avant tout accès d’un tiers** : `docs/deploiement-vercel.md` §6.
-
+- **Complément du 13 décembre 2026** : Node fixé à `22.x` dans `engines` (48471e0) au lieu de « 22 ou plus », pour éviter un passage automatique à une version majeure non testée. Protection : sur l’offre Hobby, « All Deployments » est incluse (journal des changements de Vercel, 9 septembre 2026) et c’est le réglage obligatoire ; « Standard » laisse la production ouverte ; pas de mot de passe de déploiement sur Hobby ; accès ponctuel par l’unique lien de partage, révoqué après usage. Premier build Vercel depuis 8734023 arrêté par le garde-fou (variables absentes), corrigé dans Vercel par Jean-Baptiste.

@@ -23,6 +23,7 @@ Les valeurs ci-dessous ne sont pas fournies par le client, le partenaire de paie
 | 17 | Fenêtre de « code récent » de l’authentification renforcée | `app_config.step_up_window_seconds` (0046, 0047) | sans seuil : sans effet ; seuil défini sans fenêtre : `NOT_CONFIGURED` | `300` (mock_mode) | client, partenaire |
 | 18 | Délai de réponse d’un témoin (lot F : invitation, puis déclaration) | aucun réglage : à créer quand la valeur sera fournie | aucune expiration : l’invitation reste ouverte tant que la demande attend sa décision ; le payeur peut retirer le témoin ou ne plus l’attendre (décision F-5) | — | client |
 | 19 | Texte du consentement du témoin (`WITNESS_DECLARATION`, version `temoin-2026-11-22`, français et anglais) | `consent_texts` (0054) ; `WITNESS_CONSENT_TEXT` (`@diaspay/domain`) | texte provisoire repris de la maquette, en vigueur en développement ; une version validée se publie sous un nouveau numéro, l’ancienne ne change pas (décision F-6) | texte provisoire | conseil juridique |
+| 20 | Longueur minimale des mots de passe en production (comptes par e-mail ; le bureau impose 12 caractères à la réinitialisation du personnel) | Supabase Auth `minimum_password_length` (`supabase/config.toml` en développement) et `app_config.password_min_length` (0036), toujours égaux | valeur du projet Supabase (6 par défaut de Supabase) : à ne pas laisser en production | `10` (lot B, écrans validés) | client, sécurité |
 
 ## Décisions de configuration également en attente
 

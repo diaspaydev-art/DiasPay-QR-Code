@@ -49,7 +49,7 @@
 21. ~~`auto_issue_token`~~ : réglage supprimé par 0031 (lot X-C). Le TrustToken est émis à la soumission de chaque demande, sans réglage.
 22. **Domaine du bureau de contrôle** : aucune adresse de redirection à déclarer dans Supabase Auth (réinitialisation du mot de passe par code, aucune route `/auth/confirm`). En-têtes vérifiés : `curl -sI https://<domaine>/connexion` doit montrer la CSP à nonce, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` et `X-Robots-Tag: noindex, nofollow`.
 23. **`supabase/seed-evidence.sql` jamais exécuté** en production. Il refuse de toute façon si `mock_mode <> 'true'`.
-24. **Longueur minimale des mots de passe** : dans Supabase Auth, `password_min_length` est à 12 (6 par défaut). Le bureau de contrôle impose déjà 12 caractères lors d’une réinitialisation.
+24. **Longueur minimale des mots de passe** : valeur de production fixée (paramètre ouvert n° 20, `docs/open-parameters.md`), puis posée à l’identique dans Supabase Auth (`minimum_password_length`) et dans `app_config.password_min_length`. En développement : 10 (écrans validés). Le bureau de contrôle impose de son côté 12 caractères lors d’une réinitialisation du mot de passe du personnel.
 
 ## Fondations du cahier d’extension (lot X)
 
@@ -160,6 +160,6 @@
 
 ## Déploiement sur Vercel (deploiement-vercel)
 
-92. **Préproduction protégée** (décision DEP-1) : tant que la base de test est la seule base, Vercel Authentication couvre **All Deployments** (Production et Preview) ; aucun lien de partage laissé actif après une démonstration. Avant tout accès d’un tiers : liste à cocher de `docs/deploiement-vercel.md` §6 (base de production distincte, `require_staff_mfa` actif, aucun compte d’agent de test, `mock_mode` selon les partenaires).
+92. **Préproduction protégée** (décision DEP-1) : tant que la base de test est la seule base, Vercel Authentication couvre **All Deployments** (Production et Preview), réglage obligatoire (« Standard » laisse la production ouverte) ; le lien de partage, seul accès ponctuel sur l’offre Hobby, est révoqué après chaque démonstration. Avant tout accès d’un tiers : liste à cocher de `docs/deploiement-vercel.md` §6 (base de production distincte, `require_staff_mfa` actif, aucun compte d’agent de test, `mock_mode` selon les partenaires).
 93. **Variables de Vercel** : seulement `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clé publique), pour Production et Preview ; le build s’arrête si l’une manque, si l’adresse est invalide ou si la clé est secrète. Après un changement de variable, redéployer.
-94. **Configuration versionnée** : région `pdx1` (`apps/web/vercel.json`), Node 22 ou plus (`engines`), barre d’outils Vercel désactivée (la CSP n’est pas relâchée pour elle) ; aucune page d’aperçu ni route de test dans la liste des routes de `next build`.
+94. **Configuration versionnée** : région `pdx1` (`apps/web/vercel.json`), Node `22.x` (`engines`, aucun passage automatique à une autre version majeure), barre d’outils Vercel désactivée (la CSP n’est pas relâchée pour elle) ; aucune page d’aperçu ni route de test dans la liste des routes de `next build`.
